@@ -105,7 +105,7 @@ class Reservoir:
 
 
 def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | None,
-                      n_sample: int, seed: int) -> dict:
+                      n_sample: int, seed: int, n_recall: int = 25) -> dict:
     sub = row["subreddit"]
     s = norm_sub(sub)
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -113,7 +113,7 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
     ai_authors: list[pd.DataFrame] = []
     ai_threads: set[str] = set()
     precision = {k: Reservoir(n_sample, seed + i) for i, k in enumerate(("submissions", "comments"))}
-    recall = Reservoir(n_sample if row.get("category") == "AI communities" else 0, seed + 7)
+    recall = Reservoir(n_recall if row.get("category") == "AI communities" else 0, seed + 7)
     strata: dict[str, Reservoir] = {}     # extra checks: each new term alone, and lower-case-only "ai"
     watch = set(d.watch)
     all_terms = d.alone + d.separate
@@ -200,8 +200,9 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
                 full = text.to_pylist() if recall.n else None
 
                 def rows_for(idx):
-                    if len(idx) > n_sample:   # a random few per file is plenty for a hand-check sample
-                        idx = np.sort(precision[kind].rng.choice(idx, n_sample, replace=False))
+                    cap = max(n_sample, n_recall)
+                    if len(idx) > cap:   # a random few per file is plenty for a hand-check sample
+                        idx = np.sort(precision[kind].rng.choice(idx, cap, replace=False))
                     sel = text.take(pa.array(idx)).to_pylist() if full is None else [full[i] for i in idx]
                     return [{"stratum": stratum, "subreddit": sub, "category": row.get("category", ""),
                              "kind": kind, "id": ids[i], "month": mon[i], "terms": terms[i] or "",
@@ -287,6 +288,13 @@ def save_csv(df: pd.DataFrame, path: Path) -> None:
               "command again without --years (finished subreddits are skipped; only the tables are rebuilt).")
 
 
+SAMPLE_COLS = ["subreddit", "category", "kind", "id", "stratum", "month", "terms", "text", "relevant", "notes"]
+
+
+def _lower(col: pd.Series) -> pd.Series:
+    return col.str.lower() if col.dtype == object else col
+
+
 def combine(out: Path, run_dir: Path, subs: list[dict], n_sample: int, seed: int) -> None:
     """Build the combined tables from the per-subreddit files into this run's folder."""
     meta = pd.DataFrame([{"key": norm_sub(r["subreddit"]), "category": r.get("category", ""),
@@ -315,7 +323,9 @@ def combine(out: Path, run_dir: Path, subs: list[dict], n_sample: int, seed: int
             df = pd.concat([main, extra], ignore_index=True)
         df["relevant"] = ""
         df["notes"] = ""
-        save_csv(df, run_dir / f"{name}_sample.csv")
+        df["_main_first"] = df["stratum"].ne("main")
+        df = df.sort_values(["subreddit", "_main_first", "stratum", "kind", "month"], key=_lower)
+        save_csv(df[SAMPLE_COLS], run_dir / f"{name}_sample.csv")
 
 
 def main() -> None:
@@ -323,7 +333,10 @@ def main() -> None:
     ap.add_argument("--subreddits", nargs="+", help="only these (default: every include = yes row)")
     ap.add_argument("--years", nargs="+", type=int, help="only these years (for testing; counts are partial)")
     ap.add_argument("--redo", action="store_true", help="process subreddits that already have flags")
-    ap.add_argument("--sample", type=int, default=25, help="sample size per category (default 25)")
+    ap.add_argument("--sample", type=int, default=25,
+                    help="precision sample: rows per category and kind, and per check stratum (default 25)")
+    ap.add_argument("--recall-sample", type=int, default=25,
+                    help="recall sample: unmatched posts per AI community (default 25)")
     ap.add_argument("--seed", type=int, default=20261117)
     ap.add_argument("--out", type=Path, help="default: <work_root>/ai_filter")
     ap.add_argument("--keywords", type=Path, help="default: config/keywords.csv")
@@ -364,7 +377,7 @@ def main() -> None:
                 print("  already done with this dictionary (use --redo to rebuild); skipping")
                 continue
         t0 = time.time()
-        stats = process_subreddit(row, d, derived, out, years, args.sample, args.seed)
+        stats = process_subreddit(row, d, derived, out, years, args.sample, args.seed, args.recall_sample)
         secs = time.time() - t0
         for kind, st in stats.items():
             share = st["ai"] / st["rows"] if st["rows"] else 0

@@ -96,6 +96,7 @@ def main() -> None:
     assert cons.ai_comments_outside_ai_threads == 1
 
     p = pd.read_csv(latest / "precision_sample.csv")
+    assert list(p.columns[:5]) == ["subreddit", "category", "kind", "id", "stratum"], list(p.columns)
     main = p[p.stratum == "main"]
     assert set(main.id) == {"p1", "p3", "c2", "c5", "c6", "c10"} and "relevant" in p.columns, p
     assert set(p[p.stratum == "ai (lower case only)"].id) == {"c5"}, p[["stratum", "id"]]
