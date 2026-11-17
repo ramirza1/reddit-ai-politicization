@@ -26,12 +26,18 @@ outputs/               figures and tables (not in Git)
 cd "C:\Users\rmirza\Documents\OneDrive\Documents\Work, Research, Articles and Blog Posts\PhD"
 git clone https://github.com/ramirza1/reddit-ai-politicization.git
 cd reddit-ai-politicization
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+python -m venv C:\Users\rmirza\venvs\reddit-ai       # venv lives outside OneDrive
+C:\Users\rmirza\venvs\reddit-ai\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install torch                                     # CPU build (no NVIDIA GPU on this laptop)
+pip install -r requirements-topics.txt                # topic modelling; install after torch
 copy config\paths.example.yaml config\paths.yaml     # then edit paths.yaml
 ```
+
+The repo is inside OneDrive, so the virtual environment is kept outside it
+(`C:\Users\rmirza\venvs\reddit-ai`) to stop OneDrive syncing thousands of package files.
+Activate it each session with `C:\Users\rmirza\venvs\reddit-ai\Scripts\Activate.ps1`.
 
 Topic modelling needs extra, large packages (PyTorch): install them only when that stage starts,
 with `pip install -r requirements-topics.txt`.
