@@ -16,7 +16,7 @@ Two levels:
 - Comment level: a comment whose own text matches, including comments in non-AI threads
   (AI coming up inside other conversations).
 
-Output (on the drive: <derived_root>/_analysis/ai_filter/):
+Output (on the laptop: <work_root>/ai_filter/, outside OneDrive; back it up to the drive with robocopy):
   flags/<subreddit>_<kind>.parquet  one row per post/comment: id, month, AI and data-centre flags,
                                     terms matched; no usernames, no text
   monthly/<subreddit>.csv           counts per month (one file per subreddit, so reruns of a few
@@ -251,13 +251,15 @@ def main() -> None:
     ap.add_argument("--redo", action="store_true", help="process subreddits that already have flags")
     ap.add_argument("--sample", type=int, default=25, help="sample size per category (default 25)")
     ap.add_argument("--seed", type=int, default=20261117)
-    ap.add_argument("--out", type=Path, help="default: <derived_root>/_analysis/ai_filter")
+    ap.add_argument("--out", type=Path, help="default: <work_root>/ai_filter")
     ap.add_argument("--config")
     args = ap.parse_args()
 
     cfg = load_paths(args.config)
     derived = cfg["derived_root"]
-    out = args.out or derived / "_analysis" / "ai_filter"
+    if not args.out and "work_root" not in cfg:
+        raise SystemExit("Set work_root in config/paths.yaml (the laptop analysis folder), or pass --out")
+    out = args.out or cfg["work_root"] / "ai_filter"
     out.mkdir(parents=True, exist_ok=True)
     d = load_dictionary()
     print(f"Dictionary: {len(d.alone)} terms count alone, {len(d.context_terms)} need a context word "

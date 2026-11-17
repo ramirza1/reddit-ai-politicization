@@ -14,8 +14,9 @@ everything.
 | `03_networks.py` | next | Edge lists: user-subreddit (weighted by comments) and subreddit-subreddit (shared users), per period; early AI cohort (active in AI communities Nov 2021 to Nov 2022) and where they post later |
 | `04_ai_working_set.py` | later | Text of AI threads and AI-matched comments, pseudonymized, for topic modelling |
 
-Outputs go to `<derived_root>/_analysis/<script>/` on the drive. Small tables can be copied to
-`outputs/` (not in Git) or the laptop `work_root`.
+Outputs go to `<work_root>/<script>/` on the laptop (outside OneDrive; set in `config/paths.yaml`).
+Back them up to the drive now and then:
+`robocopy "<work_root>" "E:\RedditArchive\ai_politicization_backup" /E /R:2 /W:5`
 
 ## Small test first
 
