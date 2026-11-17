@@ -45,7 +45,8 @@ def main() -> None:
     tmp = Path(tempfile.mkdtemp())
     derived = tmp / "derived"
     cfg = tmp / "paths.yaml"
-    cfg.write_text(f"derived_root: '{derived.as_posix()}'\nraw_root: '{tmp.as_posix()}'\n")
+    cfg.write_text(f"derived_root: '{derived.as_posix()}'\nraw_root: '{tmp.as_posix()}'\n"
+                   f"work_root: '{(tmp / 'work').as_posix()}'\n")
 
     write(derived, "antiai", "submissions", [
         post(1, "antiai", JAN, "What do you think of AI?"),                        # AI
@@ -66,7 +67,7 @@ def main() -> None:
     write(derived, "Conservative", "comments", [comment(10, "Conservative", JAN, "p10", "OpenAI lobbying")])
 
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "Conservative", "--config", cfg)
-    base = derived / "_analysis" / "ai_filter"
+    base = tmp / "work" / "ai_filter"
     s = pd.read_parquet(base / "flags" / "antiai_submissions.parquet").set_index("id")
     c = pd.read_parquet(base / "flags" / "antiai_comments.parquet").set_index("id")
     assert s.ai.to_dict() == {"p1": True, "p2": False, "p3": True, "p4": False, "p5": False, "p6": False,
@@ -96,6 +97,7 @@ def main() -> None:
 
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)
     assert "already done" in out, out
+    assert not (derived / "_analysis").exists(), "nothing should be written next to the Parquet"
     print("01 AI filter: ok (context rule, case-sensitive AI, thread vs comment level, counts, samples, skip done)")
     print("\nAll tests passed.")
 
