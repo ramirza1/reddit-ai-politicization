@@ -62,6 +62,7 @@ def main() -> None:
         comment(2, "antiai", JAN, "p2", "ChatGPT wrote a poem about this"),        # AI outside AI thread
         comment(3, "antiai", FEB, "p5", "llama farms are cute", author="RemindMeBot"),
         comment(4, "antiai", FEB, "p7", "[removed]"),
+        comment(5, "antiai", FEB, "p7", ("x " * 400) + "ai bros again"),          # lowercase ai, match past 600 chars
     ])
     write(derived, "Conservative", "submissions", [post(10, "Conservative", JAN, "Tax policy")])
     write(derived, "Conservative", "comments", [comment(10, "Conservative", JAN, "p10", "OpenAI lobbying")])
@@ -76,7 +77,7 @@ def main() -> None:
     assert s.loc["p6", "removed"] and s.loc["p1", "terms"] == "AI" and s.loc["p3", "terms"] == "Claude", s.terms
     assert c.loc["c1", "in_ai_thread"] and not c.loc["c1", "ai"]
     assert c.loc["c2", "ai"] and not c.loc["c2", "in_ai_thread"] and c.loc["c2", "terms"] == "ChatGPT*"
-    assert not c.loc["c3", "ai"] and c.loc["c4", "removed"]
+    assert not c.loc["c3", "ai"] and c.loc["c4", "removed"] and c.loc["c5", "ai"]
     assert "alice" not in s.to_string() and "author" not in s.columns, "usernames must not be written"
 
     m = pd.read_csv(base / "monthly_counts.csv")
@@ -91,7 +92,8 @@ def main() -> None:
     assert cons.ai_comments_outside_ai_threads == 1
 
     p = pd.read_csv(base / "precision_sample.csv")
-    assert set(p.id) == {"p1", "p3", "c2", "c10"} and "relevant" in p.columns, p
+    assert set(p.id) == {"p1", "p3", "c2", "c5", "c10"} and "relevant" in p.columns, p
+    assert "ai bros" in p.set_index("id").loc["c5", "text"], "snippet should show the matched term"
     r = pd.read_csv(base / "recall_sample.csv")
     assert "p6" not in set(r.id) and "p2" in set(r.id), r          # removed text never sampled
 

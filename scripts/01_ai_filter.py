@@ -36,6 +36,7 @@ an AI thread). Bots, AutoModerator and [deleted] are not counted as authors.
 from __future__ import annotations
 
 import argparse
+import re
 import time
 from collections import defaultdict
 from datetime import datetime
@@ -56,6 +57,17 @@ COLS = {
 }
 GONE = {"[deleted]", "[removed]"}
 SAMPLE_TEXT_CHARS = 600
+
+
+def snippet(text: str, finder: re.Pattern | None) -> str:
+    """Up to SAMPLE_TEXT_CHARS of the text, centred on the first match so the matched term is visible."""
+    if len(text) <= SAMPLE_TEXT_CHARS or finder is None:
+        return text[:SAMPLE_TEXT_CHARS]
+    m = finder.search(text)
+    if not m:
+        return text[:SAMPLE_TEXT_CHARS]
+    start = max(0, min(m.start() - SAMPLE_TEXT_CHARS // 2, len(text) - SAMPLE_TEXT_CHARS))
+    return ("..." if start else "") + text[start:start + SAMPLE_TEXT_CHARS] + ("..." if start + SAMPLE_TEXT_CHARS < len(text) else "")
 
 
 def text_of(t: pa.Table, kind: str) -> pa.Array:
@@ -92,6 +104,7 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
     precision = {k: Reservoir(n_sample, seed + i) for i, k in enumerate(("submissions", "comments"))}
     recall = Reservoir(n_sample if row.get("category") == "AI communities" else 0, seed + 7)
     all_terms = d.alone + d.separate
+    finder = re.compile("|".join(x for x in (d.alone_re, d.context_terms_re, d.separate_re) if x))
     stats = {}
 
     for kind in ("submissions", "comments"):
@@ -179,7 +192,7 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
                     sel = text.take(pa.array(idx)).to_pylist() if full is None else [full[i] for i in idx]
                     return [{"subreddit": sub, "category": row.get("category", ""), "kind": kind,
                              "id": ids[i], "month": mon[i], "terms": terms[i] or "",
-                             "text": (x or "")[:SAMPLE_TEXT_CHARS]} for i, x in zip(idx, sel)]
+                             "text": snippet(x or "", finder if terms[i] else None)} for i, x in zip(idx, sel)]
 
                 precision[kind].offer(rows_for(np.flatnonzero(ai & usable)))
                 if recall.n and kind == "submissions":
@@ -217,6 +230,14 @@ MONTHLY_ORDER = ["subreddit", "category", "community_type", "month", "submission
                  "authors", "ai_authors"]
 
 
+def save_csv(df: pd.DataFrame, path: Path) -> None:
+    try:
+        df.to_csv(path, index=False, encoding="utf-8-sig")
+    except PermissionError:
+        print(f"  Could not write {path.name}: it is probably open in Excel. Close it and run the same "
+              "command again without --years (finished subreddits are skipped; only the tables are rebuilt).")
+
+
 def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
     """Rebuild the combined tables from the per-subreddit files (categories from the current CSV)."""
     meta = pd.DataFrame([{"key": norm_sub(r["subreddit"]), "category": r.get("category", ""),
@@ -229,7 +250,7 @@ def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
         for c in MONTHLY_ORDER:
             if c not in m:
                 m[c] = 0
-        m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]).to_csv(out / "monthly_counts.csv", index=False)
+        save_csv(m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]), out / "monthly_counts.csv")
     keep = set(meta["key"])
     for name in ("precision", "recall"):
         files = [p for p in sorted((out / "samples").glob(f"*_{name}.parquet")) if p.name.rsplit("_", 1)[0] in keep]
@@ -241,7 +262,7 @@ def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
                 lambda g: g.sample(min(len(g), n_sample), random_state=seed))
         df = df.drop(columns="sample")
         df["relevant"] = ""
-        df.to_csv(out / f"{name}_sample.csv", index=False, encoding="utf-8-sig")
+        save_csv(df, out / f"{name}_sample.csv")
 
 
 def main() -> None:

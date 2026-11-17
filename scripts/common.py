@@ -96,9 +96,8 @@ class Dictionary:
     def context_words_re(self) -> str | None:
         if not self.context_words:
             return None
-        # word stems so plurals and forms count too: model(s), prompt(ing), hallucinat(e|ion|ed)
-        stems = [w[:-1] if w.endswith("e") else w for w in self.context_words]
-        return r"(?i)\b(?:" + "|".join(map(re.escape, stems)) + r")\w*"
+        # each word is a stem: "generat" covers generate, generated, generative; "image" covers images
+        return r"(?i)\b(?:" + "|".join(map(re.escape, self.context_words)) + r")\w*"
 
     @property
     def separate_re(self) -> str | None:
