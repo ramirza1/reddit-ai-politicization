@@ -1,0 +1,305 @@
+"""Stage 1: flag AI content in every post and comment, and count activity per subreddit-month.
+
+    python scripts/01_ai_filter.py --subreddits antiai Conservative --years 2023   # small test first
+    python scripts/01_ai_filter.py                                                 # all subreddits
+    python scripts/01_ai_filter.py --redo                                          # rebuild ones already done
+
+What counts as AI (config/keywords.csv, rows with include = yes):
+- "counts alone" terms match by themselves (AI, ChatGPT, OpenAI, ...).
+- "needs context word" terms (Claude, Gemini, Grok, ...) count only if the same text also has a
+  context word (model, chatbot, prompt, ...).
+- "separate measure" terms (data centres) are flagged separately and are not part of the AI flag.
+
+Two levels:
+- Thread level: a submission whose title or text matches is an AI thread; every comment in it is
+  "in an AI thread".
+- Comment level: a comment whose own text matches, including comments in non-AI threads
+  (AI coming up inside other conversations).
+
+Output (on the drive: <derived_root>/_analysis/ai_filter/):
+  flags/<subreddit>_<kind>.parquet  one row per post/comment: id, month, AI and data-centre flags,
+                                    terms matched; no usernames, no text
+  monthly/<subreddit>.csv           counts per month (one file per subreddit, so reruns of a few
+                                    subreddits don't touch the rest)
+  monthly_counts.csv                all subreddits together, with category columns: open in
+                                    Tableau or R
+  precision_sample.csv              random AI matches per category, with a blank `relevant` column
+                                    to fill in by hand
+  recall_sample.csv                 random unmatched posts from AI communities, to spot missed terms
+  run_log.csv                       what was processed, when and how long it took
+
+Counts per subreddit-month: submissions, comments; AI-matched submissions and comments; comments in
+AI threads; AI-matched comments outside AI threads; data-centre mentions; removed posts and comments;
+distinct authors and distinct AI-engaged authors (wrote an AI-matched post or comment, or commented in
+an AI thread). Bots, AutoModerator and [deleted] are not counted as authors.
+"""
+from __future__ import annotations
+
+import argparse
+import time
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+from common import (hash_authors, is_person, load_dictionary, load_paths, load_subreddits, match, months,
+                    norm_sub, parquet_files, read_columns, terms_matched)
+
+COLS = {
+    "submissions": ["id", "created_utc", "author", "title", "selftext", "removed_by_category"],
+    "comments": ["id", "created_utc", "author", "link_id", "body"],
+}
+GONE = {"[deleted]", "[removed]"}
+SAMPLE_TEXT_CHARS = 600
+
+
+def text_of(t: pa.Table, kind: str) -> pa.Array:
+    if kind == "comments":
+        return pc.fill_null(t["body"], "").combine_chunks()
+    title = pc.fill_null(t["title"], "")
+    body = pc.fill_null(t["selftext"], "")
+    return pc.binary_join_element_wise(title, body, "\n").combine_chunks()
+
+
+class Reservoir:
+    """Keeps a uniform random sample of up to n rows from a stream, without holding the stream."""
+
+    def __init__(self, n: int, seed: int):
+        self.n, self.rng, self.keys, self.rows = n, np.random.default_rng(seed), np.empty(0), []
+
+    def offer(self, rows: list[dict]) -> None:
+        if not rows or self.n == 0:
+            return
+        keys = np.concatenate([self.keys, self.rng.random(len(rows))])
+        pool = self.rows + rows
+        keep = np.argsort(keys)[: self.n]
+        self.keys, self.rows = keys[keep], [pool[i] for i in keep]
+
+
+def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | None,
+                      n_sample: int, seed: int) -> dict:
+    sub = row["subreddit"]
+    s = norm_sub(sub)
+    counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    authors: list[pd.DataFrame] = []      # (month, hash) pairs, deduplicated per file
+    ai_authors: list[pd.DataFrame] = []
+    ai_threads: set[str] = set()
+    precision = {k: Reservoir(n_sample, seed + i) for i, k in enumerate(("submissions", "comments"))}
+    recall = Reservoir(n_sample if row.get("category") == "AI communities" else 0, seed + 7)
+    all_terms = d.alone + d.separate
+    stats = {}
+
+    for kind in ("submissions", "comments"):
+        files = parquet_files(derived, sub, kind, years)
+        stats[kind] = {"files": len(files), "rows": 0, "ai": 0}
+        if not files:
+            continue
+        writer = None
+        dest = out / "flags" / f"{s}_{kind}.parquet"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".partial")
+        for _, f in files:
+            t = read_columns(f, COLS[kind])
+            if len(t) == 0:
+                continue
+            text = text_of(t, kind)
+            ctx = match(text, d.context_words_re)
+            ai = match(text, d.alone_re) | (match(text, d.context_terms_re) & ctx)
+            dc = match(text, d.separate_re)
+            ids = t["id"].to_numpy(zero_copy_only=False)
+            mon = months(t["created_utc"].to_numpy(zero_copy_only=False).astype("int64"))
+            raw_text = (t["body"] if kind == "comments" else t["selftext"]).to_pandas()
+            removed = raw_text.eq("[removed]").to_numpy().copy()
+            if kind == "submissions":
+                removed = removed | t["removed_by_category"].is_valid().to_numpy(zero_copy_only=False)
+                ai_threads.update(ids[ai].tolist())
+                in_thread = ai.copy()
+            else:
+                link = pc.fill_null(t["link_id"], "").to_pandas().str.removeprefix("t3_")
+                in_thread = link.isin(ai_threads).to_numpy()
+
+            # terms matched: only for the (few) rows that matched
+            terms = np.full(len(t), None, dtype=object)
+            hit = np.flatnonzero(ai | dc)
+            if len(hit):
+                sub_text = text.take(pa.array(hit)).to_pylist()
+                names = terms_matched(sub_text, all_terms)
+                if d.context_terms:
+                    cnames = terms_matched(sub_text, d.context_terms)
+                    names = ["|".join(x for x in (a, b if ctx[i] else "") if x)
+                             for a, b, i in zip(names, cnames, hit)]
+                terms[hit] = names
+
+            flags = pa.table({
+                "id": ids, "month": mon, "created_utc": t["created_utc"],
+                "ai": ai, "in_ai_thread": in_thread, "data_centre": dc, "removed": removed,
+                "terms": pa.array(terms, type=pa.string()),
+            })
+            if writer is None:
+                writer = pq.ParquetWriter(tmp, flags.schema, compression="zstd")
+            writer.write_table(flags)
+
+            # monthly counts
+            df = pd.DataFrame({"month": mon, "ai": ai, "in_thread": in_thread, "dc": dc, "removed": removed})
+            g = df.groupby("month")
+            for m, n in g.size().items():
+                counts[m][kind] += n
+            for col, name in (("ai", f"ai_{kind}"), ("dc", f"data_centre_{kind}"), ("removed", f"removed_{kind}")):
+                for m, n in g[col].sum().items():
+                    counts[m][name] += int(n)
+            if kind == "comments":
+                for m, n in g["in_thread"].sum().items():
+                    counts[m]["comments_in_ai_threads"] += int(n)
+                for m, n in df[df.ai & ~df.in_thread].groupby("month").size().items():
+                    counts[m]["ai_comments_outside_ai_threads"] += int(n)
+
+            # distinct authors (hashed; names are never written)
+            author = t["author"].to_pandas()
+            person = is_person(author)
+            h = hash_authors(author)
+            a = pd.DataFrame({"month": mon[person], "h": h[person]}).drop_duplicates()
+            authors.append(a)
+            engaged = person & (ai | in_thread)
+            ai_authors.append(pd.DataFrame({"month": mon[engaged], "h": h[engaged]}).drop_duplicates())
+
+            # samples (text only, no usernames; deleted/removed text skipped)
+            if len(hit) or recall.n:
+                rt = raw_text.fillna("")
+                usable = ~rt.isin(GONE).to_numpy()
+                full = text.to_pylist() if recall.n else None
+
+                def rows_for(idx):
+                    if len(idx) > n_sample:   # a random few per file is plenty for a hand-check sample
+                        idx = np.sort(precision[kind].rng.choice(idx, n_sample, replace=False))
+                    sel = text.take(pa.array(idx)).to_pylist() if full is None else [full[i] for i in idx]
+                    return [{"subreddit": sub, "category": row.get("category", ""), "kind": kind,
+                             "id": ids[i], "month": mon[i], "terms": terms[i] or "",
+                             "text": (x or "")[:SAMPLE_TEXT_CHARS]} for i, x in zip(idx, sel)]
+
+                precision[kind].offer(rows_for(np.flatnonzero(ai & usable)))
+                if recall.n and kind == "submissions":
+                    recall.offer(rows_for(np.flatnonzero(~ai & usable)))
+
+            stats[kind]["rows"] += len(t)
+            stats[kind]["ai"] += int(ai.sum())
+        if writer is not None:
+            writer.close()
+            tmp.replace(dest)
+
+    # monthly table for this subreddit
+    if counts:
+        a = pd.concat(authors).drop_duplicates().groupby("month").size() if authors else pd.Series(dtype=int)
+        e = pd.concat(ai_authors).drop_duplicates().groupby("month").size() if ai_authors else pd.Series(dtype=int)
+        monthly = pd.DataFrame.from_dict({m: dict(v) for m, v in counts.items()}, orient="index").fillna(0)
+        monthly["authors"] = a.reindex(monthly.index).fillna(0)
+        monthly["ai_authors"] = e.reindex(monthly.index).fillna(0)
+        monthly = monthly.astype(int).sort_index().rename_axis("month").reset_index()
+        monthly.insert(0, "subreddit", sub)
+        (out / "monthly").mkdir(parents=True, exist_ok=True)
+        monthly.to_csv(out / "monthly" / f"{s}.csv", index=False)
+
+    (out / "samples").mkdir(parents=True, exist_ok=True)
+    cols = ["subreddit", "category", "kind", "id", "month", "terms", "text"]
+    pool = precision["submissions"].rows + precision["comments"].rows
+    pd.DataFrame(pool, columns=cols).assign(sample="precision").to_parquet(out / "samples" / f"{s}_precision.parquet")
+    pd.DataFrame(recall.rows, columns=cols).assign(sample="recall").to_parquet(out / "samples" / f"{s}_recall.parquet")
+    return stats
+
+
+MONTHLY_ORDER = ["subreddit", "category", "community_type", "month", "submissions", "comments",
+                 "ai_submissions", "ai_comments", "comments_in_ai_threads", "ai_comments_outside_ai_threads",
+                 "data_centre_submissions", "data_centre_comments", "removed_submissions", "removed_comments",
+                 "authors", "ai_authors"]
+
+
+def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
+    """Rebuild the combined tables from the per-subreddit files (categories from the current CSV)."""
+    meta = pd.DataFrame([{"key": norm_sub(r["subreddit"]), "category": r.get("category", ""),
+                          "community_type": r.get("community_type", "")} for r in subs])
+    parts = [pd.read_csv(p) for p in sorted((out / "monthly").glob("*.csv"))]
+    if parts:
+        m = pd.concat(parts, ignore_index=True)
+        m["key"] = m["subreddit"].str.lower()
+        m = m.merge(meta, on="key", how="inner").drop(columns="key")   # only subreddits still included
+        for c in MONTHLY_ORDER:
+            if c not in m:
+                m[c] = 0
+        m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]).to_csv(out / "monthly_counts.csv", index=False)
+    keep = set(meta["key"])
+    for name in ("precision", "recall"):
+        files = [p for p in sorted((out / "samples").glob(f"*_{name}.parquet")) if p.name.rsplit("_", 1)[0] in keep]
+        if not files:
+            continue
+        df = pd.concat([pd.read_parquet(p) for p in files], ignore_index=True)
+        if name == "precision":   # n per category and kind, spread across subreddits
+            df = df.groupby(["category", "kind"], group_keys=False).apply(
+                lambda g: g.sample(min(len(g), n_sample), random_state=seed))
+        df = df.drop(columns="sample")
+        df["relevant"] = ""
+        df.to_csv(out / f"{name}_sample.csv", index=False, encoding="utf-8-sig")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--subreddits", nargs="+", help="only these (default: every include = yes row)")
+    ap.add_argument("--years", nargs="+", type=int, help="only these years (for testing; counts are partial)")
+    ap.add_argument("--redo", action="store_true", help="process subreddits that already have flags")
+    ap.add_argument("--sample", type=int, default=25, help="sample size per category (default 25)")
+    ap.add_argument("--seed", type=int, default=20261117)
+    ap.add_argument("--out", type=Path, help="default: <derived_root>/_analysis/ai_filter")
+    ap.add_argument("--config")
+    args = ap.parse_args()
+
+    cfg = load_paths(args.config)
+    derived = cfg["derived_root"]
+    out = args.out or derived / "_analysis" / "ai_filter"
+    out.mkdir(parents=True, exist_ok=True)
+    d = load_dictionary()
+    print(f"Dictionary: {len(d.alone)} terms count alone, {len(d.context_terms)} need a context word "
+          f"({', '.join(d.context_words)}), {len(d.separate)} separate measure(s)")
+
+    everyone = load_subreddits()
+    todo = load_subreddits(only=args.subreddits) if args.subreddits else everyone
+    years = set(args.years) if args.years else None
+    log_path = out / "run_log.csv"
+    t_all = time.time()
+    for k, row in enumerate(todo, 1):
+        sub, s = row["subreddit"], norm_sub(row["subreddit"])
+        print(f"\n[{k}/{len(todo)}] r/{sub}")
+        if not (derived / s).exists():
+            print("  no Parquet for this subreddit yet; skipping")
+            continue
+        done = all((out / "flags" / f"{s}_{kind}.parquet").exists() for kind in ("submissions", "comments"))
+        if done and not (args.redo or years):
+            print("  already done (use --redo to rebuild); skipping")
+            continue
+        t0 = time.time()
+        stats = process_subreddit(row, d, derived, out, years, args.sample, args.seed)
+        secs = time.time() - t0
+        for kind, st in stats.items():
+            share = st["ai"] / st["rows"] if st["rows"] else 0
+            print(f"  {kind:11} {st['rows']:>12,} rows  {st['ai']:>10,} AI ({share:.2%})")
+        print(f"  {secs / 60:.1f} min")
+        new = not log_path.exists()
+        pd.DataFrame([{"run_at": datetime.now().isoformat(timespec="seconds"), "subreddit": sub,
+                       "years": " ".join(map(str, sorted(years))) if years else "all",
+                       "submissions": stats.get("submissions", {}).get("rows", 0),
+                       "ai_submissions": stats.get("submissions", {}).get("ai", 0),
+                       "comments": stats.get("comments", {}).get("rows", 0),
+                       "ai_comments": stats.get("comments", {}).get("ai", 0),
+                       "minutes": round(secs / 60, 1)}]).to_csv(log_path, mode="a", header=new, index=False)
+
+    combine(out, everyone, args.sample, args.seed)
+    print(f"\nDone in {(time.time() - t_all) / 60:.1f} min. Outputs in {out}")
+    if years:
+        print("Note: --years was used, so monthly counts cover only those years and AI threads from "
+              "earlier years are not linked to their comments. Run without --years for the real tables.")
+
+
+if __name__ == "__main__":
+    main()

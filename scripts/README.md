@@ -1,10 +1,27 @@
 # Scripts
 
-Added once `config/subreddits.csv` and `config/keywords.csv` are signed off. Planned, in order
-(see `docs/data_plan.md`):
+Run from the repo folder with the venv active (`C:\Users\rmirza\venvs\reddit-ai\Scripts\Activate.ps1`).
+Inputs and settings: `config/paths.yaml`, `config/subreddits.csv` (include = yes), `config/keywords.csv`
+(include = yes). Tests: `python tests/run_tests.py` (fake data; no drive needed).
 
-1. `01_denominators.py`: monthly posts, comments and active users per subreddit and category
-2. `02_ai_filter.py`: thread-level and comment-level AI matches, plus precision and recall samples
-3. `03_ai_working_set.py`: AI threads and matched comments, pseudonymized, to the laptop
-4. `04_user_activity.py`: pseudonymized user x subreddit x month activity
-5. `05_spread_network.py`: most active r/antiai users (and a pro-AI comparison) across subreddits
+Start small: run each script on one or two subreddits and one year first, check the output, then run
+everything.
+
+| Script | Status | What it makes |
+|---|---|---|
+| `01_ai_filter.py` | ready | AI flags for every post and comment (thread and comment level; data centres separate); `monthly_counts.csv` (posts, comments, authors, AI counts per subreddit-month, with categories: for Tableau or R); precision and recall samples for hand checking |
+| `02_user_activity.py` | next | Pseudonym key (on the drive only); anonymized item table (user ID, subreddit, time, score, thread, AI flags; no text); user x subreddit x month counts |
+| `03_networks.py` | next | Edge lists: user-subreddit (weighted by comments) and subreddit-subreddit (shared users), per period; early AI cohort (active in AI communities Nov 2021 to Nov 2022) and where they post later |
+| `04_ai_working_set.py` | later | Text of AI threads and AI-matched comments, pseudonymized, for topic modelling |
+
+Outputs go to `<derived_root>/_analysis/<script>/` on the drive. Small tables can be copied to
+`outputs/` (not in Git) or the laptop `work_root`.
+
+## Small test first
+
+```powershell
+python scripts\01_ai_filter.py --subreddits antiai Conservative technology --years 2023
+```
+
+Then open `precision_sample.csv` and mark `relevant` (1/0) for each row: this checks the keyword
+dictionary before the full run. `--years` gives partial counts; run without it for the real tables.

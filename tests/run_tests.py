@@ -1,0 +1,104 @@
+"""Builds a tiny fake Parquet archive, runs the scripts on it and checks the output.
+
+    python tests/run_tests.py
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+REPO = Path(__file__).resolve().parents[1]
+JAN, FEB = 1672617600, 1675296000   # 2023-01-02, 2023-02-02 (UTC)
+
+
+def write(derived: Path, sub: str, kind: str, rows: list[dict]) -> None:
+    d = derived / sub.lower() / kind / "year=2023"
+    d.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pylist(rows), d / "part-00000.parquet")
+
+
+def post(i, sub, ts, title, selftext="", author="alice", removed=None):
+    return {"id": f"p{i}", "subreddit": sub, "author": author, "created_utc": ts, "score": 1,
+            "title": title, "selftext": selftext, "removed_by_category": removed, "num_comments": 0}
+
+
+def comment(i, sub, ts, link, body, author="bob"):
+    return {"id": f"c{i}", "subreddit": sub, "author": author, "created_utc": ts, "score": 1,
+            "link_id": f"t3_{link}", "parent_id": f"t3_{link}", "body": body}
+
+
+def run(*args) -> str:
+    r = subprocess.run([sys.executable, *map(str, args)], cwd=REPO, capture_output=True, text=True)
+    if r.returncode:
+        print(r.stdout, r.stderr)
+        raise SystemExit(f"FAILED: {args}")
+    return r.stdout
+
+
+def main() -> None:
+    tmp = Path(tempfile.mkdtemp())
+    derived = tmp / "derived"
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"derived_root: '{derived.as_posix()}'\nraw_root: '{tmp.as_posix()}'\n")
+
+    write(derived, "antiai", "submissions", [
+        post(1, "antiai", JAN, "What do you think of AI?"),                        # AI
+        post(2, "antiai", JAN, "Claude Monet exhibition"),                         # name, no context: not AI
+        post(3, "antiai", JAN, "Claude is the best model for coding"),             # context term + context word
+        post(4, "antiai", FEB, "My Gemini horoscope", author="AutoModerator"),     # not AI; not a person
+        post(5, "antiai", FEB, "New data centers in my town"),                     # data centre only
+        post(6, "antiai", FEB, "[removed]", "[removed]", removed="moderator"),     # removed
+        post(7, "antiai", FEB, "Al Gore said the plains are flat"),                # 'Al', 'said', 'plains': not AI
+    ])
+    write(derived, "antiai", "comments", [
+        comment(1, "antiai", JAN, "p1", "I agree", author="carol"),                # in AI thread
+        comment(2, "antiai", JAN, "p2", "ChatGPT wrote a poem about this"),        # AI outside AI thread
+        comment(3, "antiai", FEB, "p5", "llama farms are cute", author="RemindMeBot"),
+        comment(4, "antiai", FEB, "p7", "[removed]"),
+    ])
+    write(derived, "Conservative", "submissions", [post(10, "Conservative", JAN, "Tax policy")])
+    write(derived, "Conservative", "comments", [comment(10, "Conservative", JAN, "p10", "OpenAI lobbying")])
+
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "Conservative", "--config", cfg)
+    base = derived / "_analysis" / "ai_filter"
+    s = pd.read_parquet(base / "flags" / "antiai_submissions.parquet").set_index("id")
+    c = pd.read_parquet(base / "flags" / "antiai_comments.parquet").set_index("id")
+    assert s.ai.to_dict() == {"p1": True, "p2": False, "p3": True, "p4": False, "p5": False, "p6": False,
+                              "p7": False}, s.ai
+    assert s.loc["p5", "data_centre"] and not s.loc["p5", "ai"]
+    assert s.loc["p6", "removed"] and s.loc["p1", "terms"] == "AI" and s.loc["p3", "terms"] == "Claude", s.terms
+    assert c.loc["c1", "in_ai_thread"] and not c.loc["c1", "ai"]
+    assert c.loc["c2", "ai"] and not c.loc["c2", "in_ai_thread"] and c.loc["c2", "terms"] == "ChatGPT*"
+    assert not c.loc["c3", "ai"] and c.loc["c4", "removed"]
+    assert "alice" not in s.to_string() and "author" not in s.columns, "usernames must not be written"
+
+    m = pd.read_csv(base / "monthly_counts.csv")
+    jan = m[(m.subreddit == "antiai") & (m.month == "2023-01")].iloc[0]
+    feb = m[(m.subreddit == "antiai") & (m.month == "2023-02")].iloc[0]
+    assert (jan.submissions, jan.ai_submissions, jan.comments, jan.comments_in_ai_threads,
+            jan.ai_comments_outside_ai_threads) == (3, 2, 2, 1, 1), jan
+    assert (jan.authors, jan.ai_authors) == (3, 3), jan            # alice, bob, carol; all AI-engaged
+    assert (feb.authors, feb.data_centre_submissions, feb.removed_submissions, feb.removed_comments) == (2, 1, 1, 1), feb
+    assert set(m.category) == {"AI communities", "Politics: partisan"}, set(m.category)
+    cons = m[m.subreddit == "Conservative"].iloc[0]
+    assert cons.ai_comments_outside_ai_threads == 1
+
+    p = pd.read_csv(base / "precision_sample.csv")
+    assert set(p.id) == {"p1", "p3", "c2", "c10"} and "relevant" in p.columns, p
+    r = pd.read_csv(base / "recall_sample.csv")
+    assert "p6" not in set(r.id) and "p2" in set(r.id), r          # removed text never sampled
+
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)
+    assert "already done" in out, out
+    print("01 AI filter: ok (context rule, case-sensitive AI, thread vs comment level, counts, samples, skip done)")
+    print("\nAll tests passed.")
+
+
+if __name__ == "__main__":
+    main()
