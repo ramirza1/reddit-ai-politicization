@@ -230,6 +230,14 @@ MONTHLY_ORDER = ["subreddit", "category", "community_type", "month", "submission
                  "authors", "ai_authors"]
 
 
+def save_csv(df: pd.DataFrame, path: Path) -> None:
+    try:
+        df.to_csv(path, index=False, encoding="utf-8-sig")
+    except PermissionError:
+        print(f"  Could not write {path.name}: it is probably open in Excel. Close it and run the same "
+              "command again without --years (finished subreddits are skipped; only the tables are rebuilt).")
+
+
 def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
     """Rebuild the combined tables from the per-subreddit files (categories from the current CSV)."""
     meta = pd.DataFrame([{"key": norm_sub(r["subreddit"]), "category": r.get("category", ""),
@@ -242,7 +250,7 @@ def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
         for c in MONTHLY_ORDER:
             if c not in m:
                 m[c] = 0
-        m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]).to_csv(out / "monthly_counts.csv", index=False)
+        save_csv(m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]), out / "monthly_counts.csv")
     keep = set(meta["key"])
     for name in ("precision", "recall"):
         files = [p for p in sorted((out / "samples").glob(f"*_{name}.parquet")) if p.name.rsplit("_", 1)[0] in keep]
@@ -254,7 +262,7 @@ def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
                 lambda g: g.sample(min(len(g), n_sample), random_state=seed))
         df = df.drop(columns="sample")
         df["relevant"] = ""
-        df.to_csv(out / f"{name}_sample.csv", index=False, encoding="utf-8-sig")
+        save_csv(df, out / f"{name}_sample.csv")
 
 
 def main() -> None:
