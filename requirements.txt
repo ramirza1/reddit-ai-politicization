@@ -1,0 +1,13 @@
+# Core: reading Parquet, filtering, counts, networks, figures, time series.
+# Install with:  pip install -r requirements.txt
+pyarrow>=16          # Parquet files from reddit-data-pipeline
+duckdb>=1.0          # fast SQL over Parquet (counts, joins, keyword filters)
+pandas>=2.2
+numpy>=1.26
+pyyaml>=6            # config/paths.yaml
+tqdm>=4.66           # progress bars
+matplotlib>=3.8      # figures
+networkx>=3.2        # user x subreddit networks, community detection
+scipy>=1.11          # used by networkx layouts and statistics
+statsmodels>=0.14    # time series (Granger-style timing tests, later)
+openpyxl>=3.1        # read/write Excel versions of review lists if wanted

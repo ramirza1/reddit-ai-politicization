@@ -28,10 +28,13 @@ git clone https://github.com/ramirza1/reddit-ai-politicization.git
 cd reddit-ai-politicization
 python -m venv .venv
 .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 copy config\paths.example.yaml config\paths.yaml     # then edit paths.yaml
 ```
 
-Python packages will be listed in `requirements.txt` with the first scripts.
+Topic modelling needs extra, large packages (PyTorch): install them only when that stage starts,
+with `pip install -r requirements-topics.txt`.
 
 ## Reviewing the lists
 
