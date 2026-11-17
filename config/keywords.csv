@@ -1,6 +1,6 @@
 ﻿term,pattern,case_sensitive,rule,source,kind,include,notes
 AI,\bAI\b,yes,counts alone,"Koskie, Miller and Hall (2026)",general,yes,"Case-sensitive so 'Al' (name) and 'ai' inside words never match. Rare false positives: Amnesty International, artificial insemination"
-A.I.,\bA\.I\.(?!\w),yes,counts alone,ChatGPT,general,yes,
+A.I.,\bA\.I\.,yes,counts alone,ChatGPT,general,yes,
 artificial intelligence,\bartificial[\s-]+intelligence\b,no,counts alone,"Koskie, Miller and Hall (2026)",general,yes,
 AGI,\bAGI\b,yes,counts alone,ChatGPT,general,yes,Artificial general intelligence. Case-sensitive. Could also be adjusted gross income
 superintelligence,\bsuperintelligen(?:ce|t)\b,no,counts alone,ChatGPT,general,yes,
@@ -16,20 +16,20 @@ generative AI / GenAI / Gen AI / Gen-AI,\b(?:generative[\s-]+AI|gen[\s-]?AI)\b,n
 generative artificial intelligence,\bgenerative[\s-]+artificial[\s-]+intelligence\b,no,counts alone,Pessianzadeh et al (2026),general,yes,
 AI apocalypse,\bAI[\s-]+apocalypse\b,no,counts alone,Pessianzadeh et al (2026),general,yes,Already matched by 'AI'
 Google Bard,\bGoogle[\s-]+Bard\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
-Claude Anthropic,\b(?:Claude[\s-]+Anthropic|Anthropic(?:[\u2019\x27]s)?[\s-]+Claude)\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,Already matched by 'Anthropic'
+Claude Anthropic,\b(?:Claude[\s-]+Anthropic|Anthropic(?:['’]s)?[\s-]+Claude)\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,Already matched by 'Anthropic'
 Mistral AI,\bMistral[\s-]+AI\b,no,counts alone,Pessianzadeh et al (2026),company/person,yes,
 Mixtral,\bMixtral\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
 Replika,\bReplika\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
 DeepSeek,\bDeepSeek\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
 LaMDA,\bLaMDA\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,Case-sensitive
 Language Model for Dialogue Application(s),\blanguage[\s-]+model[\s-]+for[\s-]+dialogue[\s-]+applications?\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
-PaLM / Pathways Language Model,\b(?:PaLM|(?i:pathways[\s-]+language[\s-]+model))\b,yes (PaLM),counts alone,Pessianzadeh et al (2026),model/product,yes,'palm' is a common word: only the exact capitalisation PaLM counts
-FLAN / Fine-tuned Language Net,\b(?:FLAN|(?i:fine[-\s]?tuned[\s-]+language[\s-]+net))\b,yes (FLAN),counts alone,Pessianzadeh et al (2026),model/product,yes,'flan' is a dessert: only all-caps FLAN counts. Probably rare enough to drop
+PaLM / Pathways Language Model,\b(?:PaLM|(?i:pathways[\s-]+language[\s-]+model))\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,'palm' is a common word: only the exact capitalisation PaLM counts
+FLAN / Fine-tuned Language Net,\b(?:FLAN|(?i:fine[-\s]?tuned[\s-]+language[\s-]+net))\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,'flan' is a dessert: only all-caps FLAN counts. Probably rare enough to drop
 BLOOM,\bBLOOM\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,'bloom' is a common word: only all-caps. Probably drop
 BigScience (Multilingual Language Model),\bBigScience\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,Very rare
 Claude,\bClaude\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,Common first name
 Gemini,\bGemini\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,"Zodiac sign, NASA programme"
-LLaMA*,\b(?:(?:LLaMA|Llama)(?:[-\s]?\d+(?:\.\d+)?)?|llama\.cpp)\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,The animal is also a possible entry - make sure it's case sensitive
+LLaMA*,\b(?:(?:LLaMA|Llama)(?:[-\s]?\d+(?:\.\d+)?)?|llama\.cpp)\b,yes,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,The animal is also a possible entry - make sure it's case sensitive
 Bard,\bBard\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Shakespeare; poets. 'Google Bard' counts alone
 Copilot,\bCopilot\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Aviation
 Grok,\bGrok\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Also a verb ('to grok')
