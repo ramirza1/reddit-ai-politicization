@@ -24,5 +24,8 @@ Back them up to the drive now and then:
 python scripts\01_ai_filter.py --subreddits antiai Conservative technology --years 2023
 ```
 
-Then open `precision_sample.csv` and mark `relevant` (1/0) for each row: this checks the keyword
-dictionary before the full run. `--years` gives partial counts; run without it for the real tables.
+Each run writes its tables to `<work_root>/ai_filter/runs/<date_time>/` (never overwritten), with a copy
+in `latest/` for Tableau. Open `precision_sample.csv` and mark `relevant` for each row: `stratum` says
+whether a row is from the main sample (per category) or a check of one new term or lower-case "ai".
+`--sample 10` keeps the hand-check short. `--years` gives partial counts; a later run without it rebuilds
+those subreddits automatically, as it does any subreddit built with an older version of `keywords.csv`.

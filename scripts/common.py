@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,6 +80,8 @@ class Dictionary:
     context_terms: list[Term] = field(default_factory=list)
     separate: list[Term] = field(default_factory=list)
     context_words: list[str] = field(default_factory=list)
+    fingerprint: str = ""                                     # changes whenever an included row changes
+    watch: list[str] = field(default_factory=list)            # new terms that get their own check sample
 
     @staticmethod
     def _join(terms: list[Term]) -> str | None:
@@ -107,9 +110,13 @@ class Dictionary:
 def load_dictionary(path: Path | None = None) -> Dictionary:
     d = Dictionary()
     words: set[str] = set()
+    h = hashlib.sha256()
     for r in read_csv_rows(path or CONFIG / "keywords.csv"):
         if r.get("include", "").lower() != "yes":
             continue
+        h.update("|".join(r.get(k, "") for k in ("term", "pattern", "case_sensitive", "rule")).encode() + b"\n")
+        if r.get("source", "").lower().startswith("recall check"):
+            d.watch.append(r["term"])
         t = Term(r["term"], r["pattern"], r.get("case_sensitive", "").lower().startswith("yes"),
                  r.get("rule", "").lower(), r.get("kind", ""))
         if t.rule.startswith("needs context"):
@@ -122,6 +129,7 @@ def load_dictionary(path: Path | None = None) -> Dictionary:
         else:
             d.alone.append(t)
     d.context_words = sorted(words)
+    d.fingerprint = h.hexdigest()[:8]
     return d
 
 
