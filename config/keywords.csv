@@ -68,5 +68,6 @@ automation,\bautomation\b,no,counts alone,ChatGPT,harm/issue,no,"Jobs debate, bu
 clanker(s),\bclankers?\b,no,counts alone,Recall check (17 Nov 2026),slang,yes,Anti-AI slang for AI and robots (from 2025); originally a Star Wars slur for droids
 prompter(s),\bprompters?\b,no,counts alone,Recall check (17 Nov 2026),slang,yes,Someone who makes AI output by prompting; common in AI-art debates. 'prompt' alone is too broad
 agentic,\bagentic\b,no,counts alone,Recall check (17 Nov 2026),technique,yes,AI agents
-slop,\bslop\b,no,counts alone,Recall check (17 Nov 2026),slang,yes,"On trial: 'AI slop' already counts via AI; this tests 'slop' on its own (also food, 'political slop'). Check its own sample stratum"
+slop,\bslop\b,no,needs context word (model|chatbot|prompt|assistant|generat|hallucinat|image),Recall check (17 Nov 2026),slang,yes,"Needs a context word from 17 Nov 2026: on its own it also meant bad arguments, low-quality content, food. 'AI slop' already counts via AI"
+"AI compounds (antiai, aibros, aiart, aiwars, ...)",\b(?:(?:anti|pro|defending)ai(?:art|wars|bros?|s)?|ai(?:art|wars|bros?|slop|gen)\w*)\b,no,counts alone,Recall check (17 Nov 2026),slang,yes,"Run-together forms and subreddit names (r/defendingaiart, antiai, aibros) that the word boundary in 'AI' misses"
 data centre(s),\bdata[\s-]?cent(?:er|re)s?\b,no,separate measure,ChatGPT,infrastructure,yes,Counted separately: before 2023 most mentions are not about AI. Key to 2025-26 local politics
