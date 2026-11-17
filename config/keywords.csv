@@ -1,48 +1,68 @@
-term,pattern,case_sensitive,rule,source,kind,include,notes
-AI,\bAI\b,yes,counts alone,added (this study),generic AI,yes,"Case-sensitive so 'Al' (name) and 'ai' inside words never match. Rare false positives: Amnesty International, artificial insemination"
-A.I.,\bA\.I\.,yes,counts alone,added (this study),generic AI,yes,
-artificial intelligence,\bartificial intelligence\b,no,counts alone,added (this study),generic AI,yes,
-AGI,\bAGI\b,yes,counts alone,added (this study),generic AI,yes,Artificial general intelligence. Case-sensitive
-superintelligence,\bsuperintelligen(ce|t)\b,no,counts alone,added (this study),generic AI,yes,
-machine learning,\bmachine learning\b,no,counts alone,added (this study),technique,yes,
-neural network,\bneural net(work)?s?\b,no,counts alone,added (this study),technique,yes,
-large language model(s),\blarge language models?\b,no,counts alone,Pessianzadeh et al. 2026,technique,yes,
-language model(s),\blanguage models?\b,no,counts alone,Pessianzadeh et al. 2026,technique,yes,
-LLM / LLMs,\bLLMs?\b,yes,counts alone,Pessianzadeh et al. 2026,technique,yes,Pessianzadeh et al. also list 'LLM*'
-GPT*,\bGPT(s|-?\d[\w.]*)?\b,yes,counts alone,Pessianzadeh et al. 2026,model/product,yes,"Covers GPT, GPTs, GPT-4, GPT4o, GPT-5. Case-sensitive"
-ChatGPT*,\bchat ?gpt\w*,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-OpenAI,\bopen ?ai\b,no,counts alone,Pessianzadeh et al. 2026,company/person,yes,
-generative AI / GenAI / Gen AI / Gen-AI,\b(generative ai|gen-?ai|gen ai)\b,no,counts alone,Pessianzadeh et al. 2026,generic AI,yes,
-generative artificial intelligence,\bgenerative artificial intelligence\b,no,counts alone,Pessianzadeh et al. 2026,generic AI,yes,
-AI apocalypse,\bai apocalypse\b,no,counts alone,Pessianzadeh et al. 2026,generic AI,yes,Already matched by 'AI'
-Google Bard,\bgoogle bard\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-Claude Anthropic,\bclaude anthropic\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,Already matched by 'Anthropic'
-Mistral AI,\bmistral ai\b,no,counts alone,Pessianzadeh et al. 2026,company/person,yes,
-Mixtral,\bmixtral\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-Replika,\breplika\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-DeepSeek,\bdeep ?seek\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-LaMDA,\bLaMDA\b,yes,counts alone,Pessianzadeh et al. 2026,model/product,yes,Case-sensitive
-Language Model for Dialogue Application(s),\blanguage model for dialogue applications?\b,no,counts alone,Pessianzadeh et al. 2026,model/product,yes,
-PaLM / Pathways Language Model,\b(PaLM|pathways language model)\b,yes (PaLM),counts alone,Pessianzadeh et al. 2026,model/product,review,'palm' is a common word: only the exact capitalisation PaLM counts
-FLAN / Fine-tuned Language Net,\b(FLAN|fine-tuned language net)\b,yes (FLAN),counts alone,Pessianzadeh et al. 2026,model/product,review,'flan' is a dessert: only all-caps FLAN counts. Probably rare enough to drop
-BLOOM,\bBLOOM\b,yes,counts alone,Pessianzadeh et al. 2026,model/product,review,'bloom' is a common word: only all-caps. Probably drop
-BigScience ... Multilingual Language Model,\bbigscience\b,no,counts alone,Pessianzadeh et al. 2026,model/product,review,Very rare
-Claude,\bclaude\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al. 2026,model/product,yes,Common first name
-Gemini,\bgemini\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al. 2026,model/product,yes,"Zodiac sign, NASA programme"
-LLaMA*,\bllama\d*\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al. 2026,model/product,yes,The animal
-Bard,\bbard\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),added (this study),model/product,yes,Shakespeare; poets. 'Google Bard' counts alone
-Copilot,\bcopilot\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),added (this study),model/product,yes,Aviation
-Grok,\bgrok\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),added (this study),model/product,yes,Also a verb ('to grok')
-Perplexity,\bperplexity\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),added (this study),model/product,yes,Ordinary word
-Mistral,\bmistral\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),added (this study),model/product,yes,A wind. 'Mistral AI' counts alone
-Anthropic,\banthropic\b,no,counts alone,added (this study),company/person,yes,Rarely 'anthropic principle' (cosmology)
-xAI,\bxAI\b,yes,counts alone,added (this study),company/person,yes,"Case-sensitive (XAI also = explainable AI, still AI)"
-Sam Altman,\b(sam )?altman\b,no,counts alone,added (this study),company/person,review,'Altman' alone could be other people
-chatbot(s),\bchat ?bots?\b,no,counts alone,added (this study),generic AI,yes,
-Midjourney,\bmid ?journey\b,no,counts alone,added (this study),model/product,yes,
-Stable Diffusion,\bstable diffusion\b,no,counts alone,added (this study),model/product,yes,
-DALL-E,\bdall-?e\w*,no,counts alone,added (this study),model/product,yes,
-deepfake(s),\bdeep ?fakes?\b,no,counts alone,added (this study),harm/issue,yes,
-AI-generated / AI art / AI slop,\bai[- ](generated|art|slop|images?|music|voice)\b,no,counts alone,added (this study),harm/issue,yes,Already matched by 'AI'; kept so it can be counted as a subtopic
-automation,\bautomation\b,no,counts alone,added (this study),harm/issue,review,"Jobs debate, but not AI-specific (factories, scripts). Probably a separate measure like data centres"
-data centre(s),\bdata ?cent(er|re)s?\b,no,separate measure,added (this study),infrastructure,yes,Counted separately: before 2023 most mentions are not about AI. Key to 2025-26 local politics
+﻿term,pattern,case_sensitive,rule,source,kind,include,notes
+AI,\bAI\b,yes,counts alone,"Koskie, Miller and Hall (2026)",general,yes,"Case-sensitive so 'Al' (name) and 'ai' inside words never match. Rare false positives: Amnesty International, artificial insemination"
+A.I.,\bA\.I\.(?!\w),yes,counts alone,ChatGPT,general,yes,
+artificial intelligence,\bartificial[\s-]+intelligence\b,no,counts alone,"Koskie, Miller and Hall (2026)",general,yes,
+AGI,\bAGI\b,yes,counts alone,ChatGPT,general,yes,Artificial general intelligence. Case-sensitive. Could also be adjusted gross income
+superintelligence,\bsuperintelligen(?:ce|t)\b,no,counts alone,ChatGPT,general,yes,
+machine learning,\bmachine[\s-]+learning\b,no,counts alone,ChatGPT,technique,yes,
+neural network,\bneural[\s-]+net(?:work)?s?\b,no,counts alone,ChatGPT,technique,yes,
+large language model(s),\blarge[\s-]+language[\s-]+models?\b,no,counts alone,Pessianzadeh et al (2026),technique,yes,
+language model(s),\blanguage[\s-]+models?\b,no,counts alone,Pessianzadeh et al (2026),technique,yes,
+LLM / LLMs,\bLLMs?\b,yes,counts alone,Pessianzadeh et al (2026),technique,yes,This can also mean a law degree
+GPT*,\bGPT(?:s|[-\s]?\d[\w.-]*)?\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,"Covers GPT, GPTs, GPT-4, GPT4o, GPT-5. Case-sensitive"
+ChatGPT*,\bchat[\s-]?gpt(?:[-\s]?\d[\w.-]*)?\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+OpenAI,\bopen[\s-]?ai\b,no,counts alone,Pessianzadeh et al (2026),company/person,yes,
+generative AI / GenAI / Gen AI / Gen-AI,\b(?:generative[\s-]+AI|gen[\s-]?AI)\b,no,counts alone,Pessianzadeh et al (2026),general,yes,
+generative artificial intelligence,\bgenerative[\s-]+artificial[\s-]+intelligence\b,no,counts alone,Pessianzadeh et al (2026),general,yes,
+AI apocalypse,\bAI[\s-]+apocalypse\b,no,counts alone,Pessianzadeh et al (2026),general,yes,Already matched by 'AI'
+Google Bard,\bGoogle[\s-]+Bard\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+Claude Anthropic,\b(?:Claude[\s-]+Anthropic|Anthropic(?:[\u2019\x27]s)?[\s-]+Claude)\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,Already matched by 'Anthropic'
+Mistral AI,\bMistral[\s-]+AI\b,no,counts alone,Pessianzadeh et al (2026),company/person,yes,
+Mixtral,\bMixtral\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+Replika,\bReplika\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+DeepSeek,\bDeepSeek\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+LaMDA,\bLaMDA\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,Case-sensitive
+Language Model for Dialogue Application(s),\blanguage[\s-]+model[\s-]+for[\s-]+dialogue[\s-]+applications?\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,
+PaLM / Pathways Language Model,\b(?:PaLM|(?i:pathways[\s-]+language[\s-]+model))\b,yes (PaLM),counts alone,Pessianzadeh et al (2026),model/product,yes,'palm' is a common word: only the exact capitalisation PaLM counts
+FLAN / Fine-tuned Language Net,\b(?:FLAN|(?i:fine[-\s]?tuned[\s-]+language[\s-]+net))\b,yes (FLAN),counts alone,Pessianzadeh et al (2026),model/product,yes,'flan' is a dessert: only all-caps FLAN counts. Probably rare enough to drop
+BLOOM,\bBLOOM\b,yes,counts alone,Pessianzadeh et al (2026),model/product,yes,'bloom' is a common word: only all-caps. Probably drop
+BigScience (Multilingual Language Model),\bBigScience\b,no,counts alone,Pessianzadeh et al (2026),model/product,yes,Very rare
+Claude,\bClaude\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,Common first name
+Gemini,\bGemini\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,"Zodiac sign, NASA programme"
+LLaMA*,\b(?:(?:LLaMA|Llama)(?:[-\s]?\d+(?:\.\d+)?)?|llama\.cpp)\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),Pessianzadeh et al (2026),model/product,yes,The animal is also a possible entry - make sure it's case sensitive
+Bard,\bBard\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Shakespeare; poets. 'Google Bard' counts alone
+Copilot,\bCopilot\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Aviation
+Grok,\bGrok\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Also a verb ('to grok')
+Perplexity,\bPerplexity\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,Ordinary word
+Mistral,\bMistral\b,no,needs context word (model|chatbot|prompt|assistant|generated|generative|hallucinate),ChatGPT,model/product,yes,A wind. 'Mistral AI' counts alone
+Anthropic,\bAnthropic\b,no,counts alone,ChatGPT,company/person,yes,Rarely 'anthropic principle' (cosmology)
+xAI,\bxAI\b,yes,counts alone,ChatGPT,company/person,yes,"Case-sensitive (XAI also = explainable AI, still AI)"
+Sam Altman,\bSam(?:uel)?[\s-]+Altman\b,no,counts alone,ChatGPT,company/person,yes,'Altman' alone could be other people
+Dario Amodei,\bDario[\s-]+Amodei\b,no,counts alone,ChatGPT,company/person,yes,
+Demis Hassabis,\bDemis[\s-]+Hassabis\b,no,counts alone,Me,company/person,yes,
+Alexandr Wang,\bAlexandr[\s-]+Wang\b,no,counts alone,Me,company/person,yes,
+Geoffrey Hinton,\b(?:Geoffrey|Geoff)[\s-]+Hinton\b,no,counts alone,Me,company/person,yes,
+Yann LeCun,\bYann[\s-]+Le[\s-]?Cun\b,no,counts alone,Me,company/person,yes,
+Fei-Fei Li,\bFei[-\s]Fei[\s-]+Li\b,no,counts alone,Me,company/person,yes,
+Andrew Ng,\bAndrew[\s-]+Ng\b,no,counts alone,Me,company/person,yes,
+Elon Musk,\bElon[\s-]+Musk\b,no,counts alone,Me,company/person,no,"Often politics, cars, rockets, X and other non-AI stories. Exclude as corpus trigger."
+Satya Nadella,\bSatya[\s-]+Nadella\b,no,counts alone,Me,company/person,no,"Broad Microsoft executive, not all references are about AI. Exclude as corpus trigger."
+Mark Zuckerberg,\bMark[\s-]+Zuckerberg\b,no,counts alone,Me,company/person,no,"Social media, politics, Meta governance and unrelated news. Exclude as corpus trigger."
+Timnit Gebru,\bTimnit[\s-]+Gebru\b,no,counts alone,Me,company/person,yes,
+Ray Kurzweil,\bRay[\s-]+Kurzweil\b,no,counts alone,Me,company/person,no,"Often longevity, health, futurism and music; safer as tag or require other AI evidence."
+Jeff Dean,\bJeff(?:rey)?[\s-]+Dean\b,no,counts alone,Me,company/person,yes,Ambiguous full name; Google-specific context or other AI term recommended.
+Jensen Huang,\bJensen[\s-]+Huang\b,no,counts alone,Me,company/person,no,NVIDIA and GPU/gaming/computing discussions often do not concern AI. Although recent scandal is relevant
+Ilya Sutskever,\bIlya[\s-]+Sutskever\b,no,counts alone,Me,company/person,yes,
+Mustafa Suleyman,\bMustafa[\s-]+Suleyman\b,no,counts alone,Me,company/person,yes,
+Yoshua Bengio,\bYoshua[\s-]+Bengio\b,no,counts alone,Me,company/person,yes,
+Daniela Amodei,\bDaniela[\s-]+Amodei\b,no,counts alone,Me,company/person,yes,
+Greg Brockman,\bGreg[\s-]+Brockman\b,no,counts alone,Me,company/person,yes,
+Karen Hao,\bKaren[\s-]+Hao\b,no,counts alone,Me,company/person,yes,
+chatbot(s),\bchat[\s-]?bots?\b,no,counts alone,ChatGPT,general,yes,
+Midjourney,\bMid[\s-]?journey\b,no,counts alone,ChatGPT,model/product,yes,
+Stable Diffusion,\bStable[\s-]+Diffusion\b,no,counts alone,ChatGPT,model/product,yes,
+DALL-E,\bDALL[-\s]?E(?:[-\s]?\d+)?\b,no,counts alone,ChatGPT,model/product,yes,
+deepfake(s),\bdeep[\s-]?fakes?\b,no,counts alone,ChatGPT,harm/issue,yes,
+AI-generated / AI art / AI slop,\bAI[-\s]+(?:generated|art|slop|images?|music|voice)\b,no,counts alone,ChatGPT,harm/issue,yes,Already matched by 'AI'; kept so it can be counted as a subtopic
+automation,\bautomation\b,no,counts alone,ChatGPT,harm/issue,no,"Jobs debate, but not AI-specific (factories, scripts). Probably a separate measure like data centres"
+data centre(s),\bdata[\s-]?cent(?:er|re)s?\b,no,separate measure,ChatGPT,infrastructure,yes,Counted separately: before 2023 most mentions are not about AI. Key to 2025-26 local politics

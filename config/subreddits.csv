@@ -1,4 +1,4 @@
-subreddit,include,category,source,community_type,in_pessianzadeh,pess_created,pess_posts_nov22_jun25,pess_genai_posts,data_status,notes
+﻿subreddit,include,category,source,community_type,in_pessianzadeh,pess_created,pess_posts_nov22_jun25,pess_genai_posts,data_status,notes
 politics,yes,Politics: general,plan (Nov 2026),General political,no,,,,Parquet 2021-11 to 2026-10,
 PoliticalDiscussion,yes,Politics: general,plan (Nov 2026),General political,no,,,,Parquet 2021-11 to 2026-10,
 NeutralPolitics,yes,Politics: general,plan (Nov 2026),General political,no,,,,Parquet 2021-11 to 2026-10,
@@ -15,7 +15,7 @@ AskConservatives,yes,Cross-partisan Q&A,plan (Nov 2026),Cross-partisan Q&A (righ
 AskALiberal,yes,Cross-partisan Q&A,plan (Nov 2026),Cross-partisan Q&A (left answers),no,,,,Parquet 2021-11 to 2026-10,
 technology,yes,Tech,plan (Nov 2026),Tech topical,yes,25-Jan-08,128322,13,Parquet 2021-11 to 2026-10,Pessianzadeh et al. kept only 13 GenAI posts from 128k: their filter was strict for general subreddits
 Futurology,yes,Tech,plan (Nov 2026),Tech topical,yes,12-Dec-11,41684,893,Parquet 2021-11 to 2026-10,
-ChatGPT,yes,AI communities,plan (Nov 2026),AI topical,yes,1-Dec-22,402353,109448,Parquet 2021-11 to 2026-10,
+ChatGPT,yes,AI communities,plan (Nov 2026),AI topical,yes,01-Dec-22,402353,109448,Parquet 2021-11 to 2026-10,
 artificial,yes,AI communities,plan (Nov 2026),AI topical,yes,13-Mar-08,50374,3370,Parquet 2021-11 to 2026-10,
 singularity,yes,AI communities,plan (Nov 2026),AI topical,yes,28-Jan-08,77729,9111,Parquet 2021-11 to 2026-10,
 OpenAI,yes,AI communities,plan (Nov 2026),AI topical,yes,11-Dec-15,73004,18262,Parquet 2021-11 to 2026-10,
@@ -45,36 +45,36 @@ TexasPolitics,yes,Local,plan (Nov 2026),Local political (state),no,,,,Parquet 20
 philly,yes,Local,plan (Nov 2026),Local (city),no,,,,Parquet 2021-11 to 2026-10,
 askaconservative,yes,Cross-partisan Q&A,plan (Nov 2026),Cross-partisan Q&A (right answers),no,,,,Parquet 2021-11 to 2026-10,
 moderatepolitics,yes,Politics: general,plan (Nov 2026),General political,no,,,,Parquet 2021-11 to 2026-10,
-LocalLLaMA,candidate,AI communities,Pessianzadeh et al. 2026,,yes,10-Mar-23,70812,21377,not downloaded (check torrent),
-ArtificialInteligence,candidate,AI communities,Pessianzadeh et al. 2026,,yes,25-Feb-16,75496,11007,not downloaded (check torrent),Note the misspelling is the real subreddit name
-replika,candidate,AI communities,Pessianzadeh et al. 2026,,yes,14-Mar-17,52756,9687,not downloaded (check torrent),AI companion app: relevant to companionship/harm debates
-Bard,candidate,AI communities,Pessianzadeh et al. 2026,,yes,6-Feb-09,19141,6905,not downloaded (check torrent),"Created 2009, before Google Bard (2023): earlier posts likely unrelated; Bard renamed Gemini in 2024"
-MachineLearning,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,29-Jul-09,82513,5689,not downloaded (check torrent),
-ChatGPTCoding,candidate,AI communities,Pessianzadeh et al. 2026,,yes,6-Dec-22,14802,5333,not downloaded (check torrent),
-learnmachinelearning,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,23-Feb-16,37431,4434,not downloaded (check torrent),
-deepseek,candidate,AI communities,Pessianzadeh et al. 2026,,yes,23-Nov-23,8510,3449,not downloaded (check torrent),
-StableDiffusion,candidate,AI communities,Pessianzadeh et al. 2026,,yes,23-Jul-22,162138,3012,not downloaded (check torrent),
-Entrepreneur,candidate,Work and creative,Pessianzadeh et al. 2026,,yes,21-Aug-08,193635,2581,not downloaded (check torrent),General business community: AI share likely small
-PromptEngineering,candidate,AI communities,Pessianzadeh et al. 2026,,yes,26-Feb-21,5279,2454,not downloaded (check torrent),
-webdev,candidate,Tech,Pessianzadeh et al. 2026,,yes,25-Jan-09,136992,2011,not downloaded (check torrent),General web-development community
-GPT3,candidate,AI communities,Pessianzadeh et al. 2026,,yes,17-Jul-20,9078,1978,not downloaded (check torrent),
-deeplearning,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,27-Nov-11,11964,1446,not downloaded (check torrent),
-MLQuestions,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,4-Mar-14,8362,1097,not downloaded (check torrent),
-midjourney,candidate,AI communities,Pessianzadeh et al. 2026,,yes,13-Mar-22,147076,979,not downloaded (check torrent),
-LanguageTechnology,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,10-Mar-10,4177,895,not downloaded (check torrent),
-Anthropic,candidate,AI communities,Pessianzadeh et al. 2026,,yes,4-Feb-23,2058,808,not downloaded (check torrent),
-AGI,candidate,AI communities,Pessianzadeh et al. 2026,,yes,28-Jan-08,4534,675,not downloaded (check torrent),Created 2008: early posts may predate current AI discourse
-programming,candidate,Tech,Pessianzadeh et al. 2026,,yes,28-Feb-06,68796,513,not downloaded (check torrent),General programming community
-Automate,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,26-Jun-12,5182,415,not downloaded (check torrent),
-PromptDesign,candidate,AI communities,Pessianzadeh et al. 2026,,yes,10-Jun-22,1617,411,not downloaded (check torrent),
-reinforcementlearning,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,2-Mar-12,8593,387,not downloaded (check torrent),
-MistralAI,candidate,AI communities,Pessianzadeh et al. 2026,,yes,13-Jun-23,1397,380,not downloaded (check torrent),
-GitHub,candidate,Tech,Pessianzadeh et al. 2026,,yes,22-Oct-10,16100,378,not downloaded (check torrent),
-HuggingFace,candidate,AI communities,Pessianzadeh et al. 2026,,yes,29-Aug-21,1663,349,not downloaded (check torrent),
-compsci,candidate,Tech,Pessianzadeh et al. 2026,,yes,24-Mar-08,15105,285,not downloaded (check torrent),
-ControlProblem,candidate,AI communities,Pessianzadeh et al. 2026,,yes,29-Aug-15,3434,203,not downloaded (check torrent),
-OpenSourceAI,candidate,AI communities,Pessianzadeh et al. 2026,,yes,29-Jan-21,599,128,not downloaded (check torrent),
-Claude,candidate,AI communities,Pessianzadeh et al. 2026,,yes,6-Dec-13,188,116,not downloaded (check torrent),"Created 2013, before Anthropic's Claude: check it is the AI community throughout"
-AITools,candidate,AI communities,Pessianzadeh et al. 2026,,yes,24-Sep-20,639,78,not downloaded (check torrent),
-AIJobs,candidate,Work and creative,Pessianzadeh et al. 2026,,yes,24-Oct-17,135,9,not downloaded (check torrent),
-NLP,candidate,AI/ML technical,Pessianzadeh et al. 2026,,yes,31-Dec-08,1231,3,not downloaded (check torrent),
+LocalLLaMA,yes,AI communities,Pessianzadeh et al. 2026,,yes,10-Mar-23,70812,21377,not downloaded (check torrent),
+ArtificialInteligence,yes,AI communities,Pessianzadeh et al. 2026,,yes,25-Feb-16,75496,11007,not downloaded (check torrent),Note the misspelling is the real subreddit name
+replika,yes,AI communities,Pessianzadeh et al. 2026,,yes,14-Mar-17,52756,9687,not downloaded (check torrent),AI companion app: relevant to companionship/harm debates
+Bard,yes,AI communities,Pessianzadeh et al. 2026,,yes,06-Feb-09,19141,6905,not downloaded (check torrent),"Created 2009, before Google Bard (2023): earlier posts likely unrelated; Bard renamed Gemini in 2024"
+MachineLearning,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,29-Jul-09,82513,5689,not downloaded (check torrent),
+ChatGPTCoding,yes,AI communities,Pessianzadeh et al. 2026,,yes,06-Dec-22,14802,5333,not downloaded (check torrent),
+learnmachinelearning,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,23-Feb-16,37431,4434,not downloaded (check torrent),
+deepseek,yes,AI communities,Pessianzadeh et al. 2026,,yes,23-Nov-23,8510,3449,not downloaded (check torrent),
+StableDiffusion,yes,AI communities,Pessianzadeh et al. 2026,,yes,23-Jul-22,162138,3012,not downloaded (check torrent),
+Entrepreneur,hold for now,Work and creative,Pessianzadeh et al. 2026,,yes,21-Aug-08,193635,2581,not downloaded (check torrent),General business community: AI share likely small
+PromptEngineering,yes,AI communities,Pessianzadeh et al. 2026,,yes,26-Feb-21,5279,2454,not downloaded (check torrent),
+webdev,hold for now,Tech,Pessianzadeh et al. 2026,,yes,25-Jan-09,136992,2011,not downloaded (check torrent),General web-development community
+GPT3,yes,AI communities,Pessianzadeh et al. 2026,,yes,17-Jul-20,9078,1978,not downloaded (check torrent),
+deeplearning,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,27-Nov-11,11964,1446,not downloaded (check torrent),
+MLQuestions,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,04-Mar-14,8362,1097,not downloaded (check torrent),
+midjourney,yes,AI communities,Pessianzadeh et al. 2026,,yes,13-Mar-22,147076,979,not downloaded (check torrent),
+LanguageTechnology,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,10-Mar-10,4177,895,not downloaded (check torrent),
+Anthropic,yes,AI communities,Pessianzadeh et al. 2026,,yes,04-Feb-23,2058,808,not downloaded (check torrent),
+AGI,yes,AI communities,Pessianzadeh et al. 2026,,yes,28-Jan-08,4534,675,not downloaded (check torrent),Created 2008: early posts may predate current AI discourse
+programming,hold for now,Tech,Pessianzadeh et al. 2026,,yes,28-Feb-06,68796,513,not downloaded (check torrent),General programming community
+Automate,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,26-Jun-12,5182,415,not downloaded (check torrent),
+PromptDesign,yes,AI communities,Pessianzadeh et al. 2026,,yes,10-Jun-22,1617,411,not downloaded (check torrent),
+reinforcementlearning,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,02-Mar-12,8593,387,not downloaded (check torrent),
+MistralAI,yes,AI communities,Pessianzadeh et al. 2026,,yes,13-Jun-23,1397,380,not downloaded (check torrent),
+GitHub,hold for now,Tech,Pessianzadeh et al. 2026,,yes,22-Oct-10,16100,378,not downloaded (check torrent),
+HuggingFace,yes,AI communities,Pessianzadeh et al. 2026,,yes,29-Aug-21,1663,349,not downloaded (check torrent),
+compsci,hold for now,Tech,Pessianzadeh et al. 2026,,yes,24-Mar-08,15105,285,not downloaded (check torrent),
+ControlProblem,hold for now,AI communities,Pessianzadeh et al. 2026,,yes,29-Aug-15,3434,203,not downloaded (check torrent),
+OpenSourceAI,hold for now,AI communities,Pessianzadeh et al. 2026,,yes,29-Jan-21,599,128,not downloaded (check torrent),
+Claude,hold for now,AI communities,Pessianzadeh et al. 2026,,yes,06-Dec-13,188,116,not downloaded (check torrent),"Created 2013, before Anthropic's Claude: check it is the AI community throughout"
+AITools,hold for now,AI communities,Pessianzadeh et al. 2026,,yes,24-Sep-20,639,78,not downloaded (check torrent),
+AIJobs,hold for now,Work and creative,Pessianzadeh et al. 2026,,yes,24-Oct-17,135,9,not downloaded (check torrent),
+NLP,hold for now,AI/ML technical,Pessianzadeh et al. 2026,,yes,31-Dec-08,1231,3,not downloaded (check torrent),
