@@ -1,0 +1,25 @@
+# Data never goes in Git
+*.parquet
+*.zst
+*.csv.gz
+data/
+outputs/*
+!outputs/.gitkeep
+*.partial
+
+# Exception: the review lists in config/
+!config/*.csv
+
+# Local settings and secrets
+config/paths.yaml
+*user_key*
+private/
+
+# Python / editors
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
+.DS_Store
+~$*

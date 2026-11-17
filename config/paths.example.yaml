@@ -1,0 +1,14 @@
+# Copy this file to config/paths.yaml and edit it for this computer.
+# paths.yaml is in .gitignore, so drive letters never end up on GitHub. Use forward slashes.
+
+# Parquet built by reddit-data-pipeline (read-only from here).
+derived_root: "E:/RedditArchive/derived"
+
+# Raw archive on the external drive (2026 monthly extracts, whole-Reddit dumps for user histories).
+raw_root: "E:/RedditArchive"
+
+# Working copies for analysis on the laptop: the AI working set and the user activity table.
+work_root: "C:/Users/rmirza/Documents/RedditArchive/ai_politicization"
+
+# Private: the username -> pseudonym ID key. External drive only; never in this repo or OneDrive.
+private_root: "E:/RedditArchive/private"
