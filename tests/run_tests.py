@@ -63,6 +63,7 @@ def main() -> None:
         comment(3, "antiai", FEB, "p5", "llama farms are cute", author="RemindMeBot"),
         comment(4, "antiai", FEB, "p7", "[removed]"),
         comment(5, "antiai", FEB, "p7", ("x " * 400) + "ai bros again"),          # lowercase ai, match past 600 chars
+        comment(6, "antiai", FEB, "p7", "clankers everywhere"),                   # a new (watch) term alone
     ])
     write(derived, "Conservative", "submissions", [post(10, "Conservative", JAN, "Tax policy")])
     write(derived, "Conservative", "comments", [comment(10, "Conservative", JAN, "p10", "OpenAI lobbying")])
@@ -80,7 +81,10 @@ def main() -> None:
     assert not c.loc["c3", "ai"] and c.loc["c4", "removed"] and c.loc["c5", "ai"]
     assert "alice" not in s.to_string() and "author" not in s.columns, "usernames must not be written"
 
-    m = pd.read_csv(base / "monthly_counts.csv")
+    latest = base / "latest"
+    runs = sorted((base / "runs").iterdir())
+    assert len(runs) == 1 and (runs[0] / "run_info.json").exists() and (runs[0] / "keywords.csv").exists()
+    m = pd.read_csv(latest / "monthly_counts.csv")
     jan = m[(m.subreddit == "antiai") & (m.month == "2023-01")].iloc[0]
     feb = m[(m.subreddit == "antiai") & (m.month == "2023-02")].iloc[0]
     assert (jan.submissions, jan.ai_submissions, jan.comments, jan.comments_in_ai_threads,
@@ -91,16 +95,31 @@ def main() -> None:
     cons = m[m.subreddit == "Conservative"].iloc[0]
     assert cons.ai_comments_outside_ai_threads == 1
 
-    p = pd.read_csv(base / "precision_sample.csv")
-    assert set(p.id) == {"p1", "p3", "c2", "c5", "c10"} and "relevant" in p.columns, p
-    assert "ai bros" in p.set_index("id").loc["c5", "text"], "snippet should show the matched term"
-    r = pd.read_csv(base / "recall_sample.csv")
+    p = pd.read_csv(latest / "precision_sample.csv")
+    main = p[p.stratum == "main"]
+    assert set(main.id) == {"p1", "p3", "c2", "c5", "c6", "c10"} and "relevant" in p.columns, p
+    assert set(p[p.stratum == "ai (lower case only)"].id) == {"c5"}, p[["stratum", "id"]]
+    assert set(p[p.stratum == "clanker(s)"].id) == {"c6"}, p[["stratum", "id"]]
+    assert "ai bros" in main.set_index("id").loc["c5", "text"], "snippet should show the matched term"
+    r = pd.read_csv(latest / "recall_sample.csv")
     assert "p6" not in set(r.id) and "p2" in set(r.id), r          # removed text never sampled
 
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)
     assert "already done" in out, out
+    assert len(list((base / "runs").iterdir())) == 2, "each run gets its own folder"
+
+    # test years only -> the next full run rebuilds it
+    run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--years", "2023", "--config", cfg)
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)
+    assert "test years only" in out, out
+    # a changed dictionary -> rebuilt; tables note subreddits built with the old one
+    kw = tmp / "keywords.csv"
+    kw.write_text((REPO / "config" / "keywords.csv").read_text(encoding="utf-8-sig")
+                  + "flibbertigibbet,\\bflibbertigibbet\\b,no,counts alone,test,test,yes,\n", encoding="utf-8")
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--keywords", kw, "--config", cfg)
+    assert "rebuilding" in out and "older dictionary" in out and "Conservative" in out, out
     assert not (derived / "_analysis").exists(), "nothing should be written next to the Parquet"
-    print("01 AI filter: ok (context rule, case-sensitive AI, thread vs comment level, counts, samples, skip done)")
+    print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 
 

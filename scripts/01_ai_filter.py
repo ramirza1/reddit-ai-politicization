@@ -17,16 +17,23 @@ Two levels:
   (AI coming up inside other conversations).
 
 Output (on the laptop: <work_root>/ai_filter/, outside OneDrive; back it up to the drive with robocopy):
+  runs/<YYYYMMDD_HHMMSS>/           one folder per run, never overwritten:
+      monthly_counts.csv            all subreddits together, with category columns (Tableau or R)
+      precision_sample.csv          random AI matches per category, plus a stratum for each new term
+                                    and for lower-case-only "ai"; blank `relevant` column to fill in
+      recall_sample.csv             random unmatched posts from AI communities, to spot missed terms
+      run_info.json                 command, time, code version, dictionary fingerprint, and which
+                                    subreddits were built with which dictionary and years
+      keywords.csv, subreddits.csv  copies of the lists used
+  latest/                           copy of the newest run's tables (a fixed path for Tableau)
   flags/<subreddit>_<kind>.parquet  one row per post/comment: id, month, AI and data-centre flags,
                                     terms matched; no usernames, no text
-  monthly/<subreddit>.csv           counts per month (one file per subreddit, so reruns of a few
-                                    subreddits don't touch the rest)
-  monthly_counts.csv                all subreddits together, with category columns: open in
-                                    Tableau or R
-  precision_sample.csv              random AI matches per category, with a blank `relevant` column
-                                    to fill in by hand
-  recall_sample.csv                 random unmatched posts from AI communities, to spot missed terms
-  run_log.csv                       what was processed, when and how long it took
+  monthly/<subreddit>.csv, .json    counts per month for one subreddit, and the dictionary and years
+                                    they were built with
+  run_log.csv                       every subreddit processed, by run
+
+A subreddit is rebuilt automatically if the dictionary has changed since it was built, or if it was
+only built for test years (--years). Otherwise it is skipped, so an interrupted run can be restarted.
 
 Counts per subreddit-month: submissions, comments; AI-matched submissions and comments; comments in
 AI threads; AI-matched comments outside AI threads; data-centre mentions; removed posts and comments;
@@ -36,7 +43,11 @@ an AI thread). Bots, AutoModerator and [deleted] are not counted as authors.
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import shutil
+import subprocess
+import sys
 import time
 from collections import defaultdict
 from datetime import datetime
@@ -48,7 +59,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from common import (hash_authors, is_person, load_dictionary, load_paths, load_subreddits, match, months,
+from common import (CONFIG, REPO, hash_authors, is_person, load_dictionary, load_paths, load_subreddits, match, months,
                     norm_sub, parquet_files, read_columns, terms_matched)
 
 COLS = {
@@ -103,6 +114,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
     ai_threads: set[str] = set()
     precision = {k: Reservoir(n_sample, seed + i) for i, k in enumerate(("submissions", "comments"))}
     recall = Reservoir(n_sample if row.get("category") == "AI communities" else 0, seed + 7)
+    strata: dict[str, Reservoir] = {}     # extra checks: each new term alone, and lower-case-only "ai"
+    watch = set(d.watch)
     all_terms = d.alone + d.separate
     finder = re.compile("|".join(x for x in (d.alone_re, d.context_terms_re, d.separate_re) if x))
     stats = {}
@@ -190,11 +203,30 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
                     if len(idx) > n_sample:   # a random few per file is plenty for a hand-check sample
                         idx = np.sort(precision[kind].rng.choice(idx, n_sample, replace=False))
                     sel = text.take(pa.array(idx)).to_pylist() if full is None else [full[i] for i in idx]
-                    return [{"subreddit": sub, "category": row.get("category", ""), "kind": kind,
-                             "id": ids[i], "month": mon[i], "terms": terms[i] or "",
+                    return [{"stratum": stratum, "subreddit": sub, "category": row.get("category", ""),
+                             "kind": kind, "id": ids[i], "month": mon[i], "terms": terms[i] or "",
                              "text": snippet(x or "", finder if terms[i] else None)} for i, x in zip(idx, sel)]
 
-                precision[kind].offer(rows_for(np.flatnonzero(ai & usable)))
+                stratum = "main"
+                matched = np.flatnonzero(ai & usable)
+                precision[kind].offer(rows_for(matched))
+                # strata: rows matched by one new term only, or by "AI" written only in lower case
+                by_term = defaultdict(list)
+                for i in matched:
+                    if terms[i] in watch:
+                        by_term[terms[i]].append(i)
+                    elif terms[i] == "AI":
+                        by_term["AI"].append(i)
+                if by_term.get("AI"):
+                    idx = np.array(by_term.pop("AI"))
+                    upper = match(text.take(pa.array(idx)), r"\bAI\b|\bA\.I\.")
+                    by_term["ai (lower case only)"] = list(idx[~upper])
+                for key, idx in by_term.items():
+                    if idx:
+                        stratum = key
+                        strata.setdefault(key, Reservoir(n_sample, seed + 11 + len(strata))).offer(
+                            rows_for(np.array(idx)))
+                stratum = "recall"
                 if recall.n and kind == "submissions":
                     recall.offer(rows_for(np.flatnonzero(~ai & usable)))
 
@@ -217,10 +249,10 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
         monthly.to_csv(out / "monthly" / f"{s}.csv", index=False)
 
     (out / "samples").mkdir(parents=True, exist_ok=True)
-    cols = ["subreddit", "category", "kind", "id", "month", "terms", "text"]
-    pool = precision["submissions"].rows + precision["comments"].rows
-    pd.DataFrame(pool, columns=cols).assign(sample="precision").to_parquet(out / "samples" / f"{s}_precision.parquet")
-    pd.DataFrame(recall.rows, columns=cols).assign(sample="recall").to_parquet(out / "samples" / f"{s}_recall.parquet")
+    cols = ["stratum", "subreddit", "category", "kind", "id", "month", "terms", "text"]
+    pool = precision["submissions"].rows + precision["comments"].rows + [r for z in strata.values() for r in z.rows]
+    pd.DataFrame(pool, columns=cols).to_parquet(out / "samples" / f"{s}_precision.parquet")
+    pd.DataFrame(recall.rows, columns=cols).to_parquet(out / "samples" / f"{s}_recall.parquet")
     return stats
 
 
@@ -228,6 +260,23 @@ MONTHLY_ORDER = ["subreddit", "category", "community_type", "month", "submission
                  "ai_submissions", "ai_comments", "comments_in_ai_threads", "ai_comments_outside_ai_threads",
                  "data_centre_submissions", "data_centre_comments", "removed_submissions", "removed_comments",
                  "authors", "ai_authors"]
+
+
+def built_with(out: Path, s: str) -> dict:
+    p = out / "monthly" / f"{s}.json"
+    try:
+        return json.loads(p.read_text()) if p.exists() else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def git_version() -> str:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "describe", "--always", "--dirty"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
 
 
 def save_csv(df: pd.DataFrame, path: Path) -> None:
@@ -238,8 +287,8 @@ def save_csv(df: pd.DataFrame, path: Path) -> None:
               "command again without --years (finished subreddits are skipped; only the tables are rebuilt).")
 
 
-def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
-    """Rebuild the combined tables from the per-subreddit files (categories from the current CSV)."""
+def combine(out: Path, run_dir: Path, subs: list[dict], n_sample: int, seed: int) -> None:
+    """Build the combined tables from the per-subreddit files into this run's folder."""
     meta = pd.DataFrame([{"key": norm_sub(r["subreddit"]), "category": r.get("category", ""),
                           "community_type": r.get("community_type", "")} for r in subs])
     parts = [pd.read_csv(p) for p in sorted((out / "monthly").glob("*.csv"))]
@@ -250,19 +299,23 @@ def combine(out: Path, subs: list[dict], n_sample: int, seed: int) -> None:
         for c in MONTHLY_ORDER:
             if c not in m:
                 m[c] = 0
-        save_csv(m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]), out / "monthly_counts.csv")
+        save_csv(m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]), run_dir / "monthly_counts.csv")
     keep = set(meta["key"])
     for name in ("precision", "recall"):
         files = [p for p in sorted((out / "samples").glob(f"*_{name}.parquet")) if p.name.rsplit("_", 1)[0] in keep]
         if not files:
             continue
         df = pd.concat([pd.read_parquet(p) for p in files], ignore_index=True)
-        if name == "precision":   # n per category and kind, spread across subreddits
-            df = df.groupby(["category", "kind"], group_keys=False).apply(
-                lambda g: g.sample(min(len(g), n_sample), random_state=seed))
-        df = df.drop(columns="sample")
+        if "stratum" not in df:
+            df.insert(0, "stratum", "main" if name == "precision" else "recall")
+        if name == "precision":   # n per category and kind, plus n per extra stratum
+            df = df.sample(frac=1, random_state=seed)          # shuffle, then take up to n per group
+            main = df[df.stratum == "main"].groupby(["category", "kind"]).head(n_sample)
+            extra = df[df.stratum != "main"].groupby("stratum").head(n_sample)
+            df = pd.concat([main, extra], ignore_index=True)
         df["relevant"] = ""
-        save_csv(df, out / f"{name}_sample.csv")
+        df["notes"] = ""
+        save_csv(df, run_dir / f"{name}_sample.csv")
 
 
 def main() -> None:
@@ -273,6 +326,7 @@ def main() -> None:
     ap.add_argument("--sample", type=int, default=25, help="sample size per category (default 25)")
     ap.add_argument("--seed", type=int, default=20261117)
     ap.add_argument("--out", type=Path, help="default: <work_root>/ai_filter")
+    ap.add_argument("--keywords", type=Path, help="default: config/keywords.csv")
     ap.add_argument("--config")
     args = ap.parse_args()
 
@@ -282,9 +336,11 @@ def main() -> None:
         raise SystemExit("Set work_root in config/paths.yaml (the laptop analysis folder), or pass --out")
     out = args.out or cfg["work_root"] / "ai_filter"
     out.mkdir(parents=True, exist_ok=True)
-    d = load_dictionary()
-    print(f"Dictionary: {len(d.alone)} terms count alone, {len(d.context_terms)} need a context word "
-          f"({', '.join(d.context_words)}), {len(d.separate)} separate measure(s)")
+    d = load_dictionary(args.keywords)
+    started = datetime.now()
+    run_id = started.strftime("%Y%m%d_%H%M%S")
+    print(f"Run {run_id}. Dictionary {d.fingerprint}: {len(d.alone)} terms count alone, {len(d.context_terms)} "
+          f"need a context word ({', '.join(d.context_words)}), {len(d.separate)} separate measure(s)")
 
     everyone = load_subreddits()
     todo = load_subreddits(only=args.subreddits) if args.subreddits else everyone
@@ -297,10 +353,16 @@ def main() -> None:
         if not (derived / s).exists():
             print("  no Parquet for this subreddit yet; skipping")
             continue
-        done = all((out / "flags" / f"{s}_{kind}.parquet").exists() for kind in ("submissions", "comments"))
-        if done and not (args.redo or years):
-            print("  already done (use --redo to rebuild); skipping")
-            continue
+        has_flags = all((out / "flags" / f"{s}_{kind}.parquet").exists() for kind in ("submissions", "comments"))
+        info = built_with(out, s)
+        if has_flags and not (args.redo or years):
+            if info.get("dictionary") != d.fingerprint:
+                print(f"  built with dictionary {info.get('dictionary', 'unknown')}, now {d.fingerprint}: rebuilding")
+            elif info.get("years") != "all":
+                print(f"  built for test years only ({info.get('years')}): rebuilding for all years")
+            else:
+                print("  already done with this dictionary (use --redo to rebuild); skipping")
+                continue
         t0 = time.time()
         stats = process_subreddit(row, d, derived, out, years, args.sample, args.seed)
         secs = time.time() - t0
@@ -308,8 +370,13 @@ def main() -> None:
             share = st["ai"] / st["rows"] if st["rows"] else 0
             print(f"  {kind:11} {st['rows']:>12,} rows  {st['ai']:>10,} AI ({share:.2%})")
         print(f"  {secs / 60:.1f} min")
+        (out / "monthly").mkdir(parents=True, exist_ok=True)
+        (out / "monthly" / f"{s}.json").write_text(json.dumps({
+            "dictionary": d.fingerprint, "years": sorted(years) if years else "all", "run_id": run_id,
+            "built": datetime.now().isoformat(timespec="seconds"), "rows": stats}, indent=2))
         new = not log_path.exists()
-        pd.DataFrame([{"run_at": datetime.now().isoformat(timespec="seconds"), "subreddit": sub,
+        pd.DataFrame([{"run_id": run_id, "dictionary": d.fingerprint,
+                       "run_at": datetime.now().isoformat(timespec="seconds"), "subreddit": sub,
                        "years": " ".join(map(str, sorted(years))) if years else "all",
                        "submissions": stats.get("submissions", {}).get("rows", 0),
                        "ai_submissions": stats.get("submissions", {}).get("ai", 0),
@@ -317,11 +384,32 @@ def main() -> None:
                        "ai_comments": stats.get("comments", {}).get("ai", 0),
                        "minutes": round(secs / 60, 1)}]).to_csv(log_path, mode="a", header=new, index=False)
 
-    combine(out, everyone, args.sample, args.seed)
-    print(f"\nDone in {(time.time() - t_all) / 60:.1f} min. Outputs in {out}")
-    if years:
-        print("Note: --years was used, so monthly counts cover only those years and AI threads from "
-              "earlier years are not linked to their comments. Run without --years for the real tables.")
+    run_dir = out / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    combine(out, run_dir, everyone, args.sample, args.seed)
+    shutil.copy2(args.keywords or CONFIG / "keywords.csv", run_dir / "keywords.csv")
+    shutil.copy2(CONFIG / "subreddits.csv", run_dir / "subreddits.csv")
+    built = {r["subreddit"]: built_with(out, norm_sub(r["subreddit"])) for r in everyone}
+    built = {k: {"dictionary": v.get("dictionary"), "years": v.get("years"), "run_id": v.get("run_id")}
+             for k, v in built.items() if v}
+    mixed = sorted(k for k, v in built.items() if v["dictionary"] != d.fingerprint or v["years"] != "all")
+    (run_dir / "run_info.json").write_text(json.dumps({
+        "run_id": run_id, "started": started.isoformat(timespec="seconds"),
+        "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
+        "code_version": git_version(), "dictionary": d.fingerprint, "sample_size": args.sample,
+        "subreddits_in_tables": built, "not_current_or_partial": mixed}, indent=2))
+    latest = out / "latest"
+    latest.mkdir(exist_ok=True)
+    for f in run_dir.iterdir():
+        try:
+            shutil.copy2(f, latest / f.name)
+        except PermissionError:
+            print(f"  latest/{f.name} is open (Excel?); the run folder has the new copy")
+    print(f"\nDone in {(time.time() - t_all) / 60:.1f} min. Tables in {run_dir} (copied to {latest})")
+    if mixed:
+        print(f"Note: {len(mixed)} subreddit(s) in these tables were built with an older dictionary or test years "
+              f"only: {', '.join(mixed)}. Run without --years to bring them up to date.")
+
 
 
 if __name__ == "__main__":
