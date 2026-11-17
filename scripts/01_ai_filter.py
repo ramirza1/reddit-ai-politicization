@@ -398,7 +398,11 @@ def main() -> None:
                        "minutes": round(secs / 60, 1)}]).to_csv(log_path, mode="a", header=new, index=False)
 
     run_dir = out / "runs" / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
+    n = 2
+    while run_dir.exists():                    # two runs in the same second: never reuse a folder
+        run_dir = out / "runs" / f"{run_id}_{n}"
+        n += 1
+    run_dir.mkdir(parents=True)
     combine(out, run_dir, everyone, args.sample, args.seed)
     shutil.copy2(args.keywords or CONFIG / "keywords.csv", run_dir / "keywords.csv")
     shutil.copy2(CONFIG / "subreddits.csv", run_dir / "subreddits.csv")
