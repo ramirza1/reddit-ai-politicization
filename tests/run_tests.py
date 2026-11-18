@@ -123,6 +123,19 @@ def main() -> None:
     shared = tmp / "outputs" / "ai_filter" / "latest"
     assert (shared / "monthly_counts.csv").exists() and (shared / "precision_sample.csv").exists()
     assert not list((tmp / "outputs").rglob("*.parquet")), "flags stay on the laptop"
+    out = run("scripts/04_term_counts.py", "--config", cfg)
+    tc = tmp / "work" / "term_counts"
+    terms = pd.read_csv(tc / "term_monthly.csv")
+    prim = pd.read_csv(tc / "primary_kind_monthly.csv")
+    a = terms[terms.subreddit == "antiai"].groupby(["term", "kind"])[["posts", "comments"]].sum()
+    assert a.loc[("AI", "general")].tolist() == [1, 1], a                     # p1; c5 (lower case)
+    assert a.loc[("ChatGPT*", "model/product")].tolist() == [0, 1], a          # c2
+    assert a.loc[("data centre(s)", "infrastructure")].tolist() == [1, 0], a  # p5, not AI
+    pa_ = prim[prim.subreddit == "antiai"].groupby("primary_kind")[["posts", "comments"]].sum()
+    assert pa_.loc["general"].tolist() == [1, 1] and pa_.loc["model/product"].tolist() == [1, 1], pa_
+    assert pa_.loc["slang"].tolist() == [0, 1] and "infrastructure" not in pa_.index, pa_
+    assert (tmp / "outputs" / "term_counts" / "term_monthly.csv").exists()
+    print("04 term counts: ok (term counts, most specific kind wins, data centres kept out)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 
