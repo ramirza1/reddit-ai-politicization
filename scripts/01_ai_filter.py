@@ -26,8 +26,8 @@ Output (on the laptop: <work_root>/ai_filter/, outside OneDrive; back it up to t
                                     subreddits were built with which dictionary and years
       keywords.csv, subreddits.csv  copies of the lists used
   latest/                           copy of the newest run's tables (a fixed path for Tableau)
-  <repo>/outputs/ai_filter/         the count tables and run records only (no text, no IDs): inside
-                                    OneDrive for a cloud copy, outside Git
+  <repo>/outputs/ai_filter/         the tables, samples and run records (no user IDs; flags stay on the
+                                    laptop): inside OneDrive for a cloud copy, outside Git
   flags/<subreddit>_<kind>.parquet  one row per post/comment: id, month, AI and data-centre flags,
                                     terms matched; no usernames, no text
   monthly/<subreddit>.csv, .json    counts per month for one subreddit, and the dictionary and years
@@ -321,7 +321,8 @@ def save_csv(df: pd.DataFrame, path: Path) -> None:
               "command again without --years (finished subreddits are skipped; only the tables are rebuilt).")
 
 
-SHAREABLE = ["monthly_counts.csv", "run_info.json", "keywords.csv", "subreddits.csv"]   # never the samples (text)
+SHAREABLE = ["monthly_counts.csv", "run_info.json", "keywords.csv", "subreddits.csv",
+             "precision_sample.csv", "recall_sample.csv"]   # samples hold post text (no usernames)
 SAMPLE_COLS = ["subreddit", "category", "kind", "id", "stratum", "month", "terms", "text", "relevant", "notes"]
 
 
@@ -456,7 +457,7 @@ def main() -> None:
             shutil.copy2(f, latest / f.name)
         except PermissionError:
             print(f"  latest/{f.name} is open (Excel?); the run folder has the new copy")
-    # Shareable tables (counts only: no text, no user IDs) also go to the repo's outputs/ folder, which is
+    # Tables and hand-check samples (no user IDs) also go to the repo's outputs/ folder, which is
     # outside Git but inside OneDrive: backed up to the cloud and readable by analysis code on any computer.
     shared = cfg.get("outputs_root", REPO / "outputs") / "ai_filter"
     for dest in (shared / "runs" / run_dir.name, shared / "latest"):
