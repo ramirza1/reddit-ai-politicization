@@ -46,7 +46,7 @@ def main() -> None:
     derived = tmp / "derived"
     cfg = tmp / "paths.yaml"
     cfg.write_text(f"derived_root: '{derived.as_posix()}'\nraw_root: '{tmp.as_posix()}'\n"
-                   f"work_root: '{(tmp / 'work').as_posix()}'\n")
+                   f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
 
     write(derived, "antiai", "submissions", [
         post(1, "antiai", JAN, "What do you think of AI?"),                        # AI
@@ -120,6 +120,8 @@ def main() -> None:
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--keywords", kw, "--config", cfg)
     assert "rebuilding" in out and "older dictionary" in out and "Conservative" in out, out
     assert not (derived / "_analysis").exists(), "nothing should be written next to the Parquet"
+    shared = tmp / "outputs" / "ai_filter" / "latest"
+    assert (shared / "monthly_counts.csv").exists() and not list(shared.glob("*sample*")), "samples must not be shared"
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 

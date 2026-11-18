@@ -12,3 +12,7 @@ work_root: "C:/Users/rmirza/Documents/RedditArchive/ai_politicization"
 
 # Private: the username -> pseudonym ID key. External drive only; never in this repo or OneDrive.
 private_root: "E:/RedditArchive/private"
+
+# Optional. Count tables and run records (no text, no user IDs) are also copied here. Default: this
+# repo's outputs/ folder, which Git ignores but OneDrive backs up. Code and notebooks read from it.
+# outputs_root: "C:/Users/rmirza/Documents/OneDrive/.../reddit-ai-politicization/outputs"
