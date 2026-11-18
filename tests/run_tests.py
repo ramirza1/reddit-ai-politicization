@@ -66,7 +66,11 @@ def main() -> None:
         comment(6, "antiai", FEB, "p7", "clankers everywhere"),                   # a new (watch) term alone
     ])
     write(derived, "Conservative", "submissions", [post(10, "Conservative", JAN, "Tax policy")])
-    write(derived, "Conservative", "comments", [comment(10, "Conservative", JAN, "p10", "OpenAI lobbying")])
+    write(derived, "Conservative", "comments", [
+        comment(10, "Conservative", JAN, "p10", "OpenAI lobbying"),
+        comment(11, "Conservative", JAN, "p10", "AI data centers are raising my electric bill"),
+        comment(12, "Conservative", JAN, "p10", "AI will take our jobs", author="dave"),
+    ])
 
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "Conservative", "--config", cfg)
     base = tmp / "work" / "ai_filter"
@@ -93,12 +97,12 @@ def main() -> None:
     assert (feb.authors, feb.data_centre_submissions, feb.removed_submissions, feb.removed_comments) == (2, 1, 1, 1), feb
     assert set(m.category) == {"AI communities", "Politics: partisan"}, set(m.category)
     cons = m[m.subreddit == "Conservative"].iloc[0]
-    assert cons.ai_comments_outside_ai_threads == 1
+    assert cons.ai_comments_outside_ai_threads == 3
 
     p = pd.read_csv(latest / "precision_sample.csv")
     assert list(p.columns[:5]) == ["subreddit", "category", "kind", "id", "stratum"], list(p.columns)
     main = p[p.stratum == "main"]
-    assert set(main.id) == {"p1", "p3", "c2", "c5", "c6", "c10"} and "relevant" in p.columns, p
+    assert {"p1", "p3", "c2", "c5", "c6", "c10"} <= set(main.id) and "relevant" in p.columns, p
     assert set(p[p.stratum == "ai (lower case only)"].id) == {"c5"}, p[["stratum", "id"]]
     assert set(p[p.stratum == "clanker(s)"].id) == {"c6"}, p[["stratum", "id"]]
     assert "ai bros" in main.set_index("id").loc["c5", "text"], "snippet should show the matched term"
@@ -138,6 +142,26 @@ def main() -> None:
     assert pa_.loc["slang"].tolist() == [0, 1] and "infrastructure" not in pa_.index, pa_
     assert (tmp / "outputs" / "term_counts" / "latest" / "term_monthly.csv").exists()
     print("04 term counts: ok (term counts, most specific kind wins, data centres kept out)")
+    out = run("scripts/05_ai_texts.py", "--config", cfg)
+    tx = pd.read_parquet(tmp / "work" / "ai_texts" / "conservative_comments.parquet").set_index("id")
+    assert set(tx.index) == {"c10", "c11", "c12"} and "author" not in tx.columns, tx
+    assert tx.loc["c12", "text"] == "AI will take our jobs"
+    s_ = pd.read_parquet(tmp / "work" / "ai_texts" / "antiai_submissions.parquet").set_index("id")
+    assert "p5" in s_.index and not s_.loc["p5", "ai"] and s_.loc["p5", "data_centre"], s_   # data centre only
+    assert "p2" not in s_.index                                                           # not matched
+    out = run("scripts/05_ai_texts.py", "--config", cfg)
+    assert "up to date" in out, out
+    out = run("scripts/06_issue_counts.py", "--config", cfg)
+    im = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
+    c = im[im.subreddit == "Conservative"].set_index("issue").comments
+    assert c["(all AI matches)"] == 3 and c["Jobs and work"] == 1 and c["Data centres, energy and water"] == 1, c
+    assert c["(no issue)"] == 1, c                                                        # "OpenAI lobbying"
+    a = im[im.subreddit == "antiai"].groupby("issue").comments.sum()
+    assert a["Using AI as a tool or source"] == 1, a                                      # "ChatGPT wrote a poem"
+    smp = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_sample.csv")
+    assert "relevant" in smp.columns and set(smp.issue) >= {"Jobs and work", "Using AI as a tool or source"}
+    assert (tmp / "outputs" / "issue_counts" / "latest" / "issue_monthly.csv").exists()
+    print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 

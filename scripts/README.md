@@ -11,9 +11,10 @@ everything.
 |---|---|---|
 | `01_ai_filter.py` | ready | AI flags for every post and comment (thread and comment level; data centres separate); `monthly_counts.csv` (posts, comments, authors, AI counts per subreddit-month, with categories: for Tableau or R); precision and recall samples for hand checking |
 | `04_term_counts.py` | ready | Counts of each keyword, and of each kind of keyword (general, technique, product, company/person, harm/issue, slang, data centres), per subreddit and month, from the filter's flag files; each AI match also gets one primary kind, the most specific it matched. Laptop only, minutes |
+| `05_ai_texts.py` | ready | The AI working set: text of every AI-matched or data-centre post and comment (about 12M), on the laptop outside OneDrive, no usernames. Needs the drive once (a couple of hours); later steps don't |
+| `06_issue_counts.py` | ready | Which issues AI matches also mention (config/issues.csv: jobs, art and copyright, slop, deepfakes, data centres and energy, education, mental health, safety, regulation, politicians, military and China, economy and bubble, privacy, health, using AI as a tool), per subreddit and month, plus a hand-check sample. Minutes; edit the list and rerun |
 | `02_user_activity.py` | next | Pseudonym key (on the drive only); anonymized item table (user ID, subreddit, time, score, thread, AI flags; no text); user x subreddit x month counts |
 | `03_networks.py` | next | Edge lists: user-subreddit (weighted by comments) and subreddit-subreddit (shared users), per period; early AI cohort (active in AI communities Nov 2021 to Nov 2022) and where they post later |
-| `04_ai_working_set.py` | later | Text of AI threads and AI-matched comments, pseudonymized, for topic modelling |
 
 Outputs go to `<work_root>/<script>/` on the laptop (outside OneDrive; set in `config/paths.yaml`).
 Back them up to the drive now and then:
