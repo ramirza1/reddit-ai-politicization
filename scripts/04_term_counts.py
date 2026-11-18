@@ -17,16 +17,25 @@ general. So a comment matching "AI" and "Sam Altman" counts as company/person, a
 matching nothing but general terms count as general. Data centres are left out of the primary kind
 (they are a separate measure, flagged whether or not AI is mentioned).
 
-Output, in <work_root>/term_counts/ and copied to <repo>/outputs/term_counts/:
+Output, one folder per run, never overwritten, as for the filter:
+  <work_root>/term_counts/runs/<YYYYMMDD_HHMMSS>/, with a copy in <work_root>/term_counts/latest/,
+  both also copied to <repo>/outputs/term_counts/ (OneDrive, outside Git):
   term_monthly.csv          subreddit, category, month, term, kind, posts, comments
                             (posts or comments matching the term; one item can match several terms)
   primary_kind_monthly.csv  subreddit, category, month, primary_kind, posts, comments
-                            (each AI-matched item counted once)
+                            (each AI-matched item counted once; adds up to the AI totals in
+                            the filter's monthly_counts.csv)
+  run_info.json             time, command, code version, which filter run's flags were counted
+  keywords.csv              the keyword list (with kinds) used
 """
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
+import subprocess
+import sys
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -35,6 +44,15 @@ import pyarrow.dataset as ds
 from common import CONFIG, REPO, load_paths, load_subreddits, norm_sub, read_csv_rows
 
 PRECEDENCE = ["company/person", "model/product", "harm/issue", "slang", "technique", "general"]
+
+
+def git_version() -> str:
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "describe", "--always", "--dirty"],
+                           capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
 
 
 def term_kinds(keywords_csv: Path) -> dict[str, str]:
@@ -72,6 +90,7 @@ def main() -> None:
                     help="default: the keywords.csv saved with the latest filter run, else config/keywords.csv")
     args = ap.parse_args()
 
+    started = datetime.now()
     cfg = load_paths(args.config)
     base = cfg["work_root"] / "ai_filter"
     flags = args.flags or base / "flags"
@@ -108,17 +127,38 @@ def main() -> None:
         return w[["subreddit", "category", "month", *keys, "posts", "comments"]].sort_values(
             ["category", "subreddit", "month", *keys])
 
-    out = cfg["work_root"] / "term_counts"
-    out.mkdir(parents=True, exist_ok=True)
+    root = cfg["work_root"] / "term_counts"
+    run_id = started.strftime("%Y%m%d_%H%M%S")
+    run_dir, n = root / "runs" / run_id, 2
+    while run_dir.exists():
+        run_dir, n = root / "runs" / f"{run_id}_{n}", n + 1
+    run_dir.mkdir(parents=True)
     terms = widen(term_parts, ["term", "kind"])
     prim = widen(prim_parts, ["primary_kind"])
-    terms.to_csv(out / "term_monthly.csv", index=False, encoding="utf-8")
-    prim.to_csv(out / "primary_kind_monthly.csv", index=False, encoding="utf-8")
+    terms.to_csv(run_dir / "term_monthly.csv", index=False, encoding="utf-8")
+    prim.to_csv(run_dir / "primary_kind_monthly.csv", index=False, encoding="utf-8")
+    shutil.copy2(kw, run_dir / "keywords.csv")
+    filter_run = {}
+    try:
+        filter_run = json.loads((base / "latest" / "run_info.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        pass
+    (run_dir / "run_info.json").write_text(json.dumps({
+        "run_id": run_dir.name, "started": started.isoformat(timespec="seconds"),
+        "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
+        "code_version": git_version(), "flags_folder": str(flags), "keywords_file": str(kw),
+        "filter_run_id": filter_run.get("run_id"), "filter_dictionary": filter_run.get("dictionary"),
+        "term_rows": len(terms), "primary_kind_rows": len(prim)}, indent=2))
     shared = cfg.get("outputs_root", REPO / "outputs") / "term_counts"
-    shared.mkdir(parents=True, exist_ok=True)
-    for name in ("term_monthly.csv", "primary_kind_monthly.csv"):
-        shutil.copy2(out / name, shared / name)
-    print(f"\n{len(terms):,} term rows, {len(prim):,} primary-kind rows -> {out} (copied to {shared})")
+    for dest in (root / "latest", shared / "runs" / run_dir.name, shared / "latest"):
+        dest.mkdir(parents=True, exist_ok=True)
+        for f in run_dir.iterdir():
+            try:
+                shutil.copy2(f, dest / f.name)
+            except PermissionError:
+                print(f"  {dest / f.name} is open (Excel?); not updated")
+    print(f"\n{len(terms):,} term rows, {len(prim):,} primary-kind rows -> {run_dir} "
+          f"(copied to {root / 'latest'} and {shared})")
 
 
 if __name__ == "__main__":
