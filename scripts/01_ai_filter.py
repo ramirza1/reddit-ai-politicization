@@ -58,6 +58,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+from tqdm import tqdm
 
 from common import (CONFIG, REPO, hash_authors, is_person, load_dictionary, load_paths, load_subreddits, match, months,
                     norm_sub, parquet_files, read_columns, terms_matched)
@@ -157,7 +158,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
         dest = out / "flags" / f"{s}_{kind}.parquet"
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_suffix(".partial")
-        for _, f in files:
+        bar = tqdm(files, desc=f"  {kind:11}", unit="file", leave=False, dynamic_ncols=True)
+        for _, f in bar:
             t = read_columns(f, COLS[kind])
             if len(t) == 0:
                 continue
@@ -260,6 +262,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
 
             stats[kind]["rows"] += len(t)
             stats[kind]["ai"] += int(ai.sum())
+            bar.set_postfix_str(f"{stats[kind]['rows']:,} rows, {stats[kind]['ai']:,} AI")
+        bar.close()
         if writer is not None:
             writer.close()
             tmp.replace(dest)
