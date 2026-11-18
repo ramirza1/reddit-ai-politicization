@@ -121,7 +121,8 @@ def main() -> None:
     assert "rebuilding" in out and "older dictionary" in out and "Conservative" in out, out
     assert not (derived / "_analysis").exists(), "nothing should be written next to the Parquet"
     shared = tmp / "outputs" / "ai_filter" / "latest"
-    assert (shared / "monthly_counts.csv").exists() and not list(shared.glob("*sample*")), "samples must not be shared"
+    assert (shared / "monthly_counts.csv").exists() and (shared / "precision_sample.csv").exists()
+    assert not list((tmp / "outputs").rglob("*.parquet")), "flags stay on the laptop"
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 
