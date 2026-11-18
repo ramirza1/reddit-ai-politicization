@@ -89,6 +89,34 @@ def text_of(t: pa.Table, kind: str) -> pa.Array:
     return pc.binary_join_element_wise(title, body, "\n").combine_chunks()
 
 
+class DistinctByMonth:
+    """Counts distinct hashed authors per month in bounded memory: per-month numpy arrays of
+    64-bit hashes, compacted with np.unique as they grow (no Python objects per author)."""
+
+    def __init__(self, compact_every: int = 20_000_000):
+        self.parts: dict[str, list[np.ndarray]] = defaultdict(list)
+        self.pending, self.compact_every = 0, compact_every
+
+    def add(self, mon: np.ndarray, h: np.ndarray) -> None:
+        if len(h) == 0:
+            return
+        for m in np.unique(mon):
+            self.parts[str(m)].append(np.unique(h[mon == m]))
+        self.pending += len(h)
+        if self.pending >= self.compact_every:
+            self.compact()
+
+    def compact(self) -> None:
+        for m, arrs in self.parts.items():
+            if len(arrs) > 1:
+                self.parts[m] = [np.unique(np.concatenate(arrs))]
+        self.pending = 0
+
+    def counts(self) -> dict[str, int]:
+        self.compact()
+        return {m: len(arrs[0]) for m, arrs in self.parts.items() if arrs}
+
+
 class Reservoir:
     """Keeps a uniform random sample of up to n rows from a stream, without holding the stream."""
 
@@ -109,8 +137,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
     sub = row["subreddit"]
     s = norm_sub(sub)
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    authors: list[pd.DataFrame] = []      # (month, hash) pairs, deduplicated per file
-    ai_authors: list[pd.DataFrame] = []
+    authors = DistinctByMonth()           # hashed usernames per month (names are never kept)
+    ai_authors = DistinctByMonth()
     ai_threads: set[str] = set()
     precision = {k: Reservoir(n_sample, seed + i) for i, k in enumerate(("submissions", "comments"))}
     recall = Reservoir(n_recall if row.get("category") == "AI communities" else 0, seed + 7)
@@ -188,10 +216,9 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
             author = t["author"].to_pandas()
             person = is_person(author)
             h = hash_authors(author)
-            a = pd.DataFrame({"month": mon[person], "h": h[person]}).drop_duplicates()
-            authors.append(a)
+            authors.add(mon[person], h[person])
             engaged = person & (ai | in_thread)
-            ai_authors.append(pd.DataFrame({"month": mon[engaged], "h": h[engaged]}).drop_duplicates())
+            ai_authors.add(mon[engaged], h[engaged])
 
             # samples (text only, no usernames; deleted/removed text skipped)
             if len(hit) or recall.n:
@@ -239,8 +266,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
 
     # monthly table for this subreddit
     if counts:
-        a = pd.concat(authors).drop_duplicates().groupby("month").size() if authors else pd.Series(dtype=int)
-        e = pd.concat(ai_authors).drop_duplicates().groupby("month").size() if ai_authors else pd.Series(dtype=int)
+        a = pd.Series(authors.counts(), dtype="int64")
+        e = pd.Series(ai_authors.counts(), dtype="int64")
         monthly = pd.DataFrame.from_dict({m: dict(v) for m, v in counts.items()}, orient="index").fillna(0)
         monthly["authors"] = a.reindex(monthly.index).fillna(0)
         monthly["ai_authors"] = e.reindex(monthly.index).fillna(0)
