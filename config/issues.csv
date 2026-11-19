@@ -36,7 +36,7 @@ Education,homework and cheating,\b(?:homework|cheat(?:ing)?\s+(?:on|in|at|with)|
 Mental health and companionship,mental health,\b(?:mental\s+health|depress\w*|anxiety)\b,no,yes,
 Mental health and companionship,therapy,\btherap(?:y|ist|ists)\b,no,yes,
 Mental health and companionship,loneliness,\blonel(?:y|iness)\b,no,yes,
-Mental health and companionship,AI companions,\b(?:AI|chatbot|virtual|digital|robot)\s+(?:girlfriend|boyfriend|partner|companion|wife|husband)s?\b|\bcompanion\s+(?:app|bot|AI|chatbot)s?\b|\brelationships?\s+with\s+(?:an?\s+)?(?:AI|chatbot|bot|ChatGPT|Replika|Claude)\b|\bReplika\b,no,yes,v2: AI companions specifically; bare partner/relationship/boyfriend were code relationships and image prompts
+Mental health and companionship,AI companions,\b(?:AI|chatbot|virtual|digital|robot)\s+(?:girlfriend|boyfriend|partner|companion|wife|husband)s?\b|\bcompanion\s+(?:app|bot|AI|chatbot)s?\b|\brelationships?\s+with\s+(?:an?\s+)?(?:AI|chatbot|bot|ChatGPT|Replika|Claude)\b,no,yes,v2: AI companions specifically; bare partner/relationship/boyfriend were code relationships and image prompts. v2.1: bare 'Replika' dropped (in r/replika it is the subreddit's own subject and inflated AI communities before ChatGPT)
 Mental health and companionship,psychosis and delusion,\b(?:AI\s+psychosis|psychosis|sycophan\w*|delusions?\s+(?:about|that|from))\b,no,yes,v2: dropped 'delusional' (an insult)
 Mental health and companionship,suicide,\bsuicid\w*,no,yes,
 Mental health and companionship,addiction,\baddict\w*,no,yes,
