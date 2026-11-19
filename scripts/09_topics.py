@@ -62,6 +62,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+from tqdm import tqdm
 
 from common import CONFIG, REPO, load_dictionary, load_paths, load_subreddits, match, norm_sub
 
@@ -75,18 +76,31 @@ MEMO_SUBS = ["antiai", "ChatGPT", "technology", "politics", "jobs", "Conservativ
 PERIODS = [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
            ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")]
 
-# Stopwords for labels only (embeddings see the full text). "ai" is removed because every text
-# matched an AI term; names like chatgpt and openai stay, as topics in themselves.
-EXTRA_STOPWORDS = """
-ai a.i ais
-just like don doesn didn isn aren wasn weren won wouldn shouldn couldn ve ll re im ive id youre
-thats theyre dont cant wont lol lmao yeah yes ok okay oh um gonna wanna gotta pretty really
-actually literally basically probably maybe thing things stuff lot lots kind sort mean means
-think thought know knew say says said got get gets getting going want wants way good sure
-does did doing make makes made let edit deleted removed https http www com org amp gt lt nbsp
-honestly anyway guess feel feels people's someone something anything everything
-
+# Stopwords for topic labels only: embeddings see the full cleaned text, where function words carry
+# meaning. Labels use scikit-learn's English list, plus the Snowball list (quanteda's stopwords("english")),
+# plus the groups below. Apostrophes are removed before matching, so "don't" is matched as "dont".
+AI_WORDS = "ai ais a.i artificial intelligence".split()          # every text matched an AI term; names
+                                                                  # (chatgpt, openai, ...) stay as topics
+SNOWBALL = """
+i me my myself we our ours ourselves you your yours yourself yourselves he him his himself she her hers herself
+it its itself they them their theirs themselves what which who whom this that these those am is are was were be
+been being have has had having do does did doing would should could ought im youre hes shes its were theyre ive
+youve weve theyve id youd hed shed wed theyd ill youll hell shell well theyll isnt arent wasnt werent hasnt havent
+hadnt doesnt dont didnt wont wouldnt shant shouldnt cant cannot couldnt mustnt lets thats whos whats heres theres
+whens wheres whys hows a an the and but if or because as until while of at by for with about against between into
+through during before after above below to from up down in out on off over under again further then once here
+there when where why how all any both each few more most other some such no nor not only own same so than too very
+will
 """.split()
+REDDIT_FILLER = """
+lol lmao lmfao rofl haha tbh imo imho idk iirc afaik smh btw fyi tldr yeah yep yup nope nah yes okay ok oh um uh
+gonna wanna gotta kinda sorta pretty really actually literally basically probably maybe honestly anyway guess
+just like thing things stuff lot lots kind sort mean means think thought know knew say says said got get gets
+getting going want wants way good sure make makes made let edit deleted removed people someone something
+anything everything can now see put also even still much many one
+https http www com org amp gt lt nbsp xb
+""".split()
+EXTRA_STOPWORDS = AI_WORDS + SNOWBALL + REDDIT_FILLER
 
 SNIPPET = 400
 
@@ -96,18 +110,32 @@ SNIPPET = 400
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
 MDLINK_RE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 QUOTE_RE = re.compile(r"(?m)^\s*(?:>|&gt;).*$")
-MARK_RE = re.compile(r"[*_~`#|]+|\\")
+USER_RE = re.compile(r"(?<![\w/])/?u/[A-Za-z0-9_-]+")          # u/name mentions: noise, and usernames stay out
+ZW_RE = re.compile(r"&#x200[bB];|\u200b|&nbsp;")                # Reddit's invisible spacer characters
+MARK_RE = re.compile(r"[*_~`#|^]+|\\")
 SPACE_RE = re.compile(r"\s+")
+# Boilerplate from bots and moderators: dropped as texts (they are not discussion)
+BOT_RE = re.compile(r"(?i)\bI am a bot\b|this action was performed automatically|beep boop|"
+                    r"contact the moderators of this subreddit|\bthis is an automated\b")
+CLEAN_VERSION = "c2"                                              # change when clean() changes: new embeddings
 
 
 def clean(text: str) -> str:
-    """Reddit markdown to plain text: drop quoted lines (they repeat the parent), links and markup."""
+    """Reddit markdown to plain text: drop quoted lines (they repeat the parent), links, u/ mentions, markup."""
     t = QUOTE_RE.sub(" ", text or "")
     t = MDLINK_RE.sub(r"\1", t)
     t = URL_RE.sub(" ", t)
+    t = ZW_RE.sub(" ", t)
     t = html.unescape(t)
+    t = USER_RE.sub(" ", t)
     t = MARK_RE.sub(" ", t)
     return SPACE_RE.sub(" ", t).strip()
+
+
+def label_text(text: str) -> str:
+    """For topic labels only: lower case, possessives and apostrophes removed ("don't" -> "dont")."""
+    t = re.sub(r"['\u2019]s\b", "", text.lower())
+    return re.sub(r"['\u2019]", "", t)
 
 
 def period_of(month: pd.Series) -> pd.Series:
@@ -127,12 +155,12 @@ def load_texts(texts_dir: Path, subs: list[dict], min_words: int) -> tuple[pd.Da
     kind_of = {t.term: t.kind for t in d.alone + d.context_terms + d.separate}
     issues_re = "|".join(f"(?:{p})" for p in _issues.load_issues(CONFIG / "issues.csv").values())
     frames, stats = [], {}
-    for row in subs:
+    for row in tqdm(subs, desc="Loading texts", unit="subreddit"):
         sub, s = row["subreddit"], norm_sub(row["subreddit"])
         for kind in ("submissions", "comments"):
             f = texts_dir / f"{s}_{kind}.parquet"
             if not f.exists():
-                print(f"  r/{sub} {kind}: no AI working set (run 05_ai_texts.py); skipping")
+                tqdm.write(f"  r/{sub} {kind}: no AI working set (run 05_ai_texts.py); skipping")
                 continue
             t = pq.read_table(f, columns=["id", "month", "ai", "terms", "text"])
             t = t.filter(t["ai"])
@@ -149,12 +177,15 @@ def load_texts(texts_dir: Path, subs: list[dict], min_words: int) -> tuple[pd.Da
     df = df[df["period"].notna()].copy()
     df["general_only"] = df["terms"].fillna("").map(
         lambda s: bool(s) and all(kind_of.get(x, "") in ("general", "infrastructure") for x in s.split("|")))
+    bot = df["text"].fillna("").str.contains(BOT_RE)
+    df = df[~bot].copy()
     df["clean"] = df["text"].map(clean)
     df["words"] = df["clean"].str.split().str.len()
     df = df[df["words"] >= min_words]
     n1 = len(df)
     df = df.drop_duplicates("clean")
-    stats.update(ai_matches=n0, in_period_and_long_enough=n1, after_dedup=len(df))
+    stats.update(ai_matches=n0, bot_boilerplate_dropped=int(bot.sum()), in_period_and_long_enough=n1,
+                 after_dedup=len(df))
     df["half"] = half(df["id"])
     return df.drop(columns=["text", "terms", "ai"]).reset_index(drop=True), stats
 
@@ -172,7 +203,7 @@ def draw_samples(df: pd.DataFrame, per_cell: int, balanced: int, seed: int) -> t
 def embed(texts: pd.DataFrame, model_name: str, cache_dir: Path, batch: int) -> np.ndarray:
     """Normalised embeddings for texts['id'], computed once per model and cached on the laptop."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^A-Za-z0-9]+", "_", model_name)
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", model_name) + "_" + CLEAN_VERSION   # new cleaning, new cache
     ids_path, vec_path = cache_dir / f"{slug}_ids.parquet", cache_dir / f"{slug}.npy"
     have_ids, have = [], np.zeros((0, 0), dtype=np.float32)
     if ids_path.exists() and vec_path.exists():
@@ -217,7 +248,9 @@ def vectorizer(min_df: int):
     from sklearn.feature_extraction.text import CountVectorizer
     return CountVectorizer(ngram_range=(1, 2), min_df=min_df,
                            stop_words=sorted(set(sk_text.ENGLISH_STOP_WORDS) | set(EXTRA_STOPWORDS)),
-                           token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9.\-]*[a-zA-Z0-9]\b")
+                           preprocessor=label_text,
+                           # words of 3+ characters starting with a letter (no numbers, no 2-letter fragments)
+                           token_pattern=r"(?u)\b(?=[a-z0-9\-]{3,}\b)[a-z][a-z0-9\-]*[a-z0-9]\b")
 
 
 def ctfidf(counts, labels: np.ndarray, k: int) -> np.ndarray:
@@ -292,7 +325,7 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
     n = len(d)
     ks = [k for k in ks if k < n // 10] or [max(2, min(k_final, n // 10))]
     k_final = k_final if k_final in ks else min(ks, key=lambda k: abs(k - k_final))
-    print(f"  [{name}] {n:,} texts; UMAP ...", flush=True)
+    tqdm.write(f"  [{name}] {n:,} texts: reducing dimensions (UMAP) ...")
     nn = min(15, n - 1)
     Z = umap.UMAP(n_neighbors=nn, n_components=5, min_dist=0.0, metric="cosine", random_state=seed).fit_transform(X)
     Z2 = umap.UMAP(n_neighbors=nn, n_components=2, min_dist=0.1, metric="cosine", random_state=seed).fit_transform(X)
@@ -306,7 +339,7 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
     sil_idx = np.random.default_rng(seed).choice(n, min(n, 10000), replace=False)
 
     rows, labels_at = [], {}
-    for k in ks:
+    for k in tqdm(ks, desc=f"  [{name}] k sweep", unit="k", leave=False):
         runs = [KMeans(n_clusters=k, n_init=10, random_state=seed + r).fit_predict(Z) for r in range(3)]
         lab = runs[0]
         labels_at[k] = lab
@@ -316,7 +349,7 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
                      "diversity": diversity(tops),
                      "stability_ari": np.mean([adjusted_rand_score(lab, r) for r in runs[1:]]),
                      "smallest_topic": int(np.bincount(lab).min()), "largest_topic": int(np.bincount(lab).max())})
-        print(f"    k={k:>3}  silhouette={rows[-1]['silhouette']:.3f}  npmi={rows[-1]['coherence_npmi']:.3f}  "
+        tqdm.write(f"    k={k:>3}  silhouette={rows[-1]['silhouette']:.3f}  npmi={rows[-1]['coherence_npmi']:.3f}  "
               f"diversity={rows[-1]['diversity']:.2f}  stability={rows[-1]['stability_ari']:.2f}")
     sweep = pd.DataFrame(rows)
     sweep.to_csv(out / "k_sweep.csv", index=False)
@@ -366,6 +399,7 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
 
     if hdbscan:
         from sklearn.cluster import HDBSCAN
+        tqdm.write(f"  [{name}] HDBSCAN check ...")
         h = HDBSCAN(min_cluster_size=max(15, n // 200)).fit_predict(Z)
         keep = h >= 0
         info = {"model": name, "texts": n, "hdbscan_clusters": int(h.max() + 1), "unassigned_share": round(1 - keep.mean(), 3),
@@ -515,10 +549,10 @@ def main() -> None:
         t.assign(include_when="", exclude_when="", maps_to_issue="", keep_for_classifier="", notes="").to_csv(
             run_dir / "codebook_draft.csv", index=False, encoding="utf-8-sig")
     if args.mode in ("both", "per-subreddit"):
-        for sub in per_sub["subreddit"].unique():
+        for sub in tqdm(per_sub["subreddit"].unique(), desc="Per-subreddit models", unit="model"):
             d = per_sub[per_sub["subreddit"] == sub].reset_index(drop=True)
             if len(d) < 200:
-                print(f"  [r/{sub}] only {len(d)} texts; skipping")
+                tqdm.write(f"  [r/{sub}] only {len(d)} texts; skipping")
                 continue
             X = vecs[[vec_of[i] for i in d["id"]]]
             a, c = fit(f"r/{sub}", d, X, args.k_sub_sweep, args.k_sub, args.seed,
