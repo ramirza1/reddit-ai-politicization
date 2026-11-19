@@ -4,11 +4,13 @@
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -162,6 +164,46 @@ def main() -> None:
     assert "relevant" in smp.columns and set(smp.issue) >= {"Jobs and work", "Using AI as a tool or source"}
     assert (tmp / "outputs" / "issue_counts" / "latest" / "issue_monthly.csv").exists()
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
+    try:
+        import umap  # noqa: F401  (topic modelling dependencies are optional)
+        topics_ok = True
+    except ImportError:
+        topics_ok = False
+    if topics_ok:
+        rng = np.random.default_rng(3)
+        themes = ["layoffs hiring job market entry level workers resume interview salary career",
+                  "data center electricity bill grid water county zoning tax abatement noise",
+                  "artists art theft copyright illustration style training stolen commission drawing",
+                  "chatgpt helped me write code email summarize asked answer prompt homework"]
+        months = ["2022-03", "2023-06", "2025-04", "2026-05"]
+        for sub, kind in (("antiai", "comments"), ("conservative", "comments")):
+            rows = []
+            for i in range(700):
+                words = themes[i % 4].split()
+                txt = " ".join(rng.choice(words, size=25)) + " AI is everywhere honestly"
+                if i % 9 == 0:
+                    txt = "> a quoted parent line\n" + txt + " https://example.com"
+                rows.append(dict(id=f"{sub}{i}", subreddit=sub, kind=kind, month=months[i % 4], created_utc=0, score=1,
+                                 link_id=None, parent_id=None, num_comments=None, ai=True, data_centre=False,
+                                 in_ai_thread=True, terms="AI", text=txt if i % 50 else "AI ok"))
+            pd.DataFrame(rows).to_parquet(tmp / "work" / "ai_texts" / f"{sub}_{kind}.parquet", index=False)
+        out = run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
+                  "--model", "tfidf", "--quick")
+        latest = tmp / "work" / "topics" / "latest"
+        t = pd.read_csv(latest / "pooled" / "topics.csv")
+        terms = " ".join(t.top_terms)
+        assert " ai," not in f" {terms}," and "chatgpt" in terms, terms               # "ai" dropped, names kept
+        ex = pd.read_csv(latest / "pooled" / "examples.csv")
+        assert not ex.text.str.contains("quoted parent|https").any()                  # quotes and links removed
+        dt = pd.read_parquet(latest / "doc_topics.parquet")
+        assert dt.words.min() >= 20                                                   # short texts dropped
+        assert (tmp / "outputs" / "topics" / "latest" / "codebook_draft.csv").exists()
+        assert not list((tmp / "outputs" / "topics").rglob("*.parquet"))              # doc-level file stays local
+        info = json.loads((latest / "run_info.json").read_text())
+        assert info["counts"]["discovery_half"] < info["counts"]["after_subset"]      # measurement half held out
+        print("09 topics: ok (discovery half only, cleaning, min length, AI stopword, outputs, no doc file shared)")
+    else:
+        print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
     print("\nAll tests passed.")
 
