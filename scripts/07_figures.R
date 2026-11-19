@@ -2,6 +2,7 @@
 #
 #   Rscript scripts/07_figures.R                      # from the repo folder
 #   Rscript scripts/07_figures.R --config config/paths.yaml
+#   or in R / RStudio / VS Code:  source("scripts/07_figures.R")  with the repo folder as working directory
 #
 # Reads (no text, no user IDs; all in <outputs_root>, default <repo>/outputs):
 #   ai_filter/latest/monthly_counts.csv      from 01_ai_filter.py
@@ -141,9 +142,17 @@ roll3 <- function(x) {                    # 3-month trailing average (uses what 
 # --------------------------------------------------------------------------- paths and data
 
 args <- commandArgs(trailingOnly = TRUE)
-script_dir <- tryCatch(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)))),
-                       error = function(e) getwd())
-repo <- normalizePath(file.path(script_dir, ".."))
+# Find the repo folder whether run with Rscript, sourced in R / RStudio / VS Code, or run line by line
+find_repo <- function() {
+  f <- sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))           # Rscript
+  if (!length(f)) f <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)           # source()
+  if (length(f) && nzchar(f[1])) return(normalizePath(file.path(dirname(f[1]), "..")))
+  wd <- getwd()                                                                          # line by line
+  if (file.exists(file.path(wd, "scripts", "07_figures.R"))) return(normalizePath(wd))
+  if (basename(wd) == "scripts") return(normalizePath(file.path(wd, "..")))
+  stop("Run from the repo folder (setwd() to reddit-ai-politicization) or source the script by its path.")
+}
+repo <- find_repo()
 cfg_path <- if ("--config" %in% args) args[which(args == "--config") + 1] else file.path(repo, "config", "paths.yaml")
 cfg <- if (file.exists(cfg_path)) yaml::read_yaml(cfg_path) else list()
 outputs <- if (!is.null(cfg$outputs_root)) cfg$outputs_root else file.path(repo, "outputs")
