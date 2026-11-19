@@ -5,7 +5,8 @@
 #   or in R / RStudio / VS Code:  source("scripts/07_figures.R")  with the repo folder as working directory
 #
 # Reads (no text, no user IDs; all in <outputs_root>, default <repo>/outputs):
-#   ai_filter/latest/monthly_counts.csv      from 01_ai_filter.py
+#   ai_filter/latest/monthly_counts.csv      from 01_ai_filter.py (monthly_counts_adjusted.csv from
+#                                            01b_bot_texts.py instead, when it exists)
 #   issue_counts/latest/issue_monthly.csv    from 06_issue_counts.py
 # Writes one folder per run, never overwritten, plus a copy in latest/:
 #   <outputs_root>/figures/runs/<YYYYMMDD_HHMMSS>/   every figure as PNG (300 dpi) and PDF, the data behind
@@ -158,6 +159,11 @@ cfg <- if (file.exists(cfg_path)) yaml::read_yaml(cfg_path) else list()
 outputs <- if (!is.null(cfg$outputs_root)) cfg$outputs_root else file.path(repo, "outputs")
 
 mc_path <- file.path(outputs, "ai_filter", "latest", "monthly_counts.csv")
+adj_path <- file.path(outputs, "ai_filter", "latest", "monthly_counts_adjusted.csv")
+if (file.exists(adj_path)) {                # bot and template texts taken out (01b_bot_texts.py)
+  mc_path <- adj_path
+  cat("Using", adj_path, "(bot texts removed)\n")
+}
 is_path <- file.path(outputs, "issue_counts", "latest", "issue_monthly.csv")
 if (!file.exists(mc_path)) stop("Not found: ", mc_path, " (run 01_ai_filter.py, or set outputs_root)")
 

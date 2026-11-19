@@ -71,7 +71,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
-from common import CONFIG, REPO, load_dictionary, load_paths, load_subreddits, match, norm_sub
+from common import BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_paths, load_subreddits, match, norm_sub
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -130,8 +130,7 @@ ZW_RE = re.compile(r"&#x200[bB];|\u200b|&nbsp;")                # Reddit's invis
 MARK_RE = re.compile(r"[*_~`#|^]+|\\")
 SPACE_RE = re.compile(r"\s+")
 # Boilerplate from bots and moderators: dropped as texts (they are not discussion)
-BOT_RE = re.compile(r"(?i)\bI am a bot\b|this action was performed automatically|beep boop|"
-                    r"contact the moderators of this subreddit|\bthis is an automated\b")
+BOT_RE = BOT_TEXT_RE                                              # shared with 01b_bot_texts.py
 CLEAN_VERSION = "c2"                                              # change when clean() changes: new embeddings
 
 
@@ -207,7 +206,7 @@ def load_texts(texts_dir: Path, subs: list[dict], min_words: int) -> tuple[pd.Da
     df = df[df["period"].notna()].copy()
     df["general_only"] = df["terms"].fillna("").map(
         lambda s: bool(s) and all(kind_of.get(x, "") in ("general", "infrastructure") for x in s.split("|")))
-    bot = df["text"].fillna("").str.contains(BOT_RE)
+    bot = df["text"].fillna("").str.contains(BOT_RE) | df["id"].isin(load_bot_ids(texts_dir.parent))
     df = df[~bot].copy()
     df["clean"] = df["text"].map(clean)
     df["words"] = df["clean"].str.split().str.len()

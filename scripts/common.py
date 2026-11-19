@@ -187,3 +187,18 @@ def is_person(author: pd.Series) -> np.ndarray:
 def hash_authors(author: pd.Series) -> np.ndarray:
     """Stable 64-bit hashes of usernames: count distinct users without keeping names."""
     return pd.util.hash_array(author.fillna("").to_numpy(dtype=object), categorize=True)
+
+
+# --------------------------------------------------------------------------- bots
+
+# Text of bot and moderator boilerplate (AutoModerator replies and similar)
+BOT_TEXT_RE = re.compile(r"(?i)\bI am a bot\b|this action was performed automatically|beep boop|"
+                         r"contact the moderators of this subreddit|\bthis is an automated\b")
+
+
+def load_bot_ids(work_root: Path) -> set[str]:
+    """Ids of bot and template texts found by 01b_bot_texts.py (empty if it has not been run)."""
+    p = Path(work_root) / "bots" / "latest" / "bot_ids.parquet"
+    if not p.exists():
+        return set()
+    return set(pq.read_table(p, columns=["id"])["id"].to_pylist())

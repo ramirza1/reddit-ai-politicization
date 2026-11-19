@@ -34,9 +34,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from common import CONFIG, REPO, load_paths, load_subreddits, match, norm_sub, read_csv_rows
+from common import CONFIG, REPO, load_bot_ids, load_paths, load_subreddits, match, norm_sub, read_csv_rows
 
 TOTAL, NONE = "(all AI matches)", "(no issue)"
 SNIPPET = 600
@@ -88,6 +89,9 @@ def main() -> None:
     finders = {i: re.compile(p) for i, p in issues.items()}
     print(f"{len(issues)} issues from {issues_path}")
     rng = np.random.default_rng(args.seed)
+    skip = load_bot_ids(cfg["work_root"])
+    print(f"Skipping {len(skip):,} bot or template texts (01b_bot_texts.py)" if skip else
+          "No bot list found (run 01b_bot_texts.py to leave bot texts out)")
 
     counts = []                      # rows: subreddit, category, month, issue, col, n
     pool: dict[str, list[dict]] = defaultdict(list)
@@ -99,6 +103,8 @@ def main() -> None:
                 continue
             t = pq.read_table(f, columns=["id", "month", "ai", "text"])
             t = t.filter(t["ai"])
+            if skip:               # bot and template texts found by 01b_bot_texts.py
+                t = t.filter(pc.invert(pc.is_in(t["id"], value_set=pa.array(list(skip), type=pa.string()))))
             if len(t) == 0:
                 continue
             text = t["text"].combine_chunks()
@@ -155,7 +161,8 @@ def main() -> None:
         "run_id": run_dir.name, "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
         "code_version": git_version(), "texts_folder": str(texts), "issues_file": str(issues_path),
-        "issues": list(issues), "rows": len(monthly), "sample_rows": len(sample)}, indent=2))
+        "issues": list(issues), "rows": len(monthly), "sample_rows": len(sample),
+        "bot_texts_skipped": len(skip)}, indent=2))
     shared = cfg.get("outputs_root", REPO / "outputs") / "issue_counts"
     for dest in (root / "latest", shared / "runs" / run_dir.name, shared / "latest"):
         dest.mkdir(parents=True, exist_ok=True)
