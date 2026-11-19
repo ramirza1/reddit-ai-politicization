@@ -23,3 +23,9 @@ __pycache__/
 .vscode/
 .DS_Store
 ~$*
+
+# R / RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
