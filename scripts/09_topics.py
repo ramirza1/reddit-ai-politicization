@@ -1,7 +1,9 @@
 """Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
 
-    python scripts/09_topics.py --quick                     # small test: 300 texts per cell, few k
-    python scripts/09_topics.py                             # the 9 memo subreddits, pooled + per subreddit
+    python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
+    python scripts/09_topics.py --model all-MiniLM-L6-v2    # iterate fast: the 9 memo subreddits, pooled + per subreddit
+    python scripts/09_topics.py                             # final run with all-mpnet-base-v2 (about 5x slower on a CPU)
+    python scripts/09_topics.py --subreddits antiai --mode per-subreddit --k-sub-sweep 8 10 12 15 20   # one community
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
     python scripts/09_topics.py --k-pooled 30 --k-sub 12    # rerun with chosen k (embeddings are cached)
 
@@ -34,7 +36,11 @@ Output, one folder per run (never overwritten): <work_root>/topics/runs/<id>/ an
 <repo>/outputs/topics/ (OneDrive, outside Git) except doc_topics.parquet, which stays on the laptop:
   pooled/ and sub_<name>/, each with
     k_sweep.csv, k_sweep.png      scores for each k (choose k, then rerun with --k-pooled / --k-sub)
-    topics.csv                    topic, size, top c-TF-IDF terms, blank label/description to fill in
+    topics.csv                    topic, size, top c-TF-IDF terms, closest other topic, blank label/description
+    topic_terms_top25.csv         the 25 top words per topic, with weights
+    wordclouds.png                the 25 top words per topic as word clouds
+    shared_terms.csv/.png         words in the top 25 of three or more topics (stopword candidates, overlaps)
+    topic_similarity.png          how close the topics are (cosine of topic centres): high = candidates to merge
     examples.csv                  the texts nearest each topic's centre (snippets) to read by hand
     shares.csv                    topic share by subreddit x period (and by has_issue, general_only)
     umap.png, shares.png          map of the texts; topic shares by subreddit (pooled) or period
@@ -56,6 +62,7 @@ import sys
 import time
 import warnings
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -79,7 +86,7 @@ PERIODS = [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12"
 # Stopwords for topic labels only: embeddings see the full cleaned text, where function words carry
 # meaning. Labels use scikit-learn's English list, plus the Snowball list (quanteda's stopwords("english")),
 # plus the groups below. Apostrophes are removed before matching, so "don't" is matched as "dont".
-AI_WORDS = "ai ais a.i artificial intelligence".split()          # every text matched an AI term; names
+AI_WORDS = "ai ais a.i artificial intelligence llm llms".split()          # every text matched an AI term; names
                                                                   # (chatgpt, openai, ...) stay as topics
 SNOWBALL = """
 i me my myself we our ours ourselves you your yours yourself yourselves he him his himself she her hers herself
@@ -98,9 +105,17 @@ gonna wanna gotta kinda sorta pretty really actually literally basically probabl
 just like thing things stuff lot lots kind sort mean means think thought know knew say says said got get gets
 getting going want wants way good sure make makes made let edit deleted removed people someone something
 anything everything can now see put also even still much many one
+use person need time year point look new try come give take tell day week month million billion thousand
 https http www com org amp gt lt nbsp xb
 """.split()
-EXTRA_STOPWORDS = AI_WORDS + SNOWBALL + REDDIT_FILLER
+# Reddit's own furniture: words about the site rather than the topic
+REDDIT_META = "subreddit sub thread upvote downvote karma mod mods moderator op repost crosspost".split()
+# Place names of the local subreddits: they mark the community, not the topic (they dominated pooled labels)
+PLACE_WORDS = """
+virginia nova northern wisconsin ohio columbus texas arizona phoenix georgia atlanta pennsylvania philadelphia
+philly
+""".split()
+EXTRA_STOPWORDS = AI_WORDS + SNOWBALL + REDDIT_FILLER + REDDIT_META + PLACE_WORDS
 
 SNIPPET = 400
 
@@ -132,10 +147,25 @@ def clean(text: str) -> str:
     return SPACE_RE.sub(" ", t).strip()
 
 
+WORD_RE = re.compile(r"[a-z][a-z0-9\-]*")
+
+
+@lru_cache(maxsize=200_000)
+def lemma(word: str) -> str:
+    """jobs -> job, using -> use, workers -> worker (simplemma, a dictionary lemmatizer; no download)."""
+    try:
+        import simplemma
+    except ImportError:
+        return word
+    return simplemma.lemmatize(word, lang="en").lower()
+
+
 def label_text(text: str) -> str:
-    """For topic labels only: lower case, possessives and apostrophes removed ("don't" -> "dont")."""
+    """For topic labels only: lower case, possessives and apostrophes removed ("don't" -> "dont"),
+    then each word lemmatized, so job and jobs, use and using count as one word."""
     t = re.sub(r"['\u2019]s\b", "", text.lower())
-    return re.sub(r"['\u2019]", "", t)
+    t = re.sub(r"['\u2019]", "", t)
+    return WORD_RE.sub(lambda m: lemma(m.group()), t)
 
 
 def period_of(month: pd.Series) -> pd.Series:
@@ -200,10 +230,10 @@ def draw_samples(df: pd.DataFrame, per_cell: int, balanced: int, seed: int) -> t
 
 # --------------------------------------------------------------------------- embeddings
 
-def embed(texts: pd.DataFrame, model_name: str, cache_dir: Path, batch: int) -> np.ndarray:
+def embed(texts: pd.DataFrame, model_name: str, cache_dir: Path, batch: int, max_len: int = 256) -> np.ndarray:
     """Normalised embeddings for texts['id'], computed once per model and cached on the laptop."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^A-Za-z0-9]+", "_", model_name) + "_" + CLEAN_VERSION   # new cleaning, new cache
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", model_name) + f"_{CLEAN_VERSION}_len{max_len}"   # new cleaning or length, new cache
     ids_path, vec_path = cache_dir / f"{slug}_ids.parquet", cache_dir / f"{slug}.npy"
     have_ids, have = [], np.zeros((0, 0), dtype=np.float32)
     if ids_path.exists() and vec_path.exists():
@@ -214,7 +244,7 @@ def embed(texts: pd.DataFrame, model_name: str, cache_dir: Path, batch: int) -> 
     if len(todo):
         print(f"  embedding {len(todo):,} new texts with {model_name} ({len(pos):,} cached)")
         t0 = time.time()
-        new = _encode(todo["clean"].tolist(), model_name, batch)
+        new = _encode(todo["clean"].tolist(), model_name, batch, max_len)
         print(f"  ... {(time.time() - t0) / 60:.1f} min")
         have = new if not len(have) else np.vstack([have, new])
         have_ids = have_ids + todo["id"].tolist()
@@ -224,7 +254,7 @@ def embed(texts: pd.DataFrame, model_name: str, cache_dir: Path, batch: int) -> 
     return have[[pos[i] for i in texts["id"]]]
 
 
-def _encode(texts: list[str], model_name: str, batch: int) -> np.ndarray:
+def _encode(texts: list[str], model_name: str, batch: int, max_len: int = 256) -> np.ndarray:
     if model_name == "tfidf":
         # Test and fallback backend: TF-IDF + SVD, no download. Not for the real analysis.
         from sklearn.decomposition import TruncatedSVD
@@ -233,8 +263,9 @@ def _encode(texts: list[str], model_name: str, batch: int) -> np.ndarray:
         v = TruncatedSVD(n_components=min(50, x.shape[1] - 1, len(texts) - 1), random_state=0).fit_transform(x)
     else:
         from sentence_transformers import SentenceTransformer
-        v = SentenceTransformer(model_name).encode(texts, batch_size=batch, show_progress_bar=True,
-                                                   convert_to_numpy=True)
+        model = SentenceTransformer(model_name)
+        model.max_seq_length = min(max_len, model.max_seq_length)   # longer texts are cut: much faster on CPU
+        v = model.encode(texts, batch_size=batch, show_progress_bar=True, convert_to_numpy=True)
     v = v.astype(np.float32)
     n = np.linalg.norm(v, axis=1, keepdims=True)
     n[n == 0] = 1
@@ -357,7 +388,8 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
 
     lab = labels_at[k_final]
     w = ctfidf(counts, lab, k_final)
-    tops = top_terms(w, vocab, 15)
+    tops25 = top_terms(w, vocab, 25)
+    tops = [t[:15] for t in tops25]
     d = d.assign(topic=lab, x=Z2[:, 0], y=Z2[:, 1])
     sizes = np.bincount(lab, minlength=k_final)
     topics = pd.DataFrame({"topic": range(k_final), "size": sizes, "share": np.round(sizes / n, 4),
@@ -366,7 +398,21 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
     for col in ("subreddit", "period"):
         top = d.groupby("topic")[col].agg(lambda s: s.value_counts(normalize=True).head(2).round(2).to_dict())
         topics[f"main_{col}"] = topics["topic"].map(lambda t: "; ".join(f"{a} {b:.0%}" for a, b in top.get(t, {}).items()))
+    # how close each topic is to the others (cosine similarity of topic centres in the embedding space)
+    cent = np.vstack([X[lab == t].mean(axis=0) if (lab == t).any() else np.zeros(X.shape[1]) for t in range(k_final)])
+    cent /= np.maximum(np.linalg.norm(cent, axis=1, keepdims=True), 1e-9)
+    sim = cent @ cent.T
+    np.fill_diagonal(sim, np.nan)
+    topics["closest_topic"] = [f"{int(np.nanargmax(r))} ({np.nanmax(r):.2f})" for r in sim]
     topics.to_csv(out / "topics.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame([{"topic": t, "rank": r, "term": term, "weight": round(float(w[t, list(vocab).index(term)]), 5)}
+                  for t, terms in enumerate(tops25) for r, term in enumerate(terms, 1)]).to_csv(
+        out / "topic_terms_top25.csv", index=False, encoding="utf-8-sig")
+    shared = _shared_terms(tops25)
+    shared.to_csv(out / "shared_terms.csv", index=False, encoding="utf-8-sig")
+    _plot_wordclouds(w, vocab, tops25, out / "wordclouds.png", name)
+    _plot_shared(shared, len(tops25), out / "shared_terms.png", name)
+    _plot_similarity(sim, tops, out / "topic_similarity.png", name)
 
     # texts nearest each topic's centre in the clustering space
     ex = []
@@ -408,6 +454,91 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
     else:
         info = None
     return d.assign(model=name), info
+
+
+def _shared_terms(tops25: list[list[str]], min_topics: int = 3) -> pd.DataFrame:
+    """Words in the top 25 of several topics: candidates for stopwords, or signs that topics overlap."""
+    where: dict[str, list[int]] = {}
+    for t, terms in enumerate(tops25):
+        for term in terms:
+            where.setdefault(term, []).append(t)
+    rows = [{"term": term, "n_topics": len(ts), "topics": ", ".join(map(str, ts))}
+            for term, ts in where.items() if len(ts) >= min_topics]
+    return pd.DataFrame(rows, columns=["term", "n_topics", "topics"]).sort_values(["n_topics", "term"], ascending=[False, True])
+
+
+def _plot_wordclouds(w: np.ndarray, vocab: np.ndarray, tops25: list[list[str]], path: Path, name: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    try:
+        from wordcloud import WordCloud
+    except ImportError:
+        tqdm.write("  (word clouds skipped: pip install wordcloud)")
+        return
+    idx = {v: i for i, v in enumerate(vocab)}
+    k = len(tops25)
+    cols = 4 if k > 9 else 3
+    rows = int(np.ceil(k / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(cols * 4.2, rows * 3.0))
+    axes = np.array(axes).reshape(-1)
+    for t, ax in enumerate(axes):
+        ax.axis("off")
+        if t >= k or not tops25[t]:
+            continue
+        freqs = {term: float(w[t, idx[term]]) for term in tops25[t]}
+        wc = WordCloud(width=600, height=400, background_color="white", colormap="viridis",
+                       prefer_horizontal=0.9, random_state=0).generate_from_frequencies(freqs)
+        ax.imshow(wc, interpolation="bilinear")
+        ax.set_title(f"Topic {t}", fontsize=10)
+    fig.suptitle(f"{name}: top 25 words per topic (size = c-TF-IDF weight)", fontsize=12)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _plot_shared(shared: pd.DataFrame, k: int, path: Path, name: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    if shared.empty:
+        return
+    terms = shared["term"].tolist()[:40]
+    fig, ax = plt.subplots(figsize=(0.45 * k + 3, 0.28 * len(terms) + 1.5))
+    for i, term in enumerate(terms):
+        ts = [int(x) for x in shared.loc[shared["term"] == term, "topics"].iloc[0].split(", ")]
+        ax.scatter(ts, [i] * len(ts), s=30, color="#2b6cb0")
+    ax.set_yticks(range(len(terms)), terms, fontsize=8)
+    ax.set_xticks(range(k))
+    ax.set_xlim(-0.5, k - 0.5)
+    ax.invert_yaxis()
+    ax.set_xlabel("topic")
+    ax.set_title(f"{name}: words in the top 25 of three or more topics", fontsize=10)
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def _plot_similarity(sim: np.ndarray, tops: list[list[str]], path: Path, name: str) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    k = len(tops)
+    labels = [f"{t}: {', '.join(tops[t][:3])}" for t in range(k)]
+    fig, ax = plt.subplots(figsize=(0.5 * k + 5, 0.4 * k + 2))
+    im = ax.imshow(np.nan_to_num(sim, nan=1.0), cmap="Blues", vmin=np.nanmin(sim), vmax=np.nanmax(sim))
+    ax.set_yticks(range(k), labels, fontsize=7)
+    ax.set_xticks(range(k), range(k), fontsize=7)
+    for (i, j), v in np.ndenumerate(sim):
+        if not np.isnan(v):
+            ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=5.5,
+                    color="white" if v > np.nanpercentile(sim, 85) else "black")
+    fig.colorbar(im, ax=ax, fraction=0.03, label="cosine similarity of topic centres")
+    ax.set_title(f"{name}: how similar the topics are (high = candidates to merge)", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
 
 
 def _plot_sweep(s: pd.DataFrame, k_final: int, path: Path, name: str) -> None:
@@ -491,10 +622,12 @@ def main() -> None:
     ap.add_argument("--mode", choices=["both", "pooled", "per-subreddit"], default="both")
     ap.add_argument("--subset", choices=["all", "no_issue", "general_only"], default="all",
                     help="no_issue: only AI matches mentioning no issue; general_only: only those matching general AI terms")
-    ap.add_argument("--per-cell", type=int, default=5000, help="per-subreddit models: texts per subreddit x period")
-    ap.add_argument("--balanced", type=int, default=1500, help="pooled model: texts per subreddit x period")
+    ap.add_argument("--per-cell", type=int, default=2000, help="per-subreddit models: texts per subreddit x period")
+    ap.add_argument("--balanced", type=int, default=1000, help="pooled model: texts per subreddit x period")
     ap.add_argument("--min-words", type=int, default=20)
-    ap.add_argument("--model", default="all-mpnet-base-v2", help="sentence-transformers model (or all-MiniLM-L6-v2: faster)")
+    ap.add_argument("--model", default="all-mpnet-base-v2",
+                    help="sentence-transformers model; all-MiniLM-L6-v2 is about 5x faster on a CPU (use it to iterate)")
+    ap.add_argument("--max-len", type=int, default=256, help="tokens per text the embedding model reads (longer texts are cut)")
     ap.add_argument("--k-sweep", type=int, nargs="+", default=[10, 15, 20, 25, 30, 40])
     ap.add_argument("--k-sub-sweep", type=int, nargs="+", default=[6, 8, 10, 12, 15, 20])
     ap.add_argument("--k-pooled", type=int, default=25)
@@ -529,7 +662,7 @@ def main() -> None:
     print(cells.reindex(columns=[p for p, _, _ in PERIODS], fill_value=0).to_string())
 
     union = pd.concat([per_sub, pooled]).drop_duplicates("id")
-    vecs = embed(union, args.model, work / "topics" / "embeddings", args.batch)
+    vecs = embed(union, args.model, work / "topics" / "embeddings", args.batch, args.max_len)
     vec_of = dict(zip(union["id"], range(len(union))))
 
     root = work / "topics"
