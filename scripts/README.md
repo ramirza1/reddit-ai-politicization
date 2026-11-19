@@ -1,5 +1,7 @@
 # Scripts
 
+R scripts: open `reddit-ai-politicization.Rproj` in RStudio (or the repo folder in VS Code), then `source("scripts/07_figures.R")`.
+
 Run from the repo folder with the venv active (`C:\Users\rmirza\venvs\reddit-ai\Scripts\Activate.ps1`).
 Inputs and settings: `config/paths.yaml`, `config/subreddits.csv` (include = yes), `config/keywords.csv`
 (include = yes). Tests: `python tests/run_tests.py` (fake data; no drive needed).
