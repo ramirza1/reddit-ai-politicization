@@ -163,6 +163,31 @@ def main() -> None:
     smp = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_sample.csv")
     assert "relevant" in smp.columns and set(smp.issue) >= {"Jobs and work", "Using AI as a tool or source"}
     assert (tmp / "outputs" / "issue_counts" / "latest" / "issue_monthly.csv").exists()
+    # 01b: bot texts found by wording and by repetition, counts adjusted, 06 skips them
+    tx_path = tmp / "work" / "ai_texts" / "conservative_comments.parquet"
+    tx = pd.read_parquet(tx_path)
+    base = tx.iloc[0]
+    extra = [dict(base, id=f"bot{i}", text=f"Hey u/user{i}, thanks for posting about ChatGPT. I am a bot, and this "
+                  "action was performed automatically. Please contact the moderators of this subreddit.")
+             for i in range(3)]
+    extra += [dict(base, id=f"tpl{i}", text=f"Reminder #{i}: AI art posts must be flaired and follow rule four of "
+                   "this community or they will be removed by the mod team")
+              for i in range(30)]
+    pd.concat([tx, pd.DataFrame(extra)], ignore_index=True).to_parquet(tx_path, index=False)
+    out = run("scripts/01b_bot_texts.py", "--config", cfg)
+    bots = pd.read_parquet(tmp / "work" / "bots" / "latest" / "bot_ids.parquet")
+    assert set(bots.loc[bots.rule == "bot text", "id"]) == {"bot0", "bot1", "bot2"}, bots
+    assert (bots.rule == "template").sum() == 30, bots
+    assert not set(bots.id) & set(tx.id), "a real comment was flagged"
+    adj = pd.read_csv(tmp / "work" / "bots" / "latest" / "monthly_counts_adjusted.csv")
+    a_ = adj[(adj.subreddit == "Conservative") & (adj.month == base["month"])].iloc[0]
+    assert a_.bot_ai_comments == 33, a_
+    assert (tmp / "outputs" / "ai_filter" / "latest" / "monthly_counts_adjusted.csv").exists()
+    run("scripts/06_issue_counts.py", "--config", cfg)
+    im2 = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
+    c2 = im2[im2.subreddit == "Conservative"].set_index("issue").comments
+    assert c2["(all AI matches)"] == 3, c2                                              # bots skipped
+    print("01b bot texts: ok (wording and template rules, adjusted counts, 06 skips them)")
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
     try:
         import umap  # noqa: F401  (topic modelling dependencies are optional)

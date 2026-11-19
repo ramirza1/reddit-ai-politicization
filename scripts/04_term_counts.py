@@ -41,7 +41,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.dataset as ds
 
-from common import CONFIG, REPO, load_paths, load_subreddits, norm_sub, read_csv_rows
+from common import CONFIG, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub, read_csv_rows
 
 PRECEDENCE = ["company/person", "model/product", "harm/issue", "slang", "technique", "general"]
 
@@ -59,11 +59,13 @@ def term_kinds(keywords_csv: Path) -> dict[str, str]:
     return {r["term"]: r.get("kind", "") for r in read_csv_rows(keywords_csv)}
 
 
-def count_file(path: Path, kinds: dict[str, str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def count_file(path: Path, kinds: dict[str, str], skip: list[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Term counts and primary-kind counts per month for one flag file."""
     # streamed with a filter, so only matched rows are held in memory (AskReddit has 261M comments)
-    t = ds.dataset(path, format="parquet").to_table(columns=["month", "ai", "terms"],
-                                                    filter=ds.field("terms").is_valid())
+    flt = ds.field("terms").is_valid()
+    if skip:                       # bot and template texts found by 01b_bot_texts.py
+        flt = flt & ~ds.field("id").isin(skip)
+    t = ds.dataset(path, format="parquet").to_table(columns=["month", "ai", "terms"], filter=flt)
     if len(t) == 0:
         return pd.DataFrame(), pd.DataFrame()
     df = t.to_pandas()
@@ -100,6 +102,9 @@ def main() -> None:
     kinds = term_kinds(kw)
     print(f"Keyword kinds from {kw}")
 
+    skip = sorted(load_bot_ids(cfg["work_root"]))
+    print(f"Skipping {len(skip):,} bot or template texts (01b_bot_texts.py)" if skip else
+          "No bot list found (run 01b_bot_texts.py to leave bot texts out)")
     term_parts, prim_parts = [], []
     subs = load_subreddits()
     for k, row in enumerate(subs, 1):
@@ -108,7 +113,7 @@ def main() -> None:
             f = flags / f"{s}_{kind}.parquet"
             if not f.exists():
                 continue
-            terms, prim = count_file(f, kinds)
+            terms, prim = count_file(f, kinds, skip)
             for part, out in ((terms, term_parts), (prim, prim_parts)):
                 if len(part):
                     out.append(part.assign(subreddit=sub, category=row.get("category", ""), col=col))
