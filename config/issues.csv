@@ -1,5 +1,5 @@
 issue,term,pattern,case_sensitive,include,notes
-Jobs and work,jobs,\bjobs?\b,no,yes,
+Jobs and work,jobs,\b(?:jobs|job\s+(?:loss|losses|market|cuts?|security|search|seekers?|hunting|applications?|interviews?|openings?|offers?)|(?:lose|lost|losing|took|take|taking|steal|stole|stealing)\s+(?:my|your|their|our|his|her|people\'s|the)\s+jobs?)\b,no,yes,v2: plural 'jobs' or job phrases; singular 'job' alone was mostly 'a better job' or 'right for the job'
 Jobs and work,layoffs,\b(?:lay[\s-]?offs?|laid[\s-]+off)\b,no,yes,
 Jobs and work,unemployment,\bunemploy\w*,no,yes,
 Jobs and work,hiring,\bhiring\b,no,yes,
@@ -8,12 +8,12 @@ Jobs and work,workers,\b(?:workers?|employees?|workforce)\b,no,yes,
 Jobs and work,careers and wages,\b(?:careers?|wages?|salar(?:y|ies)|paychecks?)\b,no,yes,
 Jobs and work,labour market,\b(?:job|labou?r)\s+market\b,no,yes,
 Jobs and work,automation,\bautomat(?:e|ed|es|ing|ion)\b,no,yes,
-"Art, creativity and copyright",artists,\b(?:artists?|artwork|illustrat\w*)\b,no,yes,
+"Art, creativity and copyright",artists,\b(?:artists?|artwork|illustrators?)\b,no,yes,v2: dropped illustrat* (illustrate)
 "Art, creativity and copyright",AI art,\bAI[\s-]+art\b,no,yes,Also an AI keyword; counted here as the art issue
 "Art, creativity and copyright",copyright,\b(?:copyright\w*|plagiar\w*)\b,no,yes,
-"Art, creativity and copyright",theft,\b(?:stolen|steal(?:s|ing)?|theft)\b,no,yes,Broad; check in the sample
+"Art, creativity and copyright",theft,\b(?:art\s+theft|stolen\s+(?:art|artwork|work|data|content|images?)|steal(?:s|ing)?\s+(?:art|artwork|from\s+artists|(?:our|their|my)\s+(?:art|work|style))|plagiarism\s+machine)\b,no,yes,v2: theft of art or work only; 'steal our jobs' belongs to jobs
 "Art, creativity and copyright",training data,\btraining\s+data\b,no,yes,
-"Art, creativity and copyright",creative work,\b(?:creatives?|writers?|musicians?|actors?|voice\s+actors?|authors?)\b,no,yes,
+"Art, creativity and copyright",creative work,\b(?:creatives|writers?|musicians?|voice\s+actors?|illustrators?|authors\s+(?:and|whose)|novelists?)\b,no,yes,v2: dropped 'creative' (adjective) and 'actors' and bare 'authors'
 Slop and low-quality content,slop,\bslop\b,no,yes,
 Slop and low-quality content,spam and bots,\b(?:spam\w*|bot\s+accounts?|bots)\b,no,yes,
 Slop and low-quality content,dead internet,\bdead\s+internet\b,no,yes,
@@ -25,29 +25,29 @@ Deepfakes and misinformation,scams,\bscam\w*,no,yes,
 Deepfakes and misinformation,election interference,\b(?:election|voter)\s+(?:interference|manipulation|fraud)\b,no,yes,
 "Data centres, energy and water",data centres,\bdata[\s-]?cent(?:er|re)s?\b,no,yes,
 "Data centres, energy and water",electricity,\b(?:electricity|electric\s+bills?|power\s+bills?|utility\s+(?:bills?|rates?))\b,no,yes,
-"Data centres, energy and water",energy and grid,\b(?:energy|power\s+grid|the\s+grid|power\s+plants?)\b,no,yes,
-"Data centres, energy and water",water,\bwater\b,no,yes,Broad; check in the sample
+"Data centres, energy and water",energy and grid,\b(?:energy\s+(?:use|usage|consumption|demand|costs?|prices?|bills?|needs)|power\s+grid|electric(?:al)?\s+grid|the\s+grid|power\s+plants?|power\s+(?:use|usage|consumption|demand))\b,no,yes,"v2: energy use, grid and plants only; bare 'energy' and 'grid' (image grids) dropped"
+"Data centres, energy and water",water,\b(?:water\s+(?:use|usage|consumption|supply|supplies|shortages?|bills?|rights|table)|(?:drinking|fresh|clean)\s+water|gallons\s+of\s+water|(?:uses?|using|consumes?|drinks?|wastes?)\s+(?:so\s+much\s+|a\s+lot\s+of\s+|more\s+)?water)\b,no,yes,v2: water use only; bare 'water' was idioms
 "Data centres, energy and water",nuclear,\bnuclear\b,no,yes,
-"Data centres, energy and water",climate,\b(?:climate|emissions|environment\w*)\b,no,yes,
+"Data centres, energy and water",climate,\b(?:climate\s+change|climate\s+impact|carbon|emissions|environmental\s+(?:impact|cost|damage)|environment(?:al)?ly\s+(?:damaging|destructive))\b,no,yes,v2: dropped bare 'climate' ('tech climate') and 'environment' (code environments)
 Education,students,\b(?:students?|pupils?)\b,no,yes,
 Education,teachers,\b(?:teachers?|professors?)\b,no,yes,
 Education,schools,\b(?:schools?|universit(?:y|ies)|colleges?|classroom)\b,no,yes,
-Education,homework and cheating,\b(?:homework|essays?|cheat(?:ing|ed|s)?|assignments?)\b,no,yes,
+Education,homework and cheating,\b(?:homework|cheat(?:ing)?\s+(?:on|in|at|with)|cheating|plagiar\w*|assignments?)\b,no,yes,v2: dropped 'essay' (prompts and writing style)
 Mental health and companionship,mental health,\b(?:mental\s+health|depress\w*|anxiety)\b,no,yes,
 Mental health and companionship,therapy,\btherap(?:y|ist|ists)\b,no,yes,
 Mental health and companionship,loneliness,\blonel(?:y|iness)\b,no,yes,
-Mental health and companionship,AI companions,\b(?:girlfriend|boyfriend|companion|partner|relationship)s?\b,no,yes,Broad; check in the sample
-Mental health and companionship,psychosis and delusion,\b(?:psychosis|delusion\w*|sycophan\w*)\b,no,yes,
+Mental health and companionship,AI companions,\b(?:AI|chatbot|virtual|digital|robot)\s+(?:girlfriend|boyfriend|partner|companion|wife|husband)s?\b|\bcompanion\s+(?:app|bot|AI|chatbot)s?\b|\brelationships?\s+with\s+(?:an?\s+)?(?:AI|chatbot|bot|ChatGPT|Replika|Claude)\b|\bReplika\b,no,yes,v2: AI companions specifically; bare partner/relationship/boyfriend were code relationships and image prompts
+Mental health and companionship,psychosis and delusion,\b(?:AI\s+psychosis|psychosis|sycophan\w*|delusions?\s+(?:about|that|from))\b,no,yes,v2: dropped 'delusional' (an insult)
 Mental health and companionship,suicide,\bsuicid\w*,no,yes,
 Mental health and companionship,addiction,\baddict\w*,no,yes,
-Safety and existential risk,existential risk,\b(?:existential|extinction|x-risk)\b,no,yes,
-Safety and existential risk,alignment,\b(?:alignment|misaligned)\b,no,yes,
+Safety and existential risk,existential risk,\b(?:existential\s+(?:risk|threat)|extinction|x-risk|p\(doom\))\b,no,yes,v2: existential risk or threat only
+Safety and existential risk,alignment,\b(?:AI\s+alignment|alignment\s+(?:problem|research|team|tax)|misaligned|aligned\s+AI)\b,no,yes,v2: AI alignment only; 'prompt alignment' and 'developer alignment' dropped
 Safety and existential risk,doom,\bdoom\w*,no,yes,
 Safety and existential risk,takeover,\b(?:skynet|terminator|rogue\s+AI|kill\s+(?:us|everyone|humanity))\b,no,yes,
 Safety and existential risk,superintelligence,\bsuperintelligen\w*,no,yes,Also an AI keyword
 Regulation and law,regulation,\b(?:regulat\w*|deregulat\w*)\b,no,yes,
 Regulation and law,legislation,\b(?:legislat\w*|bills?\s+(?:to|that|would)|executive\s+order|moratorium|preempt\w*)\b,no,yes,
-Regulation and law,courts and lawsuits,\b(?:lawsuits?|sued|sue|courts?|judge|liabilit\w*|antitrust)\b,no,yes,
+Regulation and law,courts and lawsuits,\b(?:lawsuits?|sued|sues|suing|court\s+(?:case|ruling|order)|judges?\s+(?:ruled|rules|blocked)|antitrust|class\s+action)\b,no,yes,"v2: dropped 'sue me', bare 'court', 'judge' and 'liability'"
 Regulation and law,bans,\bban(?:s|ned|ning)?\b,no,yes,
 Regulation and law,AI Act,\bAI\s+Act\b,no,yes,
 Politicians and parties,Trump,\bTrump\w*,no,yes,
@@ -57,20 +57,20 @@ Politicians and parties,parties,\b(?:Democrats?|Republicans?|GOP|MAGA|Dems?|Libs
 Politicians and parties,Congress,\b(?:Congress\w*|Senate|senators?|lawmakers?|politicians?)\b,no,yes,
 Politicians and parties,Musk and DOGE,\b(?:Musk|Elon|DOGE)\b,no,yes,Not AI keywords; counted here only within AI matches
 Military and geopolitics,military,\b(?:military|Pentagon|Department\s+of\s+(?:Defense|War)|DoD|armed\s+forces)\b,no,yes,
-Military and geopolitics,weapons and war,\b(?:weapons?|drones?|warfare|war)\b,no,yes,
+Military and geopolitics,weapons and war,\b(?:weapons?|drones?|warfare|arms\s+race|wars?\s+(?:in|on|with|against)\s+(?:Ukraine|Russia|Iran|Israel|Gaza|China|Taiwan|Venezuela|terror))\b,no,yes,v2: dropped bare 'war' ('at war with the model'); kept wars with named places
 Military and geopolitics,China,\b(?:China|Chinese|CCP|Beijing)\b,no,yes,
 Military and geopolitics,national security,\bnational\s+security\b,no,yes,
 "Economy, investment and bubble",bubble,\bbubble\b,no,yes,
-"Economy, investment and bubble",markets,\b(?:stocks?|stock\s+market|markets?|investors?|investments?|valuations?|capex|crash\w*)\b,no,yes,
+"Economy, investment and bubble",markets,\b(?:stock\s+market|stocks|share\s+prices?|investors?|investments?|valuations?|capex|market\s+(?:cap|crash|bubble|share)|wall\s+street|S&P)\b,no,yes,"v2: dropped bare 'market(s)', 'stock' (stock photos) and 'crash' (crash out)"
 "Economy, investment and bubble",Nvidia,\bNvidia\b,no,yes,
-"Economy, investment and bubble",billionaires and CEOs,\b(?:billionaires?|CEOs?|executives?|shareholders?)\b,no,yes,
+"Economy, investment and bubble",billionaires and CEOs,\b(?:billionaires?|CEOs?|shareholders?|tech\s+bros?|oligarch\w*)\b,no,yes,"v2: dropped 'executive(s)' (executive orders, executive branch)"
 "Economy, investment and bubble",profits and prices,\b(?:profits?|profitab\w*|revenue|prices?|inflation|tariffs?)\b,no,yes,
 Privacy and surveillance,privacy,\bprivacy\b,no,yes,
-Privacy and surveillance,surveillance,\b(?:surveillance|surveil\w*|Palantir|facial\s+recognition|spying|tracking)\b,no,yes,
-Privacy and surveillance,personal data,\b(?:personal|user|your)\s+data\b,no,yes,
-Health and medicine,doctors and patients,\b(?:doctors?|nurses?|patients?|physicians?)\b,no,yes,
+Privacy and surveillance,surveillance,\b(?:surveillance|surveil\w*|Palantir|facial\s+recognition|spying|mass\s+tracking|location\s+tracking)\b,no,yes,v2: dropped bare 'tracking'
+Privacy and surveillance,personal data,\b(?:personal\s+data|users?'?\s+data|data\s+privacy|data\s+collection|your\s+data)\b,no,yes,v2: added data privacy and data collection
+Health and medicine,doctors and patients,\b(?:doctors?|nurses?|patients|physicians?|clinicians?)\b,no,yes,v2: plural 'patients' only (singular is usually the adjective)
 Health and medicine,healthcare,\b(?:health\s*care|medical|medicine|diagnos\w*|hospitals?)\b,no,yes,
-Health and medicine,insurance,\binsur(?:ance|ers?)\b,no,yes,
+Health and medicine,insurance,\b(?:health\s+insurance|insurers?|insurance\s+(?:companies|company|claims?|denials?))\b,no,yes,v2: health insurance and insurers; car insurance dropped
 Using AI as a tool or source,asked AI,\b(?:asked|ask|asking|used|use|using|tried)\s+(?:ChatGPT|chat\s?gpt|Claude|Gemini|Grok|Copilot|Perplexity|AI|an\s+AI|the\s+AI|Google\s+AI)\b,no,yes,Tool use rather than AI as a topic: the incidental-ubiquity test
 Using AI as a tool or source,AI says,\b(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI)\s+(?:says|said|told\s+me|tells\s+me|wrote|gave\s+me|suggested|recommended)\b,no,yes,
 Using AI as a tool or source,according to AI,\baccording\s+to\s+(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI|the\s+AI)\b,no,yes,
