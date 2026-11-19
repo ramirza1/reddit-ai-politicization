@@ -5,7 +5,6 @@
 #
 # Reads (no text, no user IDs; all in <outputs_root>, default <repo>/outputs):
 #   ai_filter/latest/monthly_counts.csv      from 01_ai_filter.py
-#   term_counts/latest/primary_kind_monthly.csv   from 04_term_counts.py (F8)
 #   issue_counts/latest/issue_monthly.csv    from 06_issue_counts.py
 # Writes one folder per run, never overwritten, plus a copy in latest/:
 #   <outputs_root>/figures/runs/<YYYYMMDD_HHMMSS>/   every figure as PNG (300 dpi) and PDF, the data behind
@@ -23,8 +22,8 @@
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
 #        active users as one panel, and (c, d, e) as separate charts
 #   F7   issues mentioned in AI discussions, by period: six panels together (F7) and each on its own (F7_<group>)
-#   F8   how much AI discussion the keyword lists cannot classify (general AI terms only; none of the issues), 2026:
-#        (a) by community type, (b) by subreddit
+#   F8   issue content in AI discussions, Jan-Oct 2026: (a) share naming at least one issue vs no clear issue
+#        content, five community types; (b) share with no clear issue content, by subreddit
 
 suppressPackageStartupMessages({
   library(ggplot2); library(dplyr); library(tidyr); library(readr); library(scales); library(yaml)
@@ -501,64 +500,64 @@ if (file.exists(is_path)) {
   cat("  F7 skipped: ", is_path, " not found (run 06_issue_counts.py)\n")
 }
 
-# --------------------------------------------------------------------------- F8 what the keyword lists cannot classify
+# --------------------------------------------------------------------------- F8 issue content in AI discussions
 
-pk_path <- file.path(outputs, "term_counts", "latest", "primary_kind_monthly.csv")
-if (file.exists(pk_path) && file.exists(is_path)) {
-  MEASURES <- c(general = "Matched only general AI terms (such as \"AI\")",
-                none = "Mentioned none of the 15 issues")
-  pk <- read_csv(pk_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
-    filter(month >= NOW[1], month <= NOW[2]) |>
-    group_by(subreddit, category) |>
-    summarise(general = sum((posts + comments)[primary_kind == "general"]), all_pk = sum(posts + comments), .groups = "drop")
+if (file.exists(is_path)) {
+  big5 <- names(GROUP_COLS)
+  tint <- function(col, amount = 0.6) {               # lighter version of a color
+    m <- col2rgb(col) / 255; rgb(t(m + (1 - m) * amount))
+  }
+  SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
   ni <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
     filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", "(no issue)")) |>
     group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
     pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
-    rename(ai_matches = `(all AI matches)`, none = `(no issue)`)
-  f8 <- pk |> inner_join(ni, by = c("subreddit", "category")) |> left_join(size_2026, by = c("subreddit", "category"))
+    rename(ai_matches = `(all AI matches)`, none = `(no issue)`) |>
+    mutate(group = to_group(category)) |> filter(!is.na(group)) |>
+    left_join(size_2026, by = c("subreddit", "category"))
 
-  f8a <- f8 |> group_by(category) |>
-    summarise(general = 100 * sum(general) / sum(all_pk), none = 100 * sum(none) / sum(ai_matches),
-              ai_matches = sum(ai_matches), .groups = "drop") |>
-    pivot_longer(c(general, none), names_to = "measure", values_to = "pct") |>
-    mutate(measure = factor(MEASURES[measure], levels = MEASURES),
-           cat_lab = factor(cat_label(category), levels = rev(cat_label(names(CAT_COLS)))))
-  p <- ggplot(f8a, aes(pct, cat_lab, fill = measure)) +
-    geom_col(position = position_dodge(width = 0.75), width = 0.7) +
-    geom_text(aes(label = paste0(round(pct), "%")), position = position_dodge(width = 0.75), hjust = -0.2, size = 3) +
-    scale_fill_manual(values = c("#7F7F7F", "#BDBDBD"), name = NULL) +
+  f8a <- ni |> group_by(group) |> summarise(ai_matches = sum(ai_matches), none = sum(none), .groups = "drop") |>
+    mutate(issue = ai_matches - none) |>
+    pivot_longer(c(issue, none), names_to = "part", values_to = "n") |>
+    mutate(pct = 100 * n / ai_matches, part = factor(SPLIT[part], levels = rev(SPLIT)),   # issue content stacks first (left)
+           group = factor(group, levels = rev(big5)),
+           fill = ifelse(part == SPLIT["issue"], GROUP_COLS[as.character(group)], tint(GROUP_COLS[as.character(group)])))
+  p <- ggplot(f8a, aes(pct, group)) +
+    geom_col(aes(fill = fill, group = part), width = 0.65, colour = "white", linewidth = 0.4) +
+    geom_text(aes(label = paste0(round(pct), "%"), colour = part == SPLIT["issue"], group = part),
+              position = position_stack(vjust = 0.5), size = 3.6, fontface = "bold") +
+    scale_fill_identity() +
+    scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
     scale_x_continuous(breaks = seq(0, 100, 20), limits = c(0, 100), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-    labs(title = "AI-matched posts and comments the keyword lists cannot classify, by community type, Jan-Oct 2026",
-         subtitle = "% of AI-matched posts and comments", x = NULL, y = NULL,
-         caption = paste(SOURCE, "Issue word lists v2.1. The two measures overlap: a text can be in both.")) +
-    guides(fill = guide_legend(reverse = FALSE)) +
-    theme_memo() + theme(legend.position = "top", legend.justification = "left", plot.margin = margin(6, 18, 6, 6))
-  save_fig(p, "F8a_unclassified_by_type", w = 9.5, h = 5.5, data = f8a |> select(category, measure, pct, ai_matches))
+    labs(title = "Issue content in AI-matched posts and comments, by community type, Jan-Oct 2026",
+         subtitle = "Darker: names at least one of the 15 issues (jobs, data centers, politicians, ...). Lighter: no clear issue content.",
+         x = NULL, y = NULL,
+         caption = paste0(SOURCE, "\n", POLITICS_NOTE, " Issues from word lists (v2.1).")) +
+    theme_memo() + theme(plot.margin = margin(6, 18, 6, 6))
+  save_fig(p, "F8a_issue_content_by_type", w = 9.5, h = 4.8,
+           data = f8a |> transmute(group, part, n, pct = round(pct, 1), ai_matches))
 
-  f8b <- f8 |> filter(users_2026 >= MIN_USERS) |>
-    mutate(general = 100 * general / all_pk, none = 100 * none / ai_matches) |>
-    pivot_longer(c(general, none), names_to = "measure", values_to = "pct") |>
-    mutate(measure = factor(MEASURES[measure], levels = MEASURES),
-           cat_lab = factor(cat_label(category), levels = cat_label(names(CAT_COLS))))
-  ord <- f8b |> filter(measure == MEASURES["general"]) |> arrange(pct) |> pull(subreddit)
+  f8b <- ni |> filter(users_2026 >= MIN_USERS) |>
+    mutate(pct_none = 100 * none / ai_matches, group = factor(group, levels = big5))
+  ord <- f8b |> arrange(pct_none) |> pull(subreddit)
   f8b <- f8b |> mutate(sub_lab = factor(paste0("r/", subreddit), levels = paste0("r/", ord)))
-  p <- ggplot(f8b, aes(pct, sub_lab)) +
-    geom_line(aes(group = sub_lab), colour = "grey80", linewidth = 0.6) +
-    geom_point(aes(colour = measure), size = 2) +
-    facet_grid(cat_lab ~ ., scales = "free_y", space = "free_y", switch = "y") +
-    scale_colour_manual(values = c("#404040", "#A6A6A6"), name = NULL) +
+  p <- ggplot(f8b, aes(pct_none, sub_lab, colour = group)) +
+    geom_segment(aes(x = 0, xend = pct_none, yend = sub_lab), linewidth = 0.6, alpha = 0.5) +
+    geom_point(size = 2.4) +
+    facet_grid(group ~ ., scales = "free_y", space = "free_y", switch = "y") +
+    scale_colour_manual(values = GROUP_COLS, guide = "none") +
     scale_x_continuous(breaks = seq(0, 100, 20), limits = c(0, 100), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-    labs(title = "AI-matched posts and comments the keyword lists cannot classify, by subreddit, Jan-Oct 2026",
-         subtitle = paste0("% of AI-matched posts and comments. Subreddits with at least ", MIN_USERS, " active users a month."),
-         x = NULL, y = NULL, caption = paste(SOURCE, "Issue word lists v2.1.")) +
-    theme_memo(10) + theme(legend.position = "top", legend.justification = "left",
-                           strip.placement = "outside", strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold", size = 8),
-                           panel.spacing.y = unit(4, "pt"), axis.text.y = element_text(size = 7.5),
+    labs(title = "AI-matched posts and comments with no clear issue content, by subreddit, Jan-Oct 2026",
+         subtitle = paste0("% that name none of the 15 issues. Subreddits with at least ", MIN_USERS, " active users a month."),
+         x = NULL, y = NULL, caption = paste(SOURCE, POLITICS_NOTE, "Issues from word lists (v2.1).")) +
+    theme_memo(10) + theme(strip.placement = "outside",
+                           strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold", size = 8.5),
+                           panel.spacing.y = unit(5, "pt"), axis.text.y = element_text(size = 7.5),
                            plot.margin = margin(6, 18, 6, 6))
-  save_fig(p, "F8b_unclassified_by_subreddit", w = 10, h = 12, data = f8b |> select(category, subreddit, measure, pct))
+  save_fig(p, "F8b_no_issue_content_by_subreddit", w = 9.5, h = 11,
+           data = f8b |> transmute(group, subreddit, ai_matches, no_issue = none, pct_no_issue = round(pct_none, 1)))
 } else {
-  cat("  F8 skipped: needs ", pk_path, " (04_term_counts.py) and ", is_path, "\n")
+  cat("  F8 skipped: ", is_path, " not found (run 06_issue_counts.py)\n")
 }
 
 # --------------------------------------------------------------------------- records
