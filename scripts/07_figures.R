@@ -96,7 +96,8 @@ theme_memo <- function(base = 11) {
           axis.text = element_text(colour = "grey15"),
           panel.grid = element_blank(),
           legend.position = "right", legend.key.width = unit(18, "pt"),
-          strip.text = element_text(face = "bold", hjust = 0))
+          strip.text = element_text(face = "bold", hjust = 0),
+          plot.margin = margin(6, 24, 6, 6))           # room on the right for the last x-axis label
 }
 
 # Monthly axis: Jan and Jul ticks, Nov 2021 to Oct 2026
