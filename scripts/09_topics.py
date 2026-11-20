@@ -1,11 +1,11 @@
 """Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
 
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
-    python scripts/09_topics.py --model all-MiniLM-L6-v2    # iterate fast: the 9 memo subreddits, pooled + per subreddit
+    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 12 study subreddits, pooled
     python scripts/09_topics.py                             # final run with all-mpnet-base-v2 (about 5x slower on a CPU)
-    python scripts/09_topics.py --subreddits antiai --mode per-subreddit --k-sub-sweep 8 10 12 15 20   # one community
+    python scripts/09_topics.py --subreddits antiai --mode per-subreddit   # one community
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
-    python scripts/09_topics.py --k-pooled 30 --k-sub 12    # rerun with chosen k (embeddings are cached)
+    python scripts/09_topics.py --k-pooled 12 --k-sub 8     # rerun with chosen k (embeddings are cached)
 
 Discovery step of a discover-then-measure design (Egami et al. 2022): the topics found here become
 a draft codebook (codebook_draft.csv) for the classifier that measures them later, on the other half
@@ -35,10 +35,10 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
 Output, one folder per run (never overwritten): <work_root>/topics/runs/<id>/ and latest/, copied to
 <repo>/outputs/topics/ (OneDrive, outside Git) except doc_topics.parquet, which stays on the laptop:
   pooled/ and sub_<name>/, each with
-    k_sweep.csv, k_sweep.png      scores for each k (choose k, then rerun with --k-pooled / --k-sub)
+    k_sweep.csv, k_sweep.png      scores for each k; with several --k-pooled / --k-sub, one k<k>/ folder each
     topics.csv                    topic, size, top c-TF-IDF terms, closest other topic, blank label/description
     topic_terms_top25.csv         the 25 top words per topic, with weights
-    wordclouds.png                the 25 top words per topic as word clouds
+    wordclouds.png, wordclouds/   the 25 top words per topic as word clouds (all topics; one image per topic)
     shared_terms.csv/.png         words in the top 25 of three or more topics (stopword candidates, overlaps)
     topic_similarity.png          how close the topics are (cosine of topic centres): high = candidates to merge
     examples.csv                  the texts nearest each topic's centre (snippets) to read by hand
@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import html
 import json
 import re
@@ -78,8 +79,10 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 sys.path.insert(0, str(Path(__file__).parent))
 _issues = __import__("06_issue_counts")          # reuse the issue list loader
 
-MEMO_SUBS = ["antiai", "ChatGPT", "technology", "politics", "jobs", "Conservative", "democrats",
-             "Virginia", "wisconsin"]
+# The 12 study subreddits (Nov 2026): AI communities, technology, work, the political left and right, two local
+MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "LateStageCapitalism", "politics",
+             "democrats", "Conservative", "Virginia", "wisconsin"]
+K_MAX = 15            # above this the topics get too fine to read and name (the k sweep still reports any k given)
 PERIODS = [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
            ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")]
 
@@ -106,10 +109,12 @@ just like thing things stuff lot lots kind sort mean means think thought know kn
 getting going want wants way good sure make makes made let edit deleted removed people someone something
 anything everything can now see put also even still much many one
 use person need time year point look new try come give take tell day week month million billion thousand
+using used better best good bad great worse help ask feel felt feeling seem start keep talk saying able different
 https http www com org amp gt lt nbsp xb
 """.split()
 # Reddit's own furniture: words about the site rather than the topic
-REDDIT_META = "subreddit sub thread upvote downvote karma mod mods moderator op repost crosspost".split()
+REDDIT_META = ("subreddit sub thread upvote downvote karma mod mods moderator op repost crosspost reddit post "
+               "comment reply").split()
 # Place names of the local subreddits: they mark the community, not the topic (they dominated pooled labels)
 PLACE_WORDS = """
 virginia nova northern wisconsin ohio columbus texas arizona phoenix georgia atlanta pennsylvania philadelphia
@@ -157,6 +162,14 @@ def lemma(word: str) -> str:
     except ImportError:
         return word
     return simplemma.lemmatize(word, lang="en").lower()
+
+
+@lru_cache(maxsize=1)
+def stopwords() -> list[str]:
+    """Stopwords are matched after lemmatizing, so each word's lemma is added too (felt -> feel, uses -> use)."""
+    from sklearn.feature_extraction import text as sk_text
+    words = set(sk_text.ENGLISH_STOP_WORDS) | set(EXTRA_STOPWORDS)
+    return sorted(words | {lemma(w) for w in words if "." not in w})
 
 
 def label_text(text: str) -> str:
@@ -277,7 +290,7 @@ def vectorizer(min_df: int):
     from sklearn.feature_extraction import text as sk_text
     from sklearn.feature_extraction.text import CountVectorizer
     return CountVectorizer(ngram_range=(1, 2), min_df=min_df,
-                           stop_words=sorted(set(sk_text.ENGLISH_STOP_WORDS) | set(EXTRA_STOPWORDS)),
+                           stop_words=stopwords(),
                            preprocessor=label_text,
                            # words of 3+ characters starting with a letter (no numbers, no 2-letter fragments)
                            token_pattern=r"(?u)\b(?=[a-z0-9\-]{3,}\b)[a-z][a-z0-9\-]*[a-z0-9]\b")
@@ -345,16 +358,18 @@ def diversity(topics: list[list[str]], n: int = 25) -> float:
 
 # --------------------------------------------------------------------------- one model
 
-def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, seed: int,
-        out: Path, hdbscan: bool, group: str) -> pd.DataFrame:
+def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_finals: list[int], seed: int,
+        out: Path, hdbscan: bool, group: str) -> tuple[pd.DataFrame, dict | None]:
+    """k sweep, then full outputs for each k in k_finals (in out/ for one k, out/k<k>/ for several)."""
     import umap
     from sklearn.cluster import KMeans
     from sklearn.metrics import adjusted_rand_score, silhouette_score
 
     out.mkdir(parents=True, exist_ok=True)
     n = len(d)
-    ks = [k for k in ks if k < n // 10] or [max(2, min(k_final, n // 10))]
-    k_final = k_final if k_final in ks else min(ks, key=lambda k: abs(k - k_final))
+    ks = sorted({k for k in ks if k < n // 10} | {k for k in k_finals if k < n // 10}) \
+        or [max(2, min(min(k_finals), n // 10))]
+    k_finals = list(dict.fromkeys(k if k in ks else min(ks, key=lambda j: abs(j - k)) for k in k_finals))
     tqdm.write(f"  [{name}] {n:,} texts: reducing dimensions (UMAP) ...")
     nn = min(15, n - 1)
     Z = umap.UMAP(n_neighbors=nn, n_components=5, min_dist=0.0, metric="cosine", random_state=seed).fit_transform(X)
@@ -383,9 +398,33 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
               f"diversity={rows[-1]['diversity']:.2f}  stability={rows[-1]['stability_ari']:.2f}")
     sweep = pd.DataFrame(rows)
     sweep.to_csv(out / "k_sweep.csv", index=False)
-    _plot_sweep(sweep, k_final, out / "k_sweep.png", name)
+    _plot_sweep(sweep, k_finals, out / "k_sweep.png", name)
 
-    lab = labels_at[k_final]
+    for i, k_final in enumerate(k_finals):
+        o = out if len(k_finals) == 1 else out / f"k{k_final}"
+        o.mkdir(parents=True, exist_ok=True)
+        dk = _outputs(name, d, X, Z, Z2, counts, vocab, labels_at[k_final], k_final, o, group)
+        if i == 0:
+            d_first = dk
+        d_first[f"topic_k{k_final}"] = labels_at[k_final]
+
+    info = None
+    if hdbscan:
+        from sklearn.cluster import HDBSCAN
+        tqdm.write(f"  [{name}] HDBSCAN check ...")
+        h = HDBSCAN(min_cluster_size=max(15, n // 200)).fit_predict(Z)
+        keep = h >= 0
+        info = {"model": name, "texts": n, "hdbscan_clusters": int(h.max() + 1), "unassigned_share": round(1 - keep.mean(), 3)}
+        for k in k_finals:
+            info[f"ari_with_kmeans_k{k}_on_assigned"] = (round(adjusted_rand_score(h[keep], labels_at[k][keep]), 3)
+                                                         if keep.any() else None)
+    return d_first.assign(model=name), info
+
+
+def _outputs(name: str, d: pd.DataFrame, X: np.ndarray, Z: np.ndarray, Z2: np.ndarray, counts, vocab: np.ndarray,
+             lab: np.ndarray, k_final: int, out: Path, group: str) -> pd.DataFrame:
+    """Topics, terms, word clouds, examples and shares for one k."""
+    n = len(d)
     w = ctfidf(counts, lab, k_final)
     tops25 = top_terms(w, vocab, 25)
     tops = [t[:15] for t in tops25]
@@ -442,17 +481,7 @@ def fit(name: str, d: pd.DataFrame, X: np.ndarray, ks: list[int], k_final: int, 
     _plot_umap(d, tops, out / "umap.png", name)
     _plot_shares(d, topics, group, out / "shares.png", name)
 
-    if hdbscan:
-        from sklearn.cluster import HDBSCAN
-        tqdm.write(f"  [{name}] HDBSCAN check ...")
-        h = HDBSCAN(min_cluster_size=max(15, n // 200)).fit_predict(Z)
-        keep = h >= 0
-        info = {"model": name, "texts": n, "hdbscan_clusters": int(h.max() + 1), "unassigned_share": round(1 - keep.mean(), 3),
-                "ari_with_kmeans_on_assigned": round(adjusted_rand_score(h[keep], lab[keep]), 3) if keep.any() else None,
-                "kmeans_k": k_final}
-    else:
-        info = None
-    return d.assign(model=name), info
+    return d
 
 
 def _shared_terms(tops25: list[list[str]], min_topics: int = 3) -> pd.DataFrame:
@@ -494,6 +523,15 @@ def _plot_wordclouds(w: np.ndarray, vocab: np.ndarray, tops25: list[list[str]], 
     fig.tight_layout()
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
+    # one image per topic, for reading closely or putting on a slide
+    one = path.parent / "wordclouds"
+    one.mkdir(exist_ok=True)
+    for t in range(k):
+        if not tops25[t]:
+            continue
+        freqs = {term: float(w[t, idx[term]]) for term in tops25[t]}
+        WordCloud(width=1200, height=800, background_color="white", colormap="viridis", prefer_horizontal=0.9,
+                  random_state=0).generate_from_frequencies(freqs).to_file(str(one / f"topic_{t:02d}.png"))
 
 
 def _plot_shared(shared: pd.DataFrame, k: int, path: Path, name: str) -> None:
@@ -540,7 +578,7 @@ def _plot_similarity(sim: np.ndarray, tops: list[list[str]], path: Path, name: s
     plt.close(fig)
 
 
-def _plot_sweep(s: pd.DataFrame, k_final: int, path: Path, name: str) -> None:
+def _plot_sweep(s: pd.DataFrame, k_finals: list[int], path: Path, name: str) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -548,11 +586,13 @@ def _plot_sweep(s: pd.DataFrame, k_final: int, path: Path, name: str) -> None:
     for ax, col, title in zip(axes, ["silhouette", "coherence_npmi", "diversity", "stability_ari"],
                               ["Silhouette (UMAP space)", "Coherence (NPMI)", "Diversity", "Stability (ARI across seeds)"]):
         ax.plot(s["k"], s[col], marker="o", color="#2b6cb0")
-        ax.axvline(k_final, color="#c05621", linestyle=":", label=f"k = {k_final}")
+        for k_final in k_finals:
+            ax.axvline(k_final, color="#c05621", linestyle=":", label=f"k = {k_final} (outputs written)")
+        ax.set_xticks(s["k"].astype(int).tolist())                     # only the k values that were run
         ax.set_title(title, fontsize=10)
-        ax.set_xlabel("k")
+        ax.set_xlabel("k (number of topics)")
         ax.grid(alpha=0.3)
-    axes[0].legend(fontsize=8)
+    axes[0].legend(fontsize=7)
     fig.suptitle(f"{name}: choosing k", fontsize=11)
     fig.tight_layout()
     fig.savefig(path, dpi=200)
@@ -627,10 +667,14 @@ def main() -> None:
     ap.add_argument("--model", default="all-mpnet-base-v2",
                     help="sentence-transformers model; all-MiniLM-L6-v2 is about 5x faster on a CPU (use it to iterate)")
     ap.add_argument("--max-len", type=int, default=256, help="tokens per text the embedding model reads (longer texts are cut)")
-    ap.add_argument("--k-sweep", type=int, nargs="+", default=[10, 15, 20, 25, 30, 40])
-    ap.add_argument("--k-sub-sweep", type=int, nargs="+", default=[6, 8, 10, 12, 15, 20])
-    ap.add_argument("--k-pooled", type=int, default=25)
-    ap.add_argument("--k-sub", type=int, default=12)
+    ap.add_argument("--k-sweep", type=int, nargs="+", default=[6, 8, 10, 12, 15], help="pooled model: k values to score")
+    ap.add_argument("--k-sub-sweep", type=int, nargs="+", default=[4, 6, 8, 10, 12, 15],
+                    help="per-subreddit models: k values to score")
+    ap.add_argument("--k-pooled", type=int, nargs="+", default=[10, 15],
+                    help="pooled model: write full outputs for each of these k (one folder each)")
+    ap.add_argument("--k-sub", type=int, nargs="+", default=[6, 10],
+                    help="per-subreddit models: write full outputs for each of these k")
+    ap.add_argument("--label", help="name of this run's folder in latest/ (default: from --mode and --subreddits)")
     ap.add_argument("--no-hdbscan", action="store_true")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--quick", action="store_true", help="small test: 300 per cell, 150 pooled, short k sweeps")
@@ -639,7 +683,24 @@ def main() -> None:
     args = ap.parse_args()
     if args.quick:
         args.per_cell, args.balanced = 300, 150
-        args.k_sweep, args.k_sub_sweep, args.k_pooled, args.k_sub = [8, 12], [4, 6], 12, 6
+        args.k_sweep, args.k_sub_sweep, args.k_pooled, args.k_sub = [8, 12], [4, 6], [12], [6]
+    too_big = [k for k in args.k_pooled + args.k_sub if k > K_MAX]
+    if too_big:
+        print(f"Note: k above {K_MAX} ({too_big}) gives topics too fine to name; outputs are written anyway.")
+    missing = [m for m in ("simplemma", "wordcloud") if importlib.util.find_spec(m) is None]
+    if missing:
+        sys.exit(f"Missing {', '.join(missing)}: without them words are not lemmatized (using/used stay apart from "
+                 f"use) and there are no word clouds. Run: pip install {' '.join(missing)}")
+    if args.label:
+        label = args.label
+    elif args.subreddits == MEMO_SUBS:
+        label = {"both": "all", "pooled": "pooled", "per-subreddit": "per_subreddit"}[args.mode]
+    else:
+        names = [norm_sub(x) for x in args.subreddits]
+        label = "_".join(names) if len(names) <= 3 else f"{len(names)}_subreddits"
+        label = label if args.mode == "both" else f"{label}_{args.mode.replace('-', '_')}"
+    if args.subset != "all":
+        label += f"_{args.subset}"
 
     started = datetime.now()
     cfg = load_paths(args.config)
@@ -666,9 +727,9 @@ def main() -> None:
 
     root = work / "topics"
     run_id = started.strftime("%Y%m%d_%H%M%S")
-    run_dir, n = root / "runs" / run_id, 2
+    run_dir, n = root / "runs" / f"{run_id}_{label}", 2
     while run_dir.exists():
-        run_dir, n = root / "runs" / f"{run_id}_{n}", n + 1
+        run_dir, n = root / "runs" / f"{run_id}_{label}_{n}", n + 1
     run_dir.mkdir(parents=True)
 
     assigned, checks = [], []
@@ -677,7 +738,8 @@ def main() -> None:
         a, c = fit("pooled", pooled.reset_index(drop=True), X, args.k_sweep, args.k_pooled, args.seed,
                    run_dir / "pooled", not args.no_hdbscan, "subreddit")
         assigned.append(a); checks.append(c)
-        t = pd.read_csv(run_dir / "pooled" / "topics.csv")
+        first = run_dir / "pooled" if len(args.k_pooled) == 1 else run_dir / "pooled" / f"k{args.k_pooled[0]}"
+        t = pd.read_csv(first / "topics.csv")
         t.assign(include_when="", exclude_when="", maps_to_issue="", keep_for_classifier="", notes="").to_csv(
             run_dir / "codebook_draft.csv", index=False, encoding="utf-8-sig")
     if args.mode in ("both", "per-subreddit"):
@@ -692,25 +754,32 @@ def main() -> None:
             assigned.append(a); checks.append(c)
     if any(checks):
         pd.DataFrame([c for c in checks if c]).to_csv(run_dir / "hdbscan_check.csv", index=False)
-    pd.concat(assigned)[["model", "id", "subreddit", "category", "kind", "month", "period", "has_issue",
-                         "general_only", "words", "topic", "x", "y"]].to_parquet(run_dir / "doc_topics.parquet", index=False)
+    docs = pd.concat(assigned)
+    topic_cols = sorted([c for c in docs.columns if c.startswith("topic_k")], key=lambda c: int(c[7:]))
+    docs[["model", "id", "subreddit", "category", "kind", "month", "period", "has_issue", "general_only", "words",
+          "topic", *topic_cols, "x", "y"]].to_parquet(run_dir / "doc_topics.parquet", index=False)
     (run_dir / "run_info.json").write_text(json.dumps({
-        "run_id": run_dir.name, "started": started.isoformat(timespec="seconds"),
+        "run_id": run_dir.name, "label": label, "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
         "code_version": git_version(), "embedding_model": args.model, "settings": vars(args),
-        "periods": PERIODS, "stopwords_added": EXTRA_STOPWORDS, "counts": stats,
+        "periods": PERIODS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
         "cells": {f"{s}|{p}": int(v) for (s, p), v in per_sub.groupby(["subreddit", "period"]).size().items()},
     }, indent=2, default=str))
 
     shared = cfg.get("outputs_root", REPO / "outputs") / "topics"
-    for dest in (root / "latest", shared / "runs" / run_dir.name, shared / "latest"):
-        if dest.exists() and dest.name == "latest":
+    # latest/<label>/: each kind of run keeps its own latest copy (pooled and r/antiai no longer overwrite each other)
+    for latest in (root / "latest", shared / "latest"):
+        if (latest / "run_info.json").exists():                        # old layout: one run straight in latest/
+            shutil.rmtree(latest, ignore_errors=True)
+    for dest, local in ((root / "latest" / label, True), (shared / "runs" / run_dir.name, False),
+                        (shared / "latest" / label, False)):
+        if dest.exists() and dest.parent.name == "latest":
             shutil.rmtree(dest, ignore_errors=True)
-        shutil.copytree(run_dir, dest, dirs_exist_ok=True,
-                        ignore=None if dest.parent == root else shutil.ignore_patterns("*.parquet"))
+        shutil.copytree(run_dir, dest, dirs_exist_ok=True, ignore=None if local else shutil.ignore_patterns("*.parquet"))
+    first = "pooled" if args.mode != "per-subreddit" else f"sub_{norm_sub(per_sub['subreddit'].iloc[0])}"
     print(f"\nDone in {(datetime.now() - started).seconds / 60:.1f} min -> {run_dir}\n"
-          f"Copied to {root / 'latest'} and {shared} (without doc_topics.parquet).\n"
-          f"Start with pooled/k_sweep.png, then pooled/topics.csv and pooled/examples.csv.")
+          f"Copied to {root / 'latest' / label} and {shared / 'latest' / label} (without doc_topics.parquet).\n"
+          f"Start with {first}/k_sweep.png, then the topics.csv, wordclouds.png and examples.csv for each k.")
 
 
 if __name__ == "__main__":

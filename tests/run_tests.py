@@ -205,7 +205,7 @@ def main() -> None:
             rows = []
             for i in range(700):
                 words = themes[i % 4].split()
-                txt = " ".join(rng.choice(words, size=25)) + " AI is everywhere honestly"
+                txt = " ".join(rng.choice(words, size=25)) + " AI is everywhere honestly, using it felt better"
                 if i % 9 == 0:
                     txt = "> a quoted parent line\n" + txt + " https://example.com"
                 rows.append(dict(id=f"{sub}{i}", subreddit=sub, kind=kind, month=months[i % 4], created_utc=0, score=1,
@@ -214,19 +214,22 @@ def main() -> None:
             pd.DataFrame(rows).to_parquet(tmp / "work" / "ai_texts" / f"{sub}_{kind}.parquet", index=False)
         out = run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
                   "--model", "tfidf", "--quick")
-        latest = tmp / "work" / "topics" / "latest"
+        latest = tmp / "work" / "topics" / "latest" / "antiai_conservative"           # one folder per kind of run
         t = pd.read_csv(latest / "pooled" / "topics.csv")
         terms = " ".join(t.top_terms)
         assert " ai," not in f" {terms}," and "chatgpt" in terms, terms               # "ai" dropped, names kept
+        assert not {"using", "use", "felt", "feel", "better", "good"} & set(terms.replace(",", " ").split()), terms
+        assert len(list((latest / "pooled" / "wordclouds").glob("topic_*.png"))) == len(t)   # a cloud per topic
         ex = pd.read_csv(latest / "pooled" / "examples.csv")
         assert not ex.text.str.contains("quoted parent|https").any()                  # quotes and links removed
         dt = pd.read_parquet(latest / "doc_topics.parquet")
         assert dt.words.min() >= 20                                                   # short texts dropped
-        assert (tmp / "outputs" / "topics" / "latest" / "codebook_draft.csv").exists()
+        assert (tmp / "outputs" / "topics" / "latest" / "antiai_conservative" / "codebook_draft.csv").exists()
         assert not list((tmp / "outputs" / "topics").rglob("*.parquet"))              # doc-level file stays local
         info = json.loads((latest / "run_info.json").read_text())
         assert info["counts"]["discovery_half"] < info["counts"]["after_subset"]      # measurement half held out
-        print("09 topics: ok (discovery half only, cleaning, min length, AI stopword, outputs, no doc file shared)")
+        print("09 topics: ok (discovery half only, cleaning, min length, stopwords after lemmas, word clouds, "
+              "latest/<label>, no doc file shared)")
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
