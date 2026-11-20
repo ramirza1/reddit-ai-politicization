@@ -26,6 +26,8 @@
 #   F7   issues mentioned in AI discussions, by period: six panels together (F7) and each on its own (F7_<group>)
 #   F8   issue content in AI discussions, Jan-Oct 2026: (a) share naming at least one issue vs no clear issue
 #        content, five community types; (b) share with no clear issue content, by subreddit
+#   F9   bot and moderator messages removed (01b_bot_texts.py): (a) share of AI-matched comments, by subreddit;
+#        (b) AI share of comments before and after removal in the four most affected subreddits
 
 suppressPackageStartupMessages({
   library(ggplot2); library(dplyr); library(tidyr); library(readr); library(scales); library(yaml)
@@ -573,6 +575,56 @@ if (file.exists(is_path)) {
            data = f8b |> transmute(group, subreddit, ai_matches, no_issue = none, pct_no_issue = round(pct_none, 1)))
 } else {
   cat("  F8 skipped: ", is_path, " not found (run 06_issue_counts.py)\n")
+}
+
+# --------------------------------------------------------------------------- F9 bot and moderator texts removed
+
+if (all(c("bot_ai_comments", "bot_ai_posts") %in% names(mc))) {
+  # (a) by subreddit: share of AI-matched comments that were bot or moderator messages
+  f9a <- mc |> group_by(subreddit, category) |>
+    summarise(bot = sum(bot_ai_comments), kept = sum(ai_comments), .groups = "drop") |>
+    mutate(before = bot + kept, pct = 100 * bot / before) |>
+    filter(bot >= 1000) |>
+    mutate(sub_lab = reorder(paste0("r/", subreddit), pct), category = factor(category, levels = names(CAT_COLS)))
+  p <- ggplot(f9a, aes(pct, sub_lab, fill = category)) +
+    geom_col(width = 0.7) +
+    geom_text(aes(label = paste0(short_lab(bot), " of ", short_lab(before))), hjust = -0.08, size = 2.9, colour = "grey25") +
+    scale_fill_manual(values = CAT_COLS, breaks = names(CAT_COLS), labels = cat_label, name = NULL, drop = TRUE) +
+    scale_x_continuous(breaks = seq(0, 40, 10), limits = c(0, 40), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
+    labs(title = "AI-matched comments that were bot or moderator messages, by subreddit, Nov 2021-Oct 2026",
+         subtitle = "Removed from the counts. Labels: bot messages of all AI-matched comments. Subreddits with at least 1,000 bot messages.",
+         x = NULL, y = NULL,
+         caption = paste0(SOURCE, "\nBot messages found by wording (AutoModerator and similar) and by long texts repeated 25+ times in a subreddit.")) +
+    theme_memo() + theme(legend.position = "top", legend.justification = "left", plot.margin = margin(6, 18, 6, 6))
+  save_fig(p, "F9a_bot_messages_by_subreddit", w = 10, h = 6.5,
+           data = f9a |> transmute(category, subreddit, bot_ai_comments = bot, ai_comments_before = before, pct_bot = round(pct, 1)))
+
+  # (b) AI share of comments before and after removal, in the most affected communities
+  key_subs <- c("ChatGPT", "ArtificialInteligence", "Libertarian", "PoliticalDiscussion")
+  f9b <- mc |> filter(subreddit %in% key_subs) |>
+    mutate(`Before removal` = 100 * (ai_comments + bot_ai_comments) / (comments + bot_ai_comments),
+           `After removal` = 100 * ai_comments / comments) |>
+    select(subreddit, month, date, `Before removal`, `After removal`) |>
+    pivot_longer(c(`Before removal`, `After removal`), names_to = "version", values_to = "pct") |>
+    arrange(subreddit, version, date) |> group_by(subreddit, version) |> mutate(v = roll3(pct)) |> ungroup() |>
+    mutate(sub_lab = factor(paste0("r/", subreddit), levels = paste0("r/", key_subs)),
+           version = factor(version, levels = c("Before removal", "After removal")))
+  p <- ggplot(f9b, aes(date, v, colour = version, linetype = version)) +
+    geom_line(linewidth = 0.8) +
+    facet_wrap(~sub_lab, ncol = 2, scales = "free_y") +
+    scale_colour_manual(values = c("Before removal" = "grey55", "After removal" = "#1F4E79"), name = NULL) +
+    scale_linetype_manual(values = c("Before removal" = "22", "After removal" = "solid"), name = NULL) +
+    x_months() +
+    scale_y_continuous(limits = \(l) range(pretty(c(0, l[2]))), breaks = \(l) pretty(c(0, l[2])),
+                       labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
+    labs(title = "Share of comments that mention AI, before and after removing bot messages",
+         subtitle = "Four subreddits with the largest changes; % of comments, 3-month average",
+         x = NULL, y = NULL, caption = SOURCE) +
+    theme_memo() + theme(legend.position = "top", legend.justification = "left", panel.spacing = unit(16, "pt"))
+  save_fig(p, "F9b_bot_removal_key_subreddits", w = 11, h = 7,
+           data = f9b |> transmute(subreddit, month, version, pct = round(pct, 3), pct_3m = round(v, 3)))
+} else {
+  cat("  F9 skipped: run 01b_bot_texts.py for the bot-adjusted counts\n")
 }
 
 # --------------------------------------------------------------------------- records
