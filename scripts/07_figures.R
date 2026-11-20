@@ -292,22 +292,23 @@ save_fig(p, "F2_comments_by_type", data = f2 |> select(group, month, comments, c
 
 share_groups <- c("Work and creative", "Politics", "Local", "AskReddit")
 f3a <- by_group |> filter(group %in% share_groups) |> smooth("group", "ai_post_pct")
-p3a <- group_lines(f3a, "Share of posts that mention AI, by community type", "% of posts, 3-month average, log scale", fmt = pct_lab)
+p3a <- group_lines(f3a, "Share of posts that mention AI, by community type", "% of posts, 3-month average", log = FALSE, fmt = pct_lab)
 save_fig(p3a, "F3a_ai_share_of_posts", data = f3a |> select(group, month, ai_submissions, submissions, ai_post_pct, pct_3m = v))
 
 f3b <- by_group |> filter(group %in% share_groups) |> smooth("group", "ai_com_pct")
-p3b <- group_lines(f3b, "Share of comments that mention AI, by community type", "% of comments, 3-month average, log scale", fmt = pct_lab)
+p3b <- group_lines(f3b, "Share of comments that mention AI, by community type", "% of comments, 3-month average", log = FALSE, fmt = pct_lab)
 save_fig(p3b, "F3b_ai_share_of_comments", data = f3b |> select(group, month, ai_comments, comments, ai_com_pct, pct_3m = v))
 
 f3 <- bind_rows(f3a |> mutate(measure = "Posts that mention AI (% of posts)"),
                 f3b |> mutate(measure = "Comments that mention AI (% of comments)"))
-p <- group_lines(f3, "Share of posts and comments that mention AI, by community type", "3-month average, log scale", fmt = pct_lab) +
+p <- group_lines(f3, "Share of posts and comments that mention AI, by community type", "3-month average", log = FALSE,
+                 fmt = pct_lab) +
   facet_wrap(~measure) + theme(panel.spacing = unit(18, "pt"))
 save_fig(p, "F3_ai_share_posts_and_comments", w = 12, h = 5.5)
 
 f4 <- by_group |> filter(group %in% share_groups) |> smooth("group", "outside_pct")
 p <- group_lines(f4, "Share of comments that mention AI in threads whose post is not about AI, by community type",
-                 "% of all comments, 3-month average, log scale", fmt = pct_lab)
+                 "% of all comments, 3-month average", log = FALSE, fmt = pct_lab)
 save_fig(p, "F4_ai_in_non_ai_threads", data = f4 |> select(group, month, ai_comments_outside_ai_threads, comments, outside_pct, pct_3m = v))
 
 # --------------------------------------------------------------------------- F5 data centers
