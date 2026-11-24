@@ -184,6 +184,12 @@ def is_person(author: pd.Series) -> np.ndarray:
     return (~a.isin(NOT_A_PERSON) & ~a.str.contains(BOT_RE)).to_numpy()
 
 
+def is_bot(author: pd.Series) -> np.ndarray:
+    """Bot accounts: AutoModerator and usernames ending in "bot" (RemindMeBot, ...). [deleted] is not a bot."""
+    a = author.fillna("")
+    return (a.eq("AutoModerator") | a.str.contains(BOT_RE)).to_numpy()
+
+
 def hash_authors(author: pd.Series) -> np.ndarray:
     """Stable 64-bit hashes of usernames: count distinct users without keeping names."""
     return pd.util.hash_array(author.fillna("").to_numpy(dtype=object), categorize=True)

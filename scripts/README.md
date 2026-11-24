@@ -11,7 +11,7 @@ everything.
 
 | Script | Status | What it makes |
 |---|---|---|
-| `01_ai_filter.py` | ready | AI flags for every post and comment (thread and comment level; data centres separate); `monthly_counts.csv` (posts, comments, authors, AI counts per subreddit-month, with categories: for Tableau or R); precision and recall samples for hand checking |
+| `01_ai_filter.py` | ready | AI flags for every post and comment (thread and comment level; data centres separate; bot accounts left out and counted separately; `series_start` honoured); `monthly_counts.csv` (posts, comments, authors, AI counts per subreddit-month, with categories: for Tableau or R); precision and recall samples for hand checking |
 | `01b_bot_texts.py` | ready | Finds bot and moderator texts among the AI matches (AutoModerator wording; long texts repeated 25+ times in a subreddit) in the AI working set, writes their ids and `monthly_counts_adjusted.csv` (bot AI matches taken out). 04, 06, 09 and 07_figures.R use these automatically. Laptop only, minutes. Check `bot_templates.csv` |
 | `04_term_counts.py` | ready | Counts of each keyword, and of each kind of keyword (general, technique, product, company/person, harm/issue, slang, data centres), per subreddit and month, from the filter's flag files; each AI match also gets one primary kind, the most specific it matched. Laptop only, minutes |
 | `05_ai_texts.py` | ready | The AI working set: text of every AI-matched or data-centre post and comment (about 12M), on the laptop outside OneDrive, no usernames. Needs the drive once (a couple of hours); later steps don't |
