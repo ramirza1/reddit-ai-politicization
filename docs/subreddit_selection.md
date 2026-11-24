@@ -61,12 +61,14 @@ created late:
 - **Dropped (9 environmental activist subreddits):** r/Activism, r/DirectAction, r/EnviroAction, r/EcoEvents,
   r/Divestment, r/EarthStrike, r/SunriseMovement, r/greenpeace, r/FridaysForFuture. Missing from the torrent
   means too small to meet the activity floor, so they are out (kept in the list as `no`).
-- **Kept, from the monthly dumps only (6):** r/WeirdCharacters, r/desloppification, r/RecruitingFails (new and
-  large), and r/OpenSourceAI, r/AITools, r/Claude (small Pessianzadeh subreddits). Their 2026 months come from
-  `03_extract_monthly_dumps.py --all-months --add-new`. Their 2025 months need the 2025 whole-Reddit dumps
-  (already on the drive) to be extracted too, a long run: worth it for the three large ones if 2025 matters.
+- **Rule: every included subreddit has a complete series, Nov 2021 to Oct 2026** (or from the month it was created).
+- **Kept, from the monthly dumps (3):** r/WeirdCharacters, r/desloppification, r/RecruitingFails (new in 2025-26
+  and large). 2026 from `03_extract_monthly_dumps.py --all-months --add-new`; 2025 from the 2025 whole-Reddit
+  dumps on the drive, `--months` from each one's creation month (`11_subreddit_metadata.py` gives the dates).
+- **Dropped (3):** r/OpenSourceAI, r/AITools, r/Claude: small, and a complete series would need a pass over every
+  2025 dump.
 
-154 subreddits are now included: 62 with data, 92 to add.
+151 subreddits are now included: 62 with data, 89 to add.
 
 ## Effect on the figures
 
