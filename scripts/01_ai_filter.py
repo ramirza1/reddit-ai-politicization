@@ -41,6 +41,16 @@ Counts per subreddit-month: submissions, comments; AI-matched submissions and co
 AI threads; AI-matched comments outside AI threads; data-centre mentions; removed posts and comments;
 distinct authors and distinct AI-engaged authors (wrote an AI-matched post or comment, or commented in
 an AI thread). Bots, AutoModerator and [deleted] are not counted as authors.
+
+Bots (filter version 2, 24 Nov 2026): posts and comments by AutoModerator and accounts whose name ends in
+"bot" are left out of every count, flag file and sample. They are counted separately (bot_submissions,
+bot_comments) so the effect can be seen. A post by a bot still makes its thread an AI thread if it matches,
+because people discuss it in the comments. Moderator templates posted from ordinary accounts are found by
+01b_bot_texts.py.
+
+Series start (config/subreddits.csv, series_start = YYYY-MM): for subreddits whose name predates the AI
+community (r/grok before xAI's Grok, r/accelerate before it became pro-AI, r/Bard before Google Bard),
+earlier months are left out entirely.
 """
 from __future__ import annotations
 
@@ -62,7 +72,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
-from common import (CONFIG, REPO, hash_authors, is_person, load_dictionary, load_paths, load_subreddits, match, months,
+from common import (CONFIG, REPO, hash_authors, is_bot, is_person, load_dictionary, load_paths, load_subreddits, match, months,
                     norm_sub, parquet_files, read_columns, terms_matched)
 
 COLS = {
@@ -149,6 +159,7 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
     watch = set(d.watch)
     all_terms = d.alone + d.separate
     finder = re.compile("|".join(x for x in (d.alone_re, d.context_terms_re, d.separate_re) if x))
+    start = (row.get("series_start") or "").strip()          # YYYY-MM, or "" for the whole range
     stats = {}
 
     for kind in ("submissions", "comments"):
@@ -175,11 +186,27 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
             removed = raw_text.eq("[removed]").to_numpy().copy()
             if kind == "submissions":
                 removed = removed | t["removed_by_category"].is_valid().to_numpy(zero_copy_only=False)
-                ai_threads.update(ids[ai].tolist())
+                ai_threads.update(ids[ai].tolist())      # bot posts included: people discuss them in the comments
                 in_thread = ai.copy()
             else:
                 link = pc.fill_null(t["link_id"], "").to_pandas().str.removeprefix("t3_")
                 in_thread = link.isin(ai_threads).to_numpy()
+
+            # leave out bot accounts and months before the series start (bots counted separately)
+            author = t["author"].to_pandas()
+            in_range = (mon >= start) if start else np.ones(len(t), dtype=bool)
+            bot = is_bot(author) & in_range
+            for m, n in pd.Series(mon[bot]).value_counts().items():
+                counts[m][f"bot_{kind}"] += int(n)
+            keep = in_range & ~bot
+            if not keep.all():
+                idx = np.flatnonzero(keep)
+                if not len(idx):
+                    continue
+                t, text = t.take(pa.array(idx)), text.take(pa.array(idx))
+                ai, dc, ctx, ids, mon, removed, in_thread = (x[idx] for x in (ai, dc, ctx, ids, mon, removed, in_thread))
+                raw_text = raw_text.iloc[idx].reset_index(drop=True)
+                author = author.iloc[idx].reset_index(drop=True)
 
             # terms matched: only for the (few) rows that matched
             terms = np.full(len(t), None, dtype=object)
@@ -217,7 +244,6 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
                     counts[m]["ai_comments_outside_ai_threads"] += int(n)
 
             # distinct authors (hashed; names are never written)
-            author = t["author"].to_pandas()
             person = is_person(author)
             h = hash_authors(author)
             authors.add(mon[person], h[person])
@@ -275,6 +301,9 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
         a = pd.Series(authors.counts(), dtype="int64")
         e = pd.Series(ai_authors.counts(), dtype="int64")
         monthly = pd.DataFrame.from_dict({m: dict(v) for m, v in counts.items()}, orient="index").fillna(0)
+        for c in ("submissions", "comments", "bot_submissions", "bot_comments"):
+            if c not in monthly:
+                monthly[c] = 0
         monthly["authors"] = a.reindex(monthly.index).fillna(0)
         monthly["ai_authors"] = e.reindex(monthly.index).fillna(0)
         monthly = monthly.astype(int).sort_index().rename_axis("month").reset_index()
@@ -293,7 +322,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
 MONTHLY_ORDER = ["subreddit", "category", "community_type", "month", "submissions", "comments",
                  "ai_submissions", "ai_comments", "comments_in_ai_threads", "ai_comments_outside_ai_threads",
                  "data_centre_submissions", "data_centre_comments", "removed_submissions", "removed_comments",
-                 "authors", "ai_authors"]
+                 "authors", "ai_authors", "bot_submissions", "bot_comments"]
+FILTER_VERSION = 2          # 2: bot accounts left out; series_start honoured. A change rebuilds every subreddit.
 
 
 def built_with(out: Path, s: str) -> dict:
@@ -342,6 +372,8 @@ def combine(out: Path, run_dir: Path, subs: list[dict], n_sample: int, seed: int
         for c in MONTHLY_ORDER:
             if c not in m:
                 m[c] = 0
+        counts_cols = MONTHLY_ORDER[4:]                 # a subreddit with none of something has no column for it
+        m[counts_cols] = m[counts_cols].fillna(0).astype("int64")
         save_csv(m[MONTHLY_ORDER].sort_values(["category", "subreddit", "month"]), run_dir / "monthly_counts.csv")
     keep = set(meta["key"])
     for name in ("precision", "recall"):
@@ -404,7 +436,9 @@ def main() -> None:
         has_flags = all((out / "flags" / f"{s}_{kind}.parquet").exists() for kind in ("submissions", "comments"))
         info = built_with(out, s)
         if has_flags and not (args.redo or years):
-            if info.get("dictionary") != d.fingerprint:
+            if info.get("filter_version") != FILTER_VERSION:
+                print(f"  built with filter version {info.get('filter_version', 1)}, now {FILTER_VERSION}: rebuilding")
+            elif info.get("dictionary") != d.fingerprint:
                 print(f"  built with dictionary {info.get('dictionary', 'unknown')}, now {d.fingerprint}: rebuilding")
             elif info.get("years") != "all":
                 print(f"  built for test years only ({info.get('years')}): rebuilding for all years")
@@ -420,7 +454,8 @@ def main() -> None:
         print(f"  {secs / 60:.1f} min")
         (out / "monthly").mkdir(parents=True, exist_ok=True)
         (out / "monthly" / f"{s}.json").write_text(json.dumps({
-            "dictionary": d.fingerprint, "years": sorted(years) if years else "all", "run_id": run_id,
+            "dictionary": d.fingerprint, "filter_version": FILTER_VERSION,
+            "years": sorted(years) if years else "all", "run_id": run_id,
             "built": datetime.now().isoformat(timespec="seconds"), "rows": stats}, indent=2))
         new = not log_path.exists()
         pd.DataFrame([{"run_id": run_id, "dictionary": d.fingerprint,
