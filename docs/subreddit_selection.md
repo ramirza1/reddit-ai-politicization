@@ -12,7 +12,7 @@ Source notes: `docs/Subreddits to add 23 Nov 2026.docx`.
 | AI communities | (1) The AI subreddits in Pessianzadeh et al. (2026), all of them. (2) Reddit's Explore top 10 for *Artificial Intelligence & Machine Learning* by weekly visitors (23 Nov 2026). | All Pessianzadeh holds except r/NLP (neuro-linguistic programming); r/isthisAI, r/ClaudeCode, r/aislop, r/AIBubble, r/WeirdCharacters (AI roleplay: listed by Reddit under AI and required by its rules) |
 | Tech | Pessianzadeh et al.'s general tech and programming subreddits | r/webdev, r/programming, r/GitHub, r/compsci |
 | Work and creative | Reddit's Explore top 10 for *Art*, *Career* and *Education*, keeping communities where AI is debated; leaving out hobby and showcase communities | Art: r/desloppification, r/Art, r/Artadvice. Careers: r/sysadmin, r/recruitinghell, r/RecruitingFails, r/layoffs. Education: r/Teachers (r/CheckMyTurnitin_ai left out: a request board, not discussion). Plus r/Entrepreneur, r/AIJobs (Pessianzadeh) |
-| Environment (new) | r/environment's wiki of related subreddits (activism section), plus r/environment, r/sustainability, r/AntiConsumption; energy and climate added from the first findings | 9 after the torrent check: r/environment, r/sustainability, r/AntiConsumption, r/350, r/ExtinctionRebellion, r/ClimateOffensive, r/climate, r/energy, r/RenewableEnergy |
+| Environment (new) | r/environment's wiki of related subreddits (activism section), plus r/environment, r/sustainability, r/AntiConsumption; energy and climate added from the first findings | 8 after the torrent and activity checks: r/environment, r/sustainability, r/AntiConsumption, r/ExtinctionRebellion, r/ClimateOffensive, r/climate, r/energy, r/RenewableEnergy |
 | Mental health (new) | The largest general mental-health community | r/mentalhealth |
 | State and local (renamed from Local) | **All 50 states and DC**, one subreddit each. `dc_on_record` marks the states where candidates took a recorded position on data centers (ontheballot.ai, 23 Nov 2026) | 44 states and DC |
 | Politics | Unchanged: coverage is already good | none |
@@ -68,7 +68,11 @@ created late:
 - **Dropped (3):** r/OpenSourceAI, r/AITools, r/Claude: small, and a complete series would need a pass over every
   2025 dump.
 
-151 subreddits are now included: 62 with data, 89 to add.
+- **r/AIBubble** (24 Nov) is not in the torrent either: created Sep 2024 but inactive until Nov 2025. Its series
+  starts Nov 2025 (Nov-Dec 2025 extracted from the 2025 dumps).
+- **r/350** (24 Nov) is dropped: below the activity floor.
+
+150 subreddits are now included: 62 with data, 88 to add.
 
 ## Effect on the figures
 
