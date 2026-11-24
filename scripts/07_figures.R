@@ -19,7 +19,7 @@
 #   F2   monthly comments by community type
 #   F3   share of posts (F3a) and comments (F3b) mentioning AI, by community type; F3 = both side by side
 #   F4   share of comments mentioning AI in threads whose post is not about AI
-#   F5   data center mentions: (a) by community type; (b, c) local subreddits over time and Jan-Oct 2026;
+#   F5   data center mentions: (a) by community type; (b, c) state and local subreddits over time and Jan-Oct 2026;
 #        (d, e) political subreddits over time and Jan-Oct 2026
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
 #        active users as one panel, and (c, d, e) as separate charts
@@ -61,7 +61,7 @@ CAT_COLS <- c(
   "Cross-partisan Q&A"    = "#88CCEE",
   "Politics: general"     = "#1F4E79",
   "Politics: partisan"    = "#4477AA",
-  "Local"                 = "#E07B39",
+  "State and local"       = "#E07B39",
   "General (comparator)"  = "#444444"
 )
 cat_label <- function(x) ifelse(x == "General (comparator)", "AskReddit", x)
@@ -69,10 +69,10 @@ POLITICS <- c("Politics: general", "Politics: partisan", "Politics: ideological"
 
 # Grouped community types for the overview charts (politics combined)
 GROUP_COLS <- c("AI communities" = "#882255", "Work and creative" = "#DDAA33", "Politics" = "#1F4E79",
-                "Local" = "#E07B39", "AskReddit" = "#444444")
+                "State and local" = "#E07B39", "AskReddit" = "#444444")
 to_group <- function(cat) case_when(
   cat == "AI communities" ~ "AI communities", cat == "Work and creative" ~ "Work and creative",
-  cat %in% POLITICS ~ "Politics", cat == "Local" ~ "Local", cat == "General (comparator)" ~ "AskReddit",
+  cat %in% POLITICS ~ "Politics", cat == "State and local" ~ "State and local", cat == "General (comparator)" ~ "AskReddit",
   TRUE ~ NA_character_)
 POLITICS_NOTE <- "Politics = general, partisan, ideological and cross-partisan Q&A subreddits combined."
 
@@ -174,7 +174,7 @@ mc <- read_csv(mc_path, show_col_types = FALSE) |>
   rename_with(~ sub("^﻿", "", .x)) |>
   filter(month >= START, month <= END) |>
   mutate(date = as.Date(paste0(month, "-01")),
-         category = if_else(category == "State and local", "Local", category))   # renamed in config, 23 Nov
+         category = if_else(category == "Local", "State and local", category))   # older runs called it Local
 
 run_id <- format(Sys.time(), "%Y%m%d_%H%M%S")
 out <- file.path(outputs, "figures", "runs", run_id)
@@ -280,19 +280,19 @@ group_lines <- function(d, title, subtitle, log = TRUE, fmt = short_lab) {
     geom_line(linewidth = 0.9) +
     scale_colour_manual(values = GROUP_COLS, name = NULL, drop = TRUE) +
     scale_linetype_manual(values = c("AI communities" = "solid", "Work and creative" = "solid", "Politics" = "solid",
-                                     "Local" = "solid", "AskReddit" = "22"), name = NULL, drop = TRUE) +
+                                     "State and local" = "solid", "AskReddit" = "22"), name = NULL, drop = TRUE) +
     x_months() + ylim +
     labs(title = title, subtitle = subtitle, x = NULL, y = NULL, caption = paste(SOURCE, POLITICS_NOTE)) +
     theme_memo()
 }
 
-f2 <- by_group |> filter(group %in% c("AI communities", "Politics", "Local", "AskReddit")) |> smooth("group", "comments")
+f2 <- by_group |> filter(group %in% c("AI communities", "Politics", "State and local", "AskReddit")) |> smooth("group", "comments")
 p <- group_lines(f2, "Comments per month, by community type", "3-month average, log scale")
 save_fig(p, "F2_comments_by_type", data = f2 |> select(group, month, comments, comments_3m = v))
 
 # --------------------------------------------------------------------------- F3 and F4 AI share
 
-share_groups <- c("Work and creative", "Politics", "Local", "AskReddit")
+share_groups <- c("Work and creative", "Politics", "State and local", "AskReddit")
 f3a <- by_group |> filter(group %in% share_groups) |> smooth("group", "ai_post_pct")
 p3a <- group_lines(f3a, "Share of posts that mention AI, by community type", "% of posts, 3-month average", log = FALSE, fmt = pct_lab)
 save_fig(p3a, "F3a_ai_share_of_posts", data = f3a |> select(group, month, ai_submissions, submissions, ai_post_pct, pct_3m = v))
@@ -315,7 +315,7 @@ save_fig(p, "F4_ai_in_non_ai_threads", data = f4 |> select(group, month, ai_comm
 
 # --------------------------------------------------------------------------- F5 data centers
 
-dc_cats <- c("Local", "Cross-partisan Q&A", "Politics: general", "Politics: partisan", "Politics: ideological", "General (comparator)")
+dc_cats <- c("State and local", "Cross-partisan Q&A", "Politics: general", "Politics: partisan", "Politics: ideological", "General (comparator)")
 f5a <- by_cat |> filter(category %in% dc_cats) |> smooth("category", "dc_per_100k") |>
   mutate(category = factor(category, levels = names(CAT_COLS)))
 p <- ggplot(f5a, aes(date, v, colour = category, linetype = category == "General (comparator)")) +
@@ -365,9 +365,9 @@ sub_bars <- function(subs, title, name, subtitle_extra = "") {
   save_fig(p, name, w = 8.5, h = 5.5, data = d |> select(subreddit, category, dc, items, per_100k))
 }
 
-local_subs <- unique(mc$subreddit[mc$category == "Local"])
-sub_lines(local_subs, "Data center mentions in local subreddits", "F5b_data_centers_local_over_time")
-sub_bars(local_subs, "Data center mentions in local subreddits, Jan-Oct 2026", "F5c_data_centers_local_2026")
+local_subs <- unique(mc$subreddit[mc$category == "State and local"])
+sub_lines(local_subs, "Data center mentions in state and local subreddits", "F5b_data_centers_local_over_time")
+sub_bars(local_subs, "Data center mentions in state and local subreddits, Jan-Oct 2026", "F5c_data_centers_local_2026")
 
 pol_subs <- size_2026 |> filter(category %in% POLITICS, users_2026 >= MIN_USERS) |> pull(subreddit)
 sub_lines(pol_subs, "Data center mentions in political subreddits", "F5d_data_centers_political_over_time")
@@ -442,8 +442,9 @@ if (file.exists(is_path)) {
                      "Dec 2022-\n2024", "2022-12", "2024-12",
                      "2025", "2025-01", "2025-12",
                      "2026\n(Jan-Oct)", "2026-01", "2026-10")
-  f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "Local", "Work and creative", "General (comparator)")
+  f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "State and local", "Work and creative", "General (comparator)")
   iss <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
+    mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(category %in% f7_cats) |>
     mutate(issue = us_spelling(issue), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss$period[iss$month >= PERIODS$from[i] & iss$month <= PERIODS$to[i]] <- PERIODS$period[i]
@@ -529,6 +530,7 @@ if (file.exists(is_path)) {
   }
   SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
   ni <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
+    mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", "(no issue)")) |>
     group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
     pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
