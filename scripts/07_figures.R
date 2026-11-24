@@ -173,7 +173,8 @@ if (!file.exists(mc_path)) stop("Not found: ", mc_path, " (run 01_ai_filter.py, 
 mc <- read_csv(mc_path, show_col_types = FALSE) |>
   rename_with(~ sub("^﻿", "", .x)) |>
   filter(month >= START, month <= END) |>
-  mutate(date = as.Date(paste0(month, "-01")))
+  mutate(date = as.Date(paste0(month, "-01")),
+         category = if_else(category == "State and local", "Local", category))   # renamed in config, 23 Nov
 
 run_id <- format(Sys.time(), "%Y%m%d_%H%M%S")
 out <- file.path(outputs, "figures", "runs", run_id)
