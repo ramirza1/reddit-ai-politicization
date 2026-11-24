@@ -12,7 +12,7 @@ Source notes: `docs/Subreddits to add 23 Nov 2026.docx`.
 | AI communities | (1) The AI subreddits in Pessianzadeh et al. (2026), all of them. (2) Reddit's Explore top 10 for *Artificial Intelligence & Machine Learning* by weekly visitors (23 Nov 2026). | All Pessianzadeh holds except r/NLP (neuro-linguistic programming); r/isthisAI, r/ClaudeCode, r/aislop, r/AIBubble, r/WeirdCharacters (AI roleplay: listed by Reddit under AI and required by its rules) |
 | Tech | Pessianzadeh et al.'s general tech and programming subreddits | r/webdev, r/programming, r/GitHub, r/compsci |
 | Work and creative | Reddit's Explore top 10 for *Art*, *Career* and *Education*, keeping communities where AI is debated; leaving out hobby and showcase communities | Art: r/desloppification, r/Art, r/Artadvice. Careers: r/sysadmin, r/recruitinghell, r/RecruitingFails, r/layoffs. Education: r/Teachers (r/CheckMyTurnitin_ai left out: a request board, not discussion). Plus r/Entrepreneur, r/AIJobs (Pessianzadeh) |
-| Environment (new) | r/environment's wiki of related subreddits (activism section), plus r/environment, r/sustainability, r/AntiConsumption | 15 |
+| Environment (new) | r/environment's wiki of related subreddits (activism section), plus r/environment, r/sustainability, r/AntiConsumption; energy and climate added from the first findings | 9 after the torrent check: r/environment, r/sustainability, r/AntiConsumption, r/350, r/ExtinctionRebellion, r/ClimateOffensive, r/climate, r/energy, r/RenewableEnergy |
 | Mental health (new) | The largest general mental-health community | r/mentalhealth |
 | State and local (renamed from Local) | **All 50 states and DC**, one subreddit each. `dc_on_record` marks the states where candidates took a recorded position on data centers (ontheballot.ai, 23 Nov 2026) | 44 states and DC |
 | Politics | Unchanged: coverage is already good | none |
@@ -53,6 +53,20 @@ Adopted 23 Nov:
   from the monthly dumps (`03_extract_monthly_dumps.py --all-months --add-new`); 2025 months, if needed, from the
   2025 whole-Reddit dumps already on the drive (`--months 2025-01 ... --add-new`), which is a long run.
 - **Sizes.** `01_torrent_file_sizes.py <torrent>` lists the size of every planned subreddit, new ones included.
+
+## Torrent check (23 Nov)
+
+Fifteen new subreddits are not in the per-subreddit torrent, which leaves out subreddits that were small or
+created late:
+- **Dropped (9 environmental activist subreddits):** r/Activism, r/DirectAction, r/EnviroAction, r/EcoEvents,
+  r/Divestment, r/EarthStrike, r/SunriseMovement, r/greenpeace, r/FridaysForFuture. Missing from the torrent
+  means too small to meet the activity floor, so they are out (kept in the list as `no`).
+- **Kept, from the monthly dumps only (6):** r/WeirdCharacters, r/desloppification, r/RecruitingFails (new and
+  large), and r/OpenSourceAI, r/AITools, r/Claude (small Pessianzadeh subreddits). Their 2026 months come from
+  `03_extract_monthly_dumps.py --all-months --add-new`. Their 2025 months need the 2025 whole-Reddit dumps
+  (already on the drive) to be extracted too, a long run: worth it for the three large ones if 2025 matters.
+
+154 subreddits are now included: 62 with data, 92 to add.
 
 ## Effect on the figures
 
