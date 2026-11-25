@@ -15,11 +15,11 @@
 # Packages: install.packages(c("ggplot2", "dplyr", "tidyr", "readr", "scales", "yaml"))
 #
 # Figures. Titles describe what is shown; the commentary belongs in the memo or on the slide.
-#   F1   subreddits in the dataset: one bubble chart, bubble area = active users (Aug 2026)
+#   F1   subreddits in the dataset: treemap, area = comments Jan-Oct 2026 (without r/AskReddit; its share in the subtitle)
 #   F2   monthly comments by community type
 #   F3   share of posts (F3a) and comments (F3b) mentioning AI, by community type; F3 = both side by side
 #   F4   share of comments mentioning AI in threads whose post is not about AI
-#   F5   data center mentions: (a) by community type; (b, c) local subreddits over time and Jan-Oct 2026;
+#   F5   data center mentions: (a) by community type; (b, c) state and local subreddits over time and Jan-Oct 2026;
 #        (d, e) political subreddits over time and Jan-Oct 2026
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
 #        active users as one panel, and (c, d, e) as separate charts
@@ -57,22 +57,25 @@ CAT_COLS <- c(
   "AI communities"        = "#882255",
   "Tech"                  = "#CC6677",
   "Work and creative"     = "#DDAA33",
+  "Environment"           = "#44AA99",
+  "Mental health"         = "#AA4499",
   "Politics: ideological" = "#117733",
   "Cross-partisan Q&A"    = "#88CCEE",
   "Politics: general"     = "#1F4E79",
   "Politics: partisan"    = "#4477AA",
-  "Local"                 = "#E07B39",
+  "State and local"       = "#E07B39",
   "General (comparator)"  = "#444444"
 )
 cat_label <- function(x) ifelse(x == "General (comparator)", "AskReddit", x)
 POLITICS <- c("Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A")
 
 # Grouped community types for the overview charts (politics combined)
-GROUP_COLS <- c("AI communities" = "#882255", "Work and creative" = "#DDAA33", "Politics" = "#1F4E79",
-                "Local" = "#E07B39", "AskReddit" = "#444444")
+GROUP_COLS <- c("AI communities" = "#882255", "Work and creative" = "#DDAA33", "Environment" = "#44AA99",
+                "Politics" = "#1F4E79", "State and local" = "#E07B39", "AskReddit" = "#444444")
 to_group <- function(cat) case_when(
   cat == "AI communities" ~ "AI communities", cat == "Work and creative" ~ "Work and creative",
-  cat %in% POLITICS ~ "Politics", cat == "Local" ~ "Local", cat == "General (comparator)" ~ "AskReddit",
+  cat == "Environment" ~ "Environment",
+  cat %in% POLITICS ~ "Politics", cat == "State and local" ~ "State and local", cat == "General (comparator)" ~ "AskReddit",
   TRUE ~ NA_character_)
 POLITICS_NOTE <- "Politics = general, partisan, ideological and cross-partisan Q&A subreddits combined."
 
@@ -174,7 +177,9 @@ mc <- read_csv(mc_path, show_col_types = FALSE) |>
   rename_with(~ sub("^﻿", "", .x)) |>
   filter(month >= START, month <= END) |>
   mutate(date = as.Date(paste0(month, "-01")),
-         category = if_else(category == "State and local", "Local", category))   # renamed in config, 23 Nov
+         category = if_else(category == "Local", "State and local", category))   # older runs called it Local
+
+SOURCE <- sub("62 subreddits", paste(n_distinct(mc$subreddit), "subreddits"), SOURCE, fixed = TRUE)
 
 run_id <- format(Sys.time(), "%Y%m%d_%H%M%S")
 out <- file.path(outputs, "figures", "runs", run_id)
@@ -211,63 +216,71 @@ smooth <- function(d, key, value) d |> arrange(.data[[key]], date) |> group_by(.
 
 cat("Figures ->", out, "\n")
 
-# --------------------------------------------------------------------------- F1 one bubble chart
+# --------------------------------------------------------------------------- F1 treemap
 
-pack <- function(r, gap = 0.03) {
-  # Greedy circle packing: largest first, each placed at the first free point on a spiral around the centre.
-  o <- order(r, decreasing = TRUE); rs <- r[o]
-  x <- y <- numeric(length(rs))
-  for (i in seq_along(rs)[-1]) {
-    a <- 0; step <- 0
-    repeat {
-      d <- 0.25 * sqrt(step) * max(rs); px <- d * cos(a); py <- d * sin(a)
-      if (all(sqrt((px - x[1:(i - 1)])^2 + (py - y[1:(i - 1)])^2) >= rs[1:(i - 1)] + rs[i] + gap * max(rs))) break
-      a <- a + 0.3; step <- step + 1
+squarify <- function(values, x, y, w, h) {
+  # Squarified treemap (Bruls, Huizing and van Wijk 2000): values sorted largest first fill the
+  # rectangle (x, y, w, h) in rows that keep each tile as close to square as possible.
+  v <- values / sum(values) * w * h
+  out <- matrix(NA_real_, length(v), 4); i <- 1
+  worst <- function(row, side) { s <- sum(row); max(side^2 * max(row) / s^2, s^2 / (side^2 * min(row))) }
+  while (i <= length(v)) {
+    side <- min(w, h); row <- v[i]; j <- i + 1
+    while (j <= length(v) && worst(c(row, v[j]), side) <= worst(row, side)) { row <- c(row, v[j]); j <- j + 1 }
+    if (w >= h) {                      # a column down the left side
+      rw <- sum(row) / h; yy <- y
+      for (k in seq_along(row)) { out[i + k - 1, ] <- c(x, yy, rw, row[k] / rw); yy <- yy + row[k] / rw }
+      x <- x + rw; w <- w - rw
+    } else {                           # a row along the top
+      rh <- sum(row) / w; xx <- x
+      for (k in seq_along(row)) { out[i + k - 1, ] <- c(xx, y, row[k] / rh, rh); xx <- xx + row[k] / rh }
+      y <- y + rh; h <- h - rh
     }
-    x[i] <- px; y[i] <- py
+    i <- j
   }
-  res <- data.frame(x = x, y = y)
-  res[order(o), ]
+  data.frame(x = out[, 1], y = out[, 2], w = out[, 3], h = out[, 4])
 }
 
-f1 <- mc |> filter(month == "2026-08", authors > 0) |> select(subreddit, category, users = authors) |>
-  mutate(r = sqrt(users))
-# pack each community type, then pack the groups, so each type forms its own cluster
-f1 <- f1 |> group_by(category) |> group_modify(\(d, k) bind_cols(d, pack(d$r, gap = 0.04))) |> ungroup()
-clusters <- f1 |> group_by(category) |> summarise(R = max(sqrt(x^2 + y^2) + r), .groups = "drop")
-clusters <- bind_cols(clusters, pack(clusters$R + 0.18 * max(clusters$R), gap = 0.02) |> rename(cx = x, cy = y))   # room for labels
-f1 <- f1 |> left_join(clusters, by = "category") |> mutate(x = x + cx, y = y + cy)
-circle_pts <- f1 |> rowwise() |>
-  reframe(subreddit = subreddit, category = category, t = seq(0, 2 * pi, length.out = 72),
-          px = x + r * cos(t), py = y + r * sin(t))
-span <- diff(range(c(f1$x - f1$r, f1$x + f1$r)))
-char_units <- span / 7.5 * (0.6 * 2.5 * 2.845 / 72)        # plot is about 7.5 inches across; text size 2.5
-f1 <- f1 |> mutate(name = paste0("r/", subreddit),
-                   fits = 1.7 * r >= nchar(name) * char_units,
-                   label = ifelse(fits, name, ""),
-                   # the rest get small text, scaled to the bubble (readable when zoomed in)
-                   small_size = pmax(0.9, pmin(2.2, 2.5 * 1.7 * r / (nchar(name) * char_units))),
-                   # white inside the bubble; dark only where the name spills past a tiny bubble
-                   small_col = ifelse(nchar(name) * char_units * small_size / 2.5 <= 2.1 * r, "white", "grey20"))
-group_lab <- clusters |> mutate(lab = cat_label(category), ly = cy + R + 0.03 * span)
+TM_W <- 100; TM_H <- 58; TM_IN <- c(12.5, 7.6)          # tile units and figure inches (for label fitting)
+f1_all <- mc |> filter(month >= NOW[1], month <= NOW[2]) |>
+  group_by(subreddit, category) |> summarise(comments = sum(comments), .groups = "drop")
+askreddit_share <- with(f1_all, sum(comments[category == "General (comparator)"]) / sum(comments))
+f1 <- f1_all |> filter(category != "General (comparator)", comments > 0)
+cats <- f1 |> group_by(category) |> summarise(comments = sum(comments), .groups = "drop") |> arrange(desc(comments))
+cats <- bind_cols(cats, squarify(cats$comments, 0, 0, TM_W, TM_H))
+tiles <- cats |> select(category) |> rowwise() |> reframe(category = category, {
+  r <- cats[cats$category == category, ]
+  d <- f1[f1$category == category, ] |> arrange(desc(comments))
+  bind_cols(d |> select(subreddit, comments), squarify(d$comments, r$x, r$y, r$w, r$h))
+})
+pt_x <- TM_W / (TM_IN[1] * 72); pt_y <- TM_H / (TM_IN[2] * 72)      # tile units per point
+DARK_TEXT <- c("Work and creative", "Cross-partisan Q&A")
+tiles <- tiles |> mutate(
+  name = paste0("r/", subreddit),
+  size = case_when(w > nchar(name) * 8.5 * 0.55 * pt_x + 1 & h > 2.6 * 8.5 * pt_y ~ 8.5,
+                   w > nchar(name) * 6.5 * 0.55 * pt_x + 0.8 & h > 1.4 * 6.5 * pt_y ~ 6.5,
+                   TRUE ~ NA_real_),
+  label = ifelse(!is.na(size) & h > 2.6 * size * pt_y, paste0(name, "\n", short_lab(comments)), name),
+  text_col = ifelse(category %in% DARK_TEXT, "grey10", "white"))
+cat_share <- cats |> mutate(lab = paste0(cat_label(category), "  ", round(100 * comments / sum(comments)), "%"))
 p <- ggplot() +
-  geom_polygon(data = circle_pts, aes(px, py, group = subreddit, fill = category), colour = "white", linewidth = 0.3) +
-  geom_text(data = f1, aes(x, y, label = label), size = 2.5, colour = "white", fontface = "bold") +
-  geom_text(data = f1 |> filter(!fits, small_col == "white"), aes(x, y, label = name, size = small_size), colour = "white") +
-  geom_text(data = f1 |> filter(!fits, small_col != "white"), aes(x, y, label = name, size = small_size), colour = "grey20") +
-  scale_size_identity() +
-  geom_text(data = group_lab, aes(cx, ly, label = lab, colour = category), size = 3.2, fontface = "bold", vjust = 0,
-            show.legend = FALSE) +
-  scale_fill_manual(values = CAT_COLS, breaks = names(CAT_COLS), labels = cat_label, name = NULL) +
-  scale_colour_manual(values = CAT_COLS, guide = "none") +
-  coord_equal(clip = "off") + theme_void(base_size = 10) +
+  geom_rect(data = tiles, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + h, fill = category), colour = "white", linewidth = 0.25) +
+  geom_rect(data = cats, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + h), fill = NA, colour = "white", linewidth = 1.6) +
+  geom_text(data = tiles |> filter(!is.na(size)), aes(x + 0.5, y + 0.6, label = label, size = size / .pt, colour = text_col),
+            hjust = 0, vjust = 1, lineheight = 0.9) +
+  scale_size_identity() + scale_colour_identity() +
+  scale_fill_manual(values = CAT_COLS, breaks = cat_share$category, labels = cat_share$lab, name = NULL) +
+  scale_y_reverse(expand = c(0, 0)) + scale_x_continuous(expand = c(0, 0)) +
+  theme_void(base_size = 10) +
   theme(plot.title = element_text(face = "bold", size = 12.5), plot.subtitle = element_text(colour = "grey30"),
         plot.caption = element_text(colour = "grey45", size = 7.5, hjust = 0), plot.margin = margin(12, 12, 12, 12),
-        legend.position = "right") +
+        legend.position = "right", plot.title.position = "plot", plot.caption.position = "plot") +
   labs(title = "Subreddits in the dataset, by community type",
-       subtitle = "One bubble per subreddit; area = active users (posted or commented) in August 2026",
+       subtitle = paste0("Area = comments, Jan-Oct 2026; legend = share of comments. r/AskReddit (comparator) not shown: ",
+                         round(100 * askreddit_share), "% of all comments on its own"),
        caption = SOURCE)
-save_fig(p, "F1_dataset_bubbles", w = 10, h = 8, data = f1 |> select(category, subreddit, users_aug_2026 = users))
+save_fig(p, "F1_dataset_treemap", w = TM_IN[1] + 2.3, h = TM_IN[2] + 0.9,
+         data = tiles |> transmute(category, subreddit, comments_jan_oct_2026 = comments))
 
 # --------------------------------------------------------------------------- F2 activity
 
@@ -279,20 +292,20 @@ group_lines <- function(d, title, subtitle, log = TRUE, fmt = short_lab) {
     events() +
     geom_line(linewidth = 0.9) +
     scale_colour_manual(values = GROUP_COLS, name = NULL, drop = TRUE) +
-    scale_linetype_manual(values = c("AI communities" = "solid", "Work and creative" = "solid", "Politics" = "solid",
-                                     "Local" = "solid", "AskReddit" = "22"), name = NULL, drop = TRUE) +
+    scale_linetype_manual(values = c("AI communities" = "solid", "Work and creative" = "solid", "Environment" = "solid", "Politics" = "solid",
+                                     "State and local" = "solid", "AskReddit" = "22"), name = NULL, drop = TRUE) +
     x_months() + ylim +
     labs(title = title, subtitle = subtitle, x = NULL, y = NULL, caption = paste(SOURCE, POLITICS_NOTE)) +
     theme_memo()
 }
 
-f2 <- by_group |> filter(group %in% c("AI communities", "Politics", "Local", "AskReddit")) |> smooth("group", "comments")
+f2 <- by_group |> filter(group %in% c("AI communities", "Politics", "State and local", "AskReddit")) |> smooth("group", "comments")
 p <- group_lines(f2, "Comments per month, by community type", "3-month average, log scale")
 save_fig(p, "F2_comments_by_type", data = f2 |> select(group, month, comments, comments_3m = v))
 
 # --------------------------------------------------------------------------- F3 and F4 AI share
 
-share_groups <- c("Work and creative", "Politics", "Local", "AskReddit")
+share_groups <- c("Work and creative", "Environment", "Politics", "State and local", "AskReddit")
 f3a <- by_group |> filter(group %in% share_groups) |> smooth("group", "ai_post_pct")
 p3a <- group_lines(f3a, "Share of posts that mention AI, by community type", "% of posts, 3-month average", log = FALSE, fmt = pct_lab)
 save_fig(p3a, "F3a_ai_share_of_posts", data = f3a |> select(group, month, ai_submissions, submissions, ai_post_pct, pct_3m = v))
@@ -315,7 +328,7 @@ save_fig(p, "F4_ai_in_non_ai_threads", data = f4 |> select(group, month, ai_comm
 
 # --------------------------------------------------------------------------- F5 data centers
 
-dc_cats <- c("Local", "Cross-partisan Q&A", "Politics: general", "Politics: partisan", "Politics: ideological", "General (comparator)")
+dc_cats <- c("State and local", "Cross-partisan Q&A", "Politics: general", "Politics: partisan", "Politics: ideological", "General (comparator)")
 f5a <- by_cat |> filter(category %in% dc_cats) |> smooth("category", "dc_per_100k") |>
   mutate(category = factor(category, levels = names(CAT_COLS)))
 p <- ggplot(f5a, aes(date, v, colour = category, linetype = category == "General (comparator)")) +
@@ -342,11 +355,16 @@ per_period <- mc |>
 sub_lines <- function(subs, title, name) {
   d <- by_sub |> filter(subreddit %in% subs) |> smooth("subreddit", "dc_per_100k")
   ord <- per_period |> filter(period == "2026", subreddit %in% subs) |> arrange(desc(per_100k)) |> pull(subreddit)
-  d <- d |> mutate(sub_lab = factor(paste0("r/", subreddit), levels = paste0("r/", ord)))
-  p <- ggplot(d, aes(date, v, colour = sub_lab)) +
+  top_n <- 8                                   # many subreddits: colour the top 8, the rest in grey
+  hi <- head(ord, top_n)
+  d <- d |> mutate(sub_lab = factor(paste0("r/", subreddit), levels = paste0("r/", ord)), top = subreddit %in% hi)
+  n_rest <- length(ord) - length(hi)
+  p <- ggplot(d, aes(date, v)) +
     events() +
-    geom_line(linewidth = 0.7) +
-    scale_colour_manual(values = setNames(MANY[seq_along(ord)], paste0("r/", ord)), name = "Highest in 2026 first") +
+    geom_line(data = d |> filter(!top), aes(group = sub_lab), colour = "grey80", linewidth = 0.4) +
+    geom_line(data = d |> filter(top), aes(colour = sub_lab), linewidth = 0.8) +
+    scale_colour_manual(values = setNames(MANY[seq_along(hi)], paste0("r/", hi)),
+                        name = if (n_rest > 0) paste0("Highest in 2026 first\n(other ", n_rest, " in grey)") else "Highest in 2026 first") +
     x_months() + y_linear(max(d$v, na.rm = TRUE)) +
     labs(title = title, subtitle = "Per 100,000 posts and comments, 3-month average", x = NULL, y = NULL, caption = SOURCE) +
     theme_memo() + theme(legend.text = element_text(size = 8.5), legend.title = element_text(size = 8.5, colour = "grey30"))
@@ -362,12 +380,12 @@ sub_bars <- function(subs, title, name, subtitle_extra = "") {
     scale_x_continuous(breaks = b, limits = range(b), labels = comma, expand = c(0, 0)) +
     labs(title = title, subtitle = paste0("Per 100,000 posts and comments", subtitle_extra), x = NULL, y = NULL, caption = SOURCE) +
     theme_memo() + theme(legend.position = if (length(unique(d$category)) > 1) "top" else "none", legend.justification = "left")
-  save_fig(p, name, w = 8.5, h = 5.5, data = d |> select(subreddit, category, dc, items, per_100k))
+  save_fig(p, name, w = 8.5, h = max(5.5, 1.6 + 0.16 * nrow(d)), data = d |> select(subreddit, category, dc, items, per_100k))
 }
 
-local_subs <- unique(mc$subreddit[mc$category == "Local"])
-sub_lines(local_subs, "Data center mentions in local subreddits", "F5b_data_centers_local_over_time")
-sub_bars(local_subs, "Data center mentions in local subreddits, Jan-Oct 2026", "F5c_data_centers_local_2026")
+local_subs <- unique(mc$subreddit[mc$category == "State and local"])
+sub_lines(local_subs, "Data center mentions in state and local subreddits", "F5b_data_centers_local_over_time")
+sub_bars(local_subs, "Data center mentions in state and local subreddits, Jan-Oct 2026", "F5c_data_centers_local_2026")
 
 pol_subs <- size_2026 |> filter(category %in% POLITICS, users_2026 >= MIN_USERS) |> pull(subreddit)
 sub_lines(pol_subs, "Data center mentions in political subreddits", "F5d_data_centers_political_over_time")
@@ -442,8 +460,9 @@ if (file.exists(is_path)) {
                      "Dec 2022-\n2024", "2022-12", "2024-12",
                      "2025", "2025-01", "2025-12",
                      "2026\n(Jan-Oct)", "2026-01", "2026-10")
-  f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "Local", "Work and creative", "General (comparator)")
+  f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "State and local", "Work and creative", "General (comparator)")
   iss <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
+    mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(category %in% f7_cats) |>
     mutate(issue = us_spelling(issue), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss$period[iss$month >= PERIODS$from[i] & iss$month <= PERIODS$to[i]] <- PERIODS$period[i]
@@ -529,6 +548,7 @@ if (file.exists(is_path)) {
   }
   SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
   ni <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
+    mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", "(no issue)")) |>
     group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
     pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
@@ -574,7 +594,7 @@ if (file.exists(is_path)) {
                            strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold", size = 8.5),
                            panel.spacing.y = unit(5, "pt"), axis.text.y = element_text(size = 7.5),
                            plot.margin = margin(6, 18, 6, 6))
-  save_fig(p, "F8b_no_issue_content_by_subreddit", w = 9.5, h = 11,
+  save_fig(p, "F8b_no_issue_content_by_subreddit", w = 9.5, h = max(11, 2 + 0.15 * nrow(f8b)),
            data = f8b |> transmute(group, subreddit, ai_matches, no_issue = none, pct_no_issue = round(pct_none, 1)))
 } else {
   cat("  F8 skipped: ", is_path, " not found (run 06_issue_counts.py)\n")
@@ -582,50 +602,48 @@ if (file.exists(is_path)) {
 
 # --------------------------------------------------------------------------- F9 bot and moderator texts removed
 
-if (all(c("bot_ai_comments", "bot_ai_posts") %in% names(mc))) {
-  # (a) by subreddit: share of AI-matched comments that were bot or moderator messages
+if ("bot_comments" %in% names(mc)) {
+  # Filter version 2: bot accounts are left out of every count (bot_comments says how many)
   f9a <- mc |> group_by(subreddit, category) |>
-    summarise(bot = sum(bot_ai_comments), kept = sum(ai_comments), .groups = "drop") |>
-    mutate(before = bot + kept, pct = 100 * bot / before) |>
-    filter(bot >= 1000) |>
+    summarise(bot = sum(bot_comments), kept = sum(comments), .groups = "drop") |>
+    mutate(all = bot + kept, pct = 100 * bot / all) |>
+    filter(bot >= 1000) |> slice_max(pct, n = 20) |>
     mutate(sub_lab = reorder(paste0("r/", subreddit), pct), category = factor(category, levels = names(CAT_COLS)))
+  top <- max(pretty(c(0, max(f9a$pct) * 1.25)))
   p <- ggplot(f9a, aes(pct, sub_lab, fill = category)) +
     geom_col(width = 0.7) +
-    geom_text(aes(label = paste0(short_lab(bot), " of ", short_lab(before))), hjust = -0.08, size = 2.9, colour = "grey25") +
+    geom_text(aes(label = paste0(short_lab(bot), " of ", short_lab(all))), hjust = -0.08, size = 2.9, colour = "grey25") +
     scale_fill_manual(values = CAT_COLS, breaks = names(CAT_COLS), labels = cat_label, name = NULL, drop = TRUE) +
-    scale_x_continuous(breaks = seq(0, 40, 10), limits = c(0, 40), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-    labs(title = "AI-matched comments that were bot or moderator messages, by subreddit, Nov 2021-Oct 2026",
-         subtitle = "Removed from the counts. Labels: bot messages of all AI-matched comments. Subreddits with at least 1,000 bot messages.",
+    scale_x_continuous(breaks = pretty(c(0, top)), limits = c(0, top), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
+    labs(title = "Comments by bot accounts, by subreddit, Nov 2021-Oct 2026",
+         subtitle = "Left out of all counts. 20 subreddits with the highest share (at least 1,000 bot comments); labels: bot comments of all comments",
          x = NULL, y = NULL,
-         caption = paste0(SOURCE, "\nBot messages found by wording (AutoModerator and similar) and by long texts repeated 25+ times in a subreddit.")) +
-    theme_memo() + theme(legend.position = "top", legend.justification = "left", plot.margin = margin(6, 18, 6, 6))
-  save_fig(p, "F9a_bot_messages_by_subreddit", w = 10, h = 6.5,
-           data = f9a |> transmute(category, subreddit, bot_ai_comments = bot, ai_comments_before = before, pct_bot = round(pct, 1)))
+         caption = paste0(SOURCE, "\nBot accounts: AutoModerator and usernames ending in 'bot'.")) +
+    theme_memo() + theme(legend.position = "top", legend.justification = "left")
+  save_fig(p, "F9a_bot_accounts_by_subreddit", w = 10, h = 6.5,
+           data = f9a |> transmute(category, subreddit, bot_comments = bot, all_comments = all, pct_bot = round(pct, 2)))
 
-  # (b) AI share of comments before and after removal, in the most affected communities
-  key_subs <- c("ChatGPT", "ArtificialInteligence", "Libertarian", "PoliticalDiscussion")
-  f9b <- mc |> filter(subreddit %in% key_subs) |>
-    mutate(`Before removal` = 100 * (ai_comments + bot_ai_comments) / (comments + bot_ai_comments),
-           `After removal` = 100 * ai_comments / comments) |>
-    select(subreddit, month, date, `Before removal`, `After removal`) |>
-    pivot_longer(c(`Before removal`, `After removal`), names_to = "version", values_to = "pct") |>
-    arrange(subreddit, version, date) |> group_by(subreddit, version) |> mutate(v = roll3(pct)) |> ungroup() |>
-    mutate(sub_lab = factor(paste0("r/", subreddit), levels = paste0("r/", key_subs)),
-           version = factor(version, levels = c("Before removal", "After removal")))
-  p <- ggplot(f9b, aes(date, v, colour = version, linetype = version)) +
-    geom_line(linewidth = 0.8) +
-    facet_wrap(~sub_lab, ncol = 2, scales = "free_y") +
-    scale_colour_manual(values = c("Before removal" = "grey55", "After removal" = "#1F4E79"), name = NULL) +
-    scale_linetype_manual(values = c("Before removal" = "22", "After removal" = "solid"), name = NULL) +
-    x_months() +
-    scale_y_continuous(limits = \(l) range(pretty(c(0, l[2]))), breaks = \(l) pretty(c(0, l[2])),
-                       labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-    labs(title = "Share of comments that mention AI, before and after removing bot messages",
-         subtitle = "Four subreddits with the largest changes; % of comments, 3-month average",
-         x = NULL, y = NULL, caption = SOURCE) +
-    theme_memo() + theme(legend.position = "top", legend.justification = "left", panel.spacing = unit(16, "pt"))
-  save_fig(p, "F9b_bot_removal_key_subreddits", w = 11, h = 7,
-           data = f9b |> transmute(subreddit, month, version, pct = round(pct, 3), pct_3m = round(v, 3)))
+  # moderator templates and repeated texts from ordinary accounts (01b_bot_texts.py)
+  if (all(c("bot_ai_comments", "bot_ai_posts") %in% names(mc))) {
+    f9b <- mc |> group_by(subreddit, category) |>
+      summarise(templ = sum(bot_ai_comments + bot_ai_posts), ai = sum(ai_comments + ai_submissions), .groups = "drop") |>
+      mutate(pct = 100 * templ / (templ + ai)) |> slice_max(templ, n = 15) |>
+      mutate(sub_lab = reorder(paste0("r/", subreddit), templ), category = factor(category, levels = names(CAT_COLS)))
+    p <- ggplot(f9b, aes(templ, sub_lab, fill = category)) +
+      geom_col(width = 0.7) +
+      geom_text(aes(label = paste0(short_lab(templ), " (", round(pct, 1), "% of AI matches)")), hjust = -0.05, size = 2.9, colour = "grey25") +
+      scale_fill_manual(values = CAT_COLS, breaks = names(CAT_COLS), labels = cat_label, name = NULL, drop = TRUE) +
+      scale_x_continuous(limits = c(0, max(f9b$templ) * 1.45), labels = short_lab, expand = c(0, 0)) +
+      labs(title = "AI-matched texts removed as moderator templates or repeated texts, by subreddit, Nov 2021-Oct 2026",
+           subtitle = "Posted from ordinary accounts (bot accounts are already left out). 15 subreddits with the most",
+           x = NULL, y = NULL,
+           caption = paste0(SOURCE, "\nFound by bot wording or as long texts repeated 25+ times in a subreddit (01b_bot_texts.py).")) +
+      theme_memo() + theme(legend.position = "top", legend.justification = "left")
+    save_fig(p, "F9b_templates_by_subreddit", w = 10, h = 6,
+             data = f9b |> transmute(category, subreddit, template_texts = templ, ai_matches = ai, pct = round(pct, 2)))
+  }
+} else if (all(c("bot_ai_comments", "bot_ai_posts") %in% names(mc))) {
+  cat("  F9 skipped: these counts are from filter version 1 (see the 20 Nov figure run for F9)\n")
 } else {
   cat("  F9 skipped: run 01b_bot_texts.py for the bot-adjusted counts\n")
 }
