@@ -20,8 +20,9 @@
 #   F2   monthly comments by community type (F2b: every type, with tech, work and creative, environment)
 #   F3   share of posts (F3a) and comments (F3b) mentioning AI, by community type; F3 = both side by side
 #   F4   share of comments mentioning AI in threads whose post is not about AI
-#   F5   data center mentions: (a) by community type (a2: with environment); (b, c) state and local subreddits
-#        over time and Jan-Oct 2026 (b2: with the average across subreddits; c2: top 10 and the average);
+#   F5   data center mentions: (a) by community type (a2: with environment); (b, c) state subreddits (50 states
+#        and DC) over time and Jan-Oct 2026 (b2: with the average across states; c2: top 10 and the average);
+#        (b3, c3) local subreddits (cities, r/nova, r/TexasPolitics), with the averages in c3;
 #        (d, e) political subreddits over time and Jan-Oct 2026. In the line charts, the 8 subreddits highest in
 #        2026 are in color and the rest in grey.
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
@@ -411,34 +412,47 @@ sub_lines <- function(subs, title, name, avg = FALSE) {
   save_fig(p, name, w = 10, h = 6, data = bind_rows(d |> select(subreddit, month, dc_per_100k, dc_3m = v),
                                                     if (avg) avg_d |> transmute(subreddit = "(average)", month, dc_3m = v)))
 }
-sub_bars <- function(subs, title, name, subtitle_extra = "", top_n = NULL) {
+sub_bars <- function(subs, title, name, subtitle_extra = "", top_n = NULL, avgs = list(), values = FALSE) {
+  # top_n: only the n highest. avgs: grey reference bars, label = subreddits whose rates are averaged (each counted once).
+  # values: print each bar's value.
   d <- per_period |> filter(period == "2026", subreddit %in% subs)
-  n_all <- nrow(d)
-  if (!is.null(top_n)) {     # the top n, plus the average of all the subreddits' rates (each counted once) in grey
-    d <- d |> slice_max(per_100k, n = top_n) |>
-      bind_rows(tibble(subreddit = "(average)", category = "Average", dc = NA, items = NA, per_100k = mean(per_period$per_100k[
-        per_period$period == "2026" & per_period$subreddit %in% subs])))
+  if (!is.null(top_n)) d <- d |> slice_max(per_100k, n = top_n)
+  for (lab in names(avgs)) {
+    d <- bind_rows(d, tibble(subreddit = lab, category = "Average", dc = NA, items = NA,
+                             per_100k = mean(per_period$per_100k[per_period$period == "2026" & per_period$subreddit %in% avgs[[lab]]])))
   }
-  d <- d |> mutate(name = ifelse(subreddit == "(average)", paste0("Average of all ", n_all), paste0("r/", subreddit)),
+  d <- d |> mutate(name = ifelse(category == "Average", subreddit, paste0("r/", subreddit)),
                    sub_lab = reorder(name, per_100k), category = factor(category, levels = c(names(CAT_COLS), "Average")))
-  b <- pretty(c(0, max(d$per_100k) * if (is.null(top_n)) 1 else 1.12), n = 5)
+  b <- pretty(c(0, max(d$per_100k) * if (values) 1.12 else 1), n = 5)
   p <- ggplot(d, aes(per_100k, sub_lab, fill = category)) +
     geom_col(width = 0.7) +
-    (if (!is.null(top_n)) geom_text(aes(label = comma(round(per_100k))), hjust = -0.15, size = 3.3, colour = "grey25") else NULL) +
+    (if (values) geom_text(aes(label = comma(round(per_100k))), hjust = -0.15, size = 3.3, colour = "grey25") else NULL) +
     scale_fill_manual(values = c(CAT_COLS, Average = "grey60"), breaks = names(CAT_COLS), labels = cat_label, name = NULL, drop = TRUE) +
     scale_x_continuous(breaks = b, limits = range(b), labels = comma, expand = c(0, 0)) +
     labs(title = title, subtitle = paste0("Per 100,000 posts and comments", subtitle_extra), x = NULL, y = NULL, caption = SOURCE) +
     theme_memo() + theme(legend.position = if (length(setdiff(unique(d$category), "Average")) > 1) "top" else "none",
                          legend.justification = "left")
-  save_fig(p, name, w = 8.5, h = max(5.5, 1.6 + 0.16 * nrow(d)), data = d |> select(subreddit, category, dc, items, per_100k))
+  save_fig(p, name, w = 8.5, h = max(if (values) 4.5 else 5.5, 1.6 + 0.16 * nrow(d)), data = d |> select(subreddit, category, dc, items, per_100k))
 }
 
-local_subs <- unique(mc$subreddit[mc$category == "State and local"])
-sub_lines(local_subs, "Data center mentions in state and local subreddits", "F5b_data_centers_local_over_time")
-sub_lines(local_subs, "Data center mentions in state and local subreddits", "F5b2_data_centers_local_over_time_with_average", avg = TRUE)
-sub_bars(local_subs, "Data center mentions in state and local subreddits, Jan-Oct 2026", "F5c_data_centers_local_2026")
-sub_bars(local_subs, "Data center mentions in state and local subreddits, Jan-Oct 2026: top 10 and the average",
-         "F5c2_data_centers_local_2026_top10", ". Average: each subreddit's rate counted once.", top_n = 10)
+# State and local, split: one subreddit per state and DC (community_type "Local (state)"), and the local ones
+# (cities, r/nova for Northern Virginia, r/TexasPolitics)
+state_subs <- unique(mc$subreddit[mc$category == "State and local" & mc$community_type == "Local (state)"])
+city_subs <- setdiff(unique(mc$subreddit[mc$category == "State and local"]), state_subs)
+n_st <- length(state_subs); n_ci <- length(city_subs)
+AVG_NOTE <- ". Average: each subreddit's rate counted once."
+sub_lines(state_subs, "Data center mentions in state subreddits (50 states and DC)", "F5b_data_centers_states_over_time")
+sub_lines(state_subs, "Data center mentions in state subreddits (50 states and DC)",
+          "F5b2_data_centers_states_over_time_with_average", avg = TRUE)
+sub_lines(city_subs, "Data center mentions in local subreddits (cities and regions)", "F5b3_data_centers_local_over_time")
+sub_bars(state_subs, "Data center mentions in state subreddits (50 states and DC), Jan-Oct 2026", "F5c_data_centers_states_2026")
+sub_bars(state_subs, "Data center mentions in state subreddits, Jan-Oct 2026: top 10 and the average",
+         "F5c2_data_centers_states_2026_top10", AVG_NOTE, top_n = 10,
+         avgs = setNames(list(state_subs), paste0("Average of all ", n_st, " states")), values = TRUE)
+sub_bars(city_subs, "Data center mentions in local subreddits (cities and regions), Jan-Oct 2026",
+         "F5c3_data_centers_local_2026", AVG_NOTE,
+         avgs = setNames(list(city_subs, state_subs), c(paste0("Average of these ", n_ci), paste0("Average of all ", n_st, " states"))),
+         values = TRUE)
 
 pol_subs <- size_2026 |> filter(category %in% POLITICS, users_2026 >= MIN_USERS) |> pull(subreddit)
 sub_lines(pol_subs, "Data center mentions in political subreddits", "F5d_data_centers_political_over_time")
