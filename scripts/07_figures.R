@@ -17,7 +17,7 @@
 # Figures. Titles describe what is shown; the commentary belongs in the memo or on the slide.
 #   F1   subreddits in the dataset as treemaps, area = posts and comments Jan-Oct 2026: F1 without r/AskReddit (its
 #        share in the subtitle), F1b with it; F1c, F1d the same for AI discussion (all posts and comments in AI
-#        communities, AI-matched ones elsewhere)
+#        communities, AI-matched ones elsewhere); F1e, F1f AI-matched posts and comments outside the AI communities
 #   F2   monthly comments by community type (F2b: every type, with tech, work and creative, environment)
 #   F3   share of posts (F3a) and comments (F3b) mentioning AI, by community type; F3 = both side by side
 #   F4   share of comments mentioning AI in threads whose post is not about AI
@@ -263,8 +263,8 @@ f1_all <- mc |> filter(month >= NOW[1], month <= NOW[2]) |>
 
 # One treemap: area = `measure` (items or ai_items) per subreddit, Jan-Oct 2026, nested in community types
 pct1 <- function(x) ifelse(x < 0.05, "<0.1", sprintf("%.1f", x))      # one decimal; tiny shares as <0.1
-treemap_fig <- function(measure, with_askreddit, title, what, name, note = NULL) {
-  d0 <- f1_all |> mutate(value = .data[[measure]])
+treemap_fig <- function(measure, with_askreddit, title, what, name, note = NULL, drop_cats = character()) {
+  d0 <- f1_all |> filter(!category %in% drop_cats) |> mutate(value = .data[[measure]])
   ask_share <- with(d0, sum(value[category == "General (comparator)"]) / sum(value))
   f1 <- d0 |> filter(value > 0, with_askreddit | category != "General (comparator)")
   cats <- f1 |> group_by(category) |> summarise(value = sum(value), .groups = "drop") |> arrange(desc(value))
@@ -310,6 +310,12 @@ treemap_fig("ai_set", FALSE, "Where AI is discussed, by subreddit", "AI posts an
             "F1c_ai_matches_treemap", AI_SET_NOTE)
 treemap_fig("ai_set", TRUE, "Where AI is discussed, by subreddit, with r/AskReddit", "AI posts and comments",
             "F1d_ai_matches_treemap_with_askreddit", AI_SET_NOTE)
+NON_AI_NOTE <- "AI-matched posts and comments: those that match the AI keyword filter. AI communities not shown."
+treemap_fig("ai_items", FALSE, "Where AI is discussed outside the AI communities, by subreddit", "AI-matched posts and comments",
+            "F1e_ai_matches_treemap_non_ai_subreddits", NON_AI_NOTE, drop_cats = "AI communities")
+treemap_fig("ai_items", TRUE, "Where AI is discussed outside the AI communities, by subreddit, with r/AskReddit",
+            "AI-matched posts and comments", "F1f_ai_matches_treemap_non_ai_subreddits_with_askreddit", NON_AI_NOTE,
+            drop_cats = "AI communities")
 
 # --------------------------------------------------------------------------- F2 activity
 
