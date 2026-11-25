@@ -6,6 +6,7 @@
     python scripts/09_topics.py --subreddits antiai --mode per-subreddit   # one community
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
     python scripts/09_topics.py --k-pooled 12 --k-sub 8     # rerun with chosen k (embeddings are cached)
+    python scripts/09_topics.py --periods years             # topics by year: cells and shares per calendar year
 
 Discovery step of a discover-then-measure design (Egami et al. 2022): the topics found here become
 a draft codebook (codebook_draft.csv) for the classifier that measures them later, on the other half
@@ -17,8 +18,8 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
      Nov 2021 to Oct 2026. Quoted lines, links and markup removed; at least --min-words words; exact
      duplicates (copypasta, bots) dropped. Each text is flagged has_issue (any issue in
      config/issues.csv) and general_only (matched only general AI terms such as "AI").
-  2. Samples, drawn at random within each subreddit x period cell (periods: before ChatGPT,
-     Dec 2022-2024, 2025, Jan-Oct 2026):
+  2. Samples, drawn at random within each subreddit x period cell (--periods phases: before ChatGPT,
+     Dec 2022-2024, 2025, Jan-Oct 2026; --periods years: before ChatGPT, Dec 2022-2023, 2024, 2025, 2026):
        per subreddit: up to --per-cell texts per period, one model per subreddit;
        pooled: up to --balanced texts per subreddit and period, one model across all of them, so
        r/ChatGPT's volume does not swamp r/Conservative's.
@@ -83,8 +84,15 @@ _issues = __import__("06_issue_counts")          # reuse the issue list loader
 MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "LateStageCapitalism", "politics",
              "democrats", "Conservative", "Virginia", "wisconsin"]
 K_MAX = 15            # above this the topics get too fine to read and name (the k sweep still reports any k given)
-PERIODS = [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
-           ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")]
+PERIOD_SETS = {
+    # the first pass (advisor deck, 20 Nov): four phases
+    "phases": [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
+               ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")],
+    # topics by year (advisor feedback, 23 Nov): the year before ChatGPT, then calendar years
+    "years": [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2023", "2022-12", "2023-12"),
+              ("2024", "2024-01", "2024-12"), ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")],
+}
+PERIODS = PERIOD_SETS["phases"]          # set from --periods in main()
 
 # Stopwords for topic labels only: embeddings see the full cleaned text, where function words carry
 # meaning. Labels use scikit-learn's English list, plus the Snowball list (quanteda's stopwords("english")),
@@ -678,9 +686,14 @@ def main() -> None:
     ap.add_argument("--no-hdbscan", action="store_true")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--quick", action="store_true", help="small test: 300 per cell, 150 pooled, short k sweeps")
+    ap.add_argument("--periods", choices=list(PERIOD_SETS), default="phases",
+                    help="cells for sampling and shares: phases (4, as in the first pass) or years (5: before ChatGPT, "
+                         "Dec 2022-2023, 2024, 2025, 2026)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--config")
     args = ap.parse_args()
+    global PERIODS
+    PERIODS = PERIOD_SETS[args.periods]
     if args.quick:
         args.per_cell, args.balanced = 300, 150
         args.k_sweep, args.k_sub_sweep, args.k_pooled, args.k_sub = [8, 12], [4, 6], [12], [6]
@@ -701,6 +714,8 @@ def main() -> None:
         label = label if args.mode == "both" else f"{label}_{args.mode.replace('-', '_')}"
     if args.subset != "all":
         label += f"_{args.subset}"
+    if args.periods != "phases" and not args.label:
+        label += f"_{args.periods}"
 
     started = datetime.now()
     cfg = load_paths(args.config)

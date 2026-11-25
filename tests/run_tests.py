@@ -240,8 +240,15 @@ def main() -> None:
         assert not list((tmp / "outputs" / "topics").rglob("*.parquet"))              # doc-level file stays local
         info = json.loads((latest / "run_info.json").read_text())
         assert info["counts"]["discovery_half"] < info["counts"]["after_subset"]      # measurement half held out
+        assert set(dt.period) == {"before ChatGPT", "Dec 2022-2024", "2025", "2026 (Jan-Oct)"}, set(dt.period)
+        run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
+            "--model", "tfidf", "--quick", "--periods", "years")
+        ly = tmp / "work" / "topics" / "latest" / "antiai_conservative_years"          # its own folder
+        dy = pd.read_parquet(ly / "doc_topics.parquet")
+        assert set(dy.period) == {"before ChatGPT", "Dec 2022-2023", "2025", "2026 (Jan-Oct)"}, set(dy.period)
+        assert set(pd.read_csv(ly / "pooled" / "shares.csv").period) <= set(dy.period)
         print("09 topics: ok (discovery half only, cleaning, min length, stopwords after lemmas, word clouds, "
-              "latest/<label>, no doc file shared)")
+              "latest/<label>, no doc file shared, --periods years)")
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds)")
