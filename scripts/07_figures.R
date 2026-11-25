@@ -16,7 +16,8 @@
 #
 # Figures. Titles describe what is shown; the commentary belongs in the memo or on the slide.
 #   F1   subreddits in the dataset as treemaps, area = posts and comments Jan-Oct 2026: F1 without r/AskReddit (its
-#        share in the subtitle), F1b with it; F1c, F1d the same for AI-matched posts and comments
+#        share in the subtitle), F1b with it; F1c, F1d the same for AI discussion (all posts and comments in AI
+#        communities, AI-matched ones elsewhere); F1e, F1f AI-matched posts and comments outside the AI communities
 #   F2   monthly comments by community type (F2b: every type, with tech, work and creative, environment)
 #   F3   share of posts (F3a) and comments (F3b) mentioning AI, by community type; F3 = both side by side
 #   F4   share of comments mentioning AI in threads whose post is not about AI
@@ -256,11 +257,14 @@ pt_x <- TM_W / (TM_IN[1] * 72); pt_y <- TM_H / (TM_IN[2] * 72)      # tile units
 DARK_TEXT <- c("Work and creative", "Cross-partisan Q&A")
 f1_all <- mc |> filter(month >= NOW[1], month <= NOW[2]) |>
   group_by(subreddit, category) |>
-  summarise(items = sum(comments + submissions), ai_items = sum(ai_comments + ai_submissions), .groups = "drop")
+  summarise(items = sum(comments + submissions), ai_items = sum(ai_comments + ai_submissions), .groups = "drop") |>
+  # the AI discussion set: every post and comment in AI communities, AI-matched ones everywhere else
+  mutate(ai_set = ifelse(category == "AI communities", items, ai_items))
 
 # One treemap: area = `measure` (items or ai_items) per subreddit, Jan-Oct 2026, nested in community types
-treemap_fig <- function(measure, with_askreddit, title, what, name) {
-  d0 <- f1_all |> mutate(value = .data[[measure]])
+pct1 <- function(x) ifelse(x < 0.05, "<0.1", sprintf("%.1f", x))      # one decimal; tiny shares as <0.1
+treemap_fig <- function(measure, with_askreddit, title, what, name, note = NULL, drop_cats = character()) {
+  d0 <- f1_all |> filter(!category %in% drop_cats) |> mutate(value = .data[[measure]])
   ask_share <- with(d0, sum(value[category == "General (comparator)"]) / sum(value))
   f1 <- d0 |> filter(value > 0, with_askreddit | category != "General (comparator)")
   cats <- f1 |> group_by(category) |> summarise(value = sum(value), .groups = "drop") |> arrange(desc(value))
@@ -277,9 +281,9 @@ treemap_fig <- function(measure, with_askreddit, title, what, name) {
                      TRUE ~ NA_real_),
     label = ifelse(!is.na(size) & h > 2.6 * size * pt_y, paste0(name, "\n", short_lab(value)), name),
     text_col = ifelse(category %in% DARK_TEXT, "grey10", "white"))
-  cat_share <- cats |> mutate(lab = paste0(cat_label(category), "  ", round(100 * value / sum(value)), "%"))
+  cat_share <- cats |> mutate(lab = paste0(cat_label(category), "  ", pct1(100 * value / sum(value)), "%"))
   subtitle <- paste0("Area = ", what, ", Jan-Oct 2026; legend = share of ", what, ".",
-                     if (with_askreddit) "" else paste0(" r/AskReddit (comparator) not shown: ", round(100 * ask_share),
+                     if (with_askreddit) "" else paste0(" r/AskReddit (comparator) not shown: ", sprintf("%.1f", 100 * ask_share),
                                                        "% of all ", what, " on its own."))
   p <- ggplot() +
     geom_rect(data = tiles, aes(xmin = x, xmax = x + w, ymin = y, ymax = y + h, fill = category), colour = "white", linewidth = 0.25) +
@@ -293,17 +297,25 @@ treemap_fig <- function(measure, with_askreddit, title, what, name) {
     theme(plot.title = element_text(face = "bold", size = 12.5), plot.subtitle = element_text(colour = "grey30"),
           plot.caption = element_text(colour = "grey45", size = 7.5, hjust = 0), plot.margin = margin(12, 12, 12, 12),
           legend.position = "right", plot.title.position = "plot", plot.caption.position = "plot") +
-    labs(title = title, subtitle = subtitle, caption = SOURCE)
+    labs(title = title, subtitle = subtitle, caption = if (is.null(note)) SOURCE else paste0(SOURCE, "\n", note))
   save_fig(p, name, w = TM_IN[1] + 2.3, h = TM_IN[2] + 0.9,
            data = tiles |> transmute(category, subreddit, !!paste0(measure, "_jan_oct_2026") := value))
 }
 treemap_fig("items", FALSE, "Subreddits in the dataset, by community type", "posts and comments", "F1_dataset_treemap")
 treemap_fig("items", TRUE, "Subreddits in the dataset, by community type, with r/AskReddit", "posts and comments",
             "F1b_dataset_treemap_with_askreddit")
-treemap_fig("ai_items", FALSE, "Where AI is discussed: AI-matched posts and comments, by subreddit", "AI-matched posts and comments",
-            "F1c_ai_matches_treemap")
-treemap_fig("ai_items", TRUE, "Where AI is discussed: AI-matched posts and comments, by subreddit, with r/AskReddit",
-            "AI-matched posts and comments", "F1d_ai_matches_treemap_with_askreddit")
+AI_SET_NOTE <- paste("AI posts and comments: every post and comment in the AI communities, and the posts and comments that",
+                     "match the AI keyword filter in all other subreddits.")
+treemap_fig("ai_set", FALSE, "Where AI is discussed, by subreddit", "AI posts and comments",
+            "F1c_ai_matches_treemap", AI_SET_NOTE)
+treemap_fig("ai_set", TRUE, "Where AI is discussed, by subreddit, with r/AskReddit", "AI posts and comments",
+            "F1d_ai_matches_treemap_with_askreddit", AI_SET_NOTE)
+NON_AI_NOTE <- "AI-matched posts and comments: those that match the AI keyword filter. AI communities not shown."
+treemap_fig("ai_items", FALSE, "Where AI is discussed outside the AI communities, by subreddit", "AI-matched posts and comments",
+            "F1e_ai_matches_treemap_non_ai_subreddits", NON_AI_NOTE, drop_cats = "AI communities")
+treemap_fig("ai_items", TRUE, "Where AI is discussed outside the AI communities, by subreddit, with r/AskReddit",
+            "AI-matched posts and comments", "F1f_ai_matches_treemap_non_ai_subreddits_with_askreddit", NON_AI_NOTE,
+            drop_cats = "AI communities")
 
 # --------------------------------------------------------------------------- F2 activity
 
