@@ -36,6 +36,10 @@ suppressPackageStartupMessages({
 # --------------------------------------------------------------------------- settings
 
 START <- "2021-11"; END <- "2026-10"
+# Kept in the study's data but left out of the figures (and the dashboard):
+#   r/mentalhealth bans posts and comments about AI and chatbots, so its near-zero AI share
+#   reflects moderation, not interest (rules checked 24 Nov 2026).
+EXCLUDE_FROM_FIGURES <- c("mentalhealth")
 BEFORE <- c("2021-11", "2022-11")          # the year before ChatGPT
 NOW <- c("2026-01", "2026-10")
 CHATGPT <- as.Date("2022-11-30"); ELECTION <- as.Date("2024-11-05")
@@ -175,7 +179,7 @@ if (!file.exists(mc_path)) stop("Not found: ", mc_path, " (run 01_ai_filter.py, 
 
 mc <- read_csv(mc_path, show_col_types = FALSE) |>
   rename_with(~ sub("^﻿", "", .x)) |>
-  filter(month >= START, month <= END) |>
+  filter(month >= START, month <= END, !subreddit %in% EXCLUDE_FROM_FIGURES) |>
   mutate(date = as.Date(paste0(month, "-01")),
          category = if_else(category == "Local", "State and local", category))   # older runs called it Local
 
@@ -462,6 +466,7 @@ if (file.exists(is_path)) {
                      "2026\n(Jan-Oct)", "2026-01", "2026-10")
   f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "State and local", "Work and creative", "General (comparator)")
   iss <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
+    filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(category %in% f7_cats) |>
     mutate(issue = us_spelling(issue), period = NA_character_)
@@ -548,6 +553,7 @@ if (file.exists(is_path)) {
   }
   SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
   ni <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
+    filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category)) |>
     filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", "(no issue)")) |>
     group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
