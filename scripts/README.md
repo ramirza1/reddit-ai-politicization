@@ -9,6 +9,11 @@ Inputs and settings: `config/paths.yaml`, `config/subreddits.csv` (include = yes
 Start small: run each script on one or two subreddits and one year first, check the output, then run
 everything.
 
+Methods for the papers, one section per script (what it does, the choices and why, checks, where the numbers
+come from): `docs/methods_topic_paper.md` (COMM 5500 topic paper: 01, 01b, 04, 05, 06, 07, 09, LDA, TopicGPT)
+and `docs/methods_networks_paper.md` (public opinion paper: 02, 03, 08, 10). Update the section when a script's
+rules change.
+
 | Script | Status | What it makes |
 |---|---|---|
 | `01_ai_filter.py` | ready | AI flags for every post and comment (thread and comment level; data centres separate; bot accounts left out and counted separately; `series_start` honoured); `monthly_counts.csv` (posts, comments, authors, AI counts per subreddit-month, with categories: for Tableau or R); precision and recall samples for hand checking |
