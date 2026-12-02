@@ -201,6 +201,64 @@ def main() -> None:
     assert c2["(all AI matches)"] == 3, c2                                              # bots skipped
     print("01b bot texts: ok (wording and template rules, adjusted counts, 06 skips them)")
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
+
+    # 02: pseudonymous user tables
+    xpost = dict(post(30, "technology", FEB, "AI is coming for us", author="erin"), crosspost_parent="t3_p1",
+                 link_flair_text="Artificial Intelligence")
+    write(derived, "technology", "submissions", [xpost, post(31, "technology", FEB, "New phone", author="bob")])
+    write(derived, "technology", "comments", [
+        dict(comment(30, "technology", FEB, "p30", "so true", author="bob"), distinguished=None),   # schema from row 1
+        dict(comment(31, "technology", FEB, "p30", "Please keep it civil", author="modfrank"), distinguished="moderator"),
+        comment(32, "technology", FEB, "p31", "nice phone", author="[deleted]"),
+    ])
+    run("scripts/01_ai_filter.py", "--subreddits", "technology", "--config", cfg)
+    priv = tmp / "private"
+    with open(cfg, "a") as fh:
+        fh.write(f"private_root: '{priv.as_posix()}'\n")
+    r_ = subprocess.run([sys.executable, "scripts/02_user_activity.py", "--config", str(cfg)], cwd=REPO,
+                        capture_output=True, text=True)
+    assert r_.returncode and "--create-key" in (r_.stdout + r_.stderr), "no key: must stop, not make one silently"
+    out = run("scripts/02_user_activity.py", "--create-key", "--subreddits", "antiai", "Conservative", "technology",
+              "--thread-subs", "antiai", "technology", "--config", cfg)
+    key = (priv / "pseudonym_key.bin").read_bytes()
+    users = tmp / "work" / "users"
+    um = pd.concat([pd.read_parquet(f) for f in (users / "user_month").glob("*.parquet")], ignore_index=True)
+    import hashlib
+    import hmac
+    pn = {n: "u" + hmac.new(key, n.encode(), hashlib.sha256).hexdigest()[:16]
+          for n in ("alice", "bob", "carol", "dave", "erin", "modfrank")}
+    names = {v: k for k, v in pn.items()}
+    um["name"] = um.user.map(names)
+    assert um.name.notna().all(), "every pseudonym is a known user's (no bots, no [deleted])"
+    for name in pn:
+        assert name not in um.drop(columns="name").to_string(), "usernames must not be written"
+    got = um.set_index(["name", "subreddit", "month"])[["posts", "ai_posts", "comments", "ai_comments",
+                                                       "comments_in_ai_threads", "mod_comments"]]
+    assert got.loc[("alice", "antiai", "2023-01")].tolist() == [3, 2, 0, 0, 0, 0], got     # p1-p3; p1, p3 AI
+    assert got.loc[("alice", "antiai", "2023-02")].tolist() == [3, 0, 0, 0, 0, 0], got     # p5-p7 (bot p4 out)
+    assert got.loc[("bob", "antiai", "2023-02")].tolist() == [0, 0, 3, 2, 0, 0], got       # c4-c6; c5, c6 AI
+    assert got.loc[("carol", "antiai", "2023-01")].tolist() == [0, 0, 1, 0, 1, 0], got     # in an AI thread
+    assert got.loc[("bob", "Conservative", "2023-01")].tolist() == [0, 0, 2, 2, 0, 0], got
+    assert got.loc[("modfrank", "technology", "2023-02")].tolist() == [0, 0, 1, 0, 1, 1], got   # moderator
+    assert len(um[um.subreddit == "antiai"]) == 5, um                                       # bots never appear
+    assert um.loc[um.name == "bob", "user"].nunique() == 1, "one pseudonym per user across subreddits"
+    ut = pd.read_parquet(users / "user_thread" / "antiai.parquet")
+    ut["name"] = ut.user.map(names)
+    assert ut.set_index(["name", "thread"]).comments.to_dict() == {("bob", "p2"): 1, ("bob", "p7"): 3,
+                                                                   ("carol", "p1"): 1}, ut
+    th = pd.read_parquet(users / "threads" / "technology.parquet").set_index("thread")
+    assert th.loc["p30", "flair"] == "Artificial Intelligence" and th.loc["p30", "op_user"] == pn["erin"], th
+    assert not (users / "user_thread" / "conservative.parquet").exists(), "thread tables only for --thread-subs"
+    xp = pd.read_parquet(users / "crossposts.parquet")
+    assert xp.set_index("post").loc["p30", "parent_subreddit"] == "antiai", xp
+    sm = pd.read_csv(tmp / "outputs" / "users" / "summary.csv").set_index("subreddit")
+    assert sm.loc["technology", "deleted_comments"] == 1 and sm.loc["technology", "users"] == 3, sm
+    assert sm.matches_01.all(), "same posts and comments as 01's monthly counts"
+    assert not list((tmp / "outputs").rglob("user_month*")), "user tables stay on the laptop"
+    out = run("scripts/02_user_activity.py", "--subreddits", "antiai", "--config", cfg)
+    assert "rebuilding" not in out and (users / "built" / "antiai.json").exists(), out
+    print("02 user tables: ok (keyed pseudonyms, no names, counts match 01, moderators, threads, crossposts, "
+          "no key made silently)")
     try:
         import umap  # noqa: F401  (topic modelling dependencies are optional)
         topics_ok = True
