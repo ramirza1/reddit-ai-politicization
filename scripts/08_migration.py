@@ -25,6 +25,13 @@ Outputs in <outputs_root>/migration/:
                            the forum, by home subreddit, with their comments in the forum
   carried_in_threads.csv   their comments by post flair and in the top 1% of threads, against all commenters
   crossposts.csv           crossposts into and out of each forum, by quarter and other subreddit
+  cohort_origins_groups.csv, concurrent_groups.csv   the same as cohort_origins / concurrent_types with the four
+                           political types combined ("Politics") and r/AskReddit named
+  participation_distribution.csv   per forum and quarter: users and their posts and comments by activity band
+                           (1, 2, 3-4, 5-9, ... 500+ items)
+  regulars_origins.csv     each quarter's regulars, worked back: the tier they started in and how many quarters ago
+  top_threads_by_tier.csv  share of each tier's comments in the month's top 1% of threads
+  flairs_by_tier.csv       comments, users and posts by post flair and the participant's tier
 """
 from __future__ import annotations
 
@@ -38,10 +45,25 @@ import pandas as pd
 from tqdm import tqdm
 
 from common import (REPO, load_paths, load_subreddits, month_int, month_label, norm_sub, quarter_label,
-                    quarter_of_month, read_with_uids)
+                    quarter_of_month, read_with_uids, uid64)
 
 FORUMS = ["antiai", "technology", "accelerate"]
-COMPARE = ["ChatGPT", "aiwars"]
+COMPARE = ["ChatGPT", "aiwars", "singularity", "AskReddit", "politics", "Conservative", "democrats",
+           "PoliticalDiscussion"]
+POLITICS = {"Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A"}
+BIN_EDGES = [0, 1, 2, 4, 9, 19, 49, 99, 199, 499, np.inf]
+BIN_LABELS = ["1", "2", "3-4", "5-9", "10-19", "20-49", "50-99", "100-199", "200-499", "500+"]
+
+
+def group_of(category: str) -> str:
+    """Community types grouped for figures: the four political types combined; r/AskReddit by name."""
+    if category in POLITICS:
+        return "Politics"
+    if category == "General (comparator)":
+        return "AskReddit"
+    if category == "Mental health":
+        return "Other"
+    return category
 NONE = "none in the sample"
 TIERS = ["one-off", "occasional", "regular"]
 TYPES: list[str] = []
@@ -239,26 +261,32 @@ def main() -> None:
     if orig:
         org = pd.concat(orig, ignore_index=True)
         org["type"] = org["sub"].map(cat)
+        org["group"] = org["type"].map(group_of)
+    og = []
     for s in forums:
         base = nc_all[s].groupby("cohort").size().rename("newcomers")
         if orig:
             sel = org.merge(nc_all[s][["uid", "cohort"]], on=["uid", "cohort"])
         else:
             sel = pd.DataFrame(columns=["uid", "cohort", "sub", "type"])
-        bt = sel.drop_duplicates(["uid", "cohort", "type"]).groupby(["cohort", "type"]).size().rename("users")
+        if "group" not in sel:
+            sel["group"] = pd.Series(dtype=object)
         anyw = sel.drop_duplicates(["uid", "cohort"]).groupby("cohort").size().reindex(base.index, fill_value=0)
-        t = bt.reset_index()
-        t = pd.concat([t, pd.DataFrame({"cohort": base.index, "type": NONE,
-                                        "users": (base - anyw).to_numpy()})], ignore_index=True)
-        t = t.join(base, on="cohort")
-        t["share"] = (t.users / t.newcomers).round(4)
-        t.insert(0, "forum", name[s])
-        oc.append(t)
+        for level, dest in (("type", oc), ("group", og)):
+            bt = sel.drop_duplicates(["uid", "cohort", level]).groupby(["cohort", level]).size().rename("users")
+            t = bt.reset_index()
+            t = pd.concat([t, pd.DataFrame({"cohort": base.index, level: NONE,
+                                            "users": (base - anyw).to_numpy()})], ignore_index=True)
+            t = t.join(base, on="cohort")
+            t["share"] = (t.users / t.newcomers).round(4)
+            t.insert(0, "forum", name[s])
+            dest.append(t.rename(columns={"group": "type"}))
         bs = sel.groupby(["cohort", "sub"]).size().rename("users").reset_index().join(base, on="cohort")
         bs["share"] = (bs.users / bs.newcomers).round(4)
         bs.insert(0, "forum", name[s])
         os_.append(bs)
-    for frames, f in ((oc, "cohort_origins.csv"), (os_, "cohort_origin_subreddits.csv")):
+    for frames, f in ((oc, "cohort_origins.csv"), (og, "cohort_origins_groups.csv"),
+                      (os_, "cohort_origin_subreddits.csv")):
         if frames:
             t = pd.concat(frames, ignore_index=True)
             t["cohort"] = t.cohort.map(month_label)
@@ -283,21 +311,23 @@ def main() -> None:
         suppress(cr, ["users", "users_ai"], k).to_csv(out / "concurrent.csv", index=False)
         ct = pd.concat(conc_type, ignore_index=True)
         del conc_type
-        keys = ["forum", "quarter", "forum_tier", "type"]
-        a = ct.drop_duplicates(["forum", "uid", "quarter", "type"]).groupby(keys, observed=True).size().rename("users")
-        b = ct[ct.ai].drop_duplicates(["forum", "uid", "quarter", "type"]).groupby(
-            keys, observed=True).size().rename("users_ai")
-        anyo = ct.drop_duplicates(["forum", "uid", "quarter"]).groupby(keys[:3], observed=True).agg(
-            users=("uid", "size"), users_ai=("ai", "sum")).reset_index().assign(type="(any other subreddit)")
-        t = pd.concat([pd.concat([a, b], axis=1).fillna(0).reset_index(), anyo], ignore_index=True)
-        for c in ("forum", "forum_tier", "type"):
-            t[c] = t[c].astype(str)
-        t = t.merge(tot, on=["forum", "quarter", "forum_tier"])
-        t["share"] = (t.users / t.forum_users).round(4)
-        t["share_ai"] = (t.users_ai / t.forum_users).round(4)
-        t["forum"], t["quarter"] = t.forum.map(name), t.quarter.map(quarter_label)
-        t = t.rename(columns={"type": "community_type"})
-        suppress(t, ["users", "users_ai"], k).to_csv(out / "concurrent_types.csv", index=False)
+        ct["group"] = ct["type"].astype(str).map(group_of).astype("category")
+        for level, f_out in (("type", "concurrent_types.csv"), ("group", "concurrent_groups.csv")):
+            keys = ["forum", "quarter", "forum_tier", level]
+            a = ct.drop_duplicates(["forum", "uid", "quarter", level]).groupby(keys, observed=True).size().rename("users")
+            b = ct[ct.ai].drop_duplicates(["forum", "uid", "quarter", level]).groupby(
+                keys, observed=True).size().rename("users_ai")
+            anyo = ct.drop_duplicates(["forum", "uid", "quarter"]).groupby(keys[:3], observed=True).agg(
+                users=("uid", "size"), users_ai=("ai", "sum")).reset_index().assign(**{level: "(any other subreddit)"})
+            t = pd.concat([pd.concat([a, b], axis=1).fillna(0).reset_index(), anyo], ignore_index=True)
+            for c in ("forum", "forum_tier", level):
+                t[c] = t[c].astype(str)
+            t = t.merge(tot, on=["forum", "quarter", "forum_tier"])
+            t["share"] = (t.users / t.forum_users).round(4)
+            t["share_ai"] = (t.users_ai / t.forum_users).round(4)
+            t["forum"], t["quarter"] = t.forum.map(name), t.quarter.map(quarter_label)
+            t = t.rename(columns={level: "community_type" if level == "type" else "community_group"})
+            suppress(t, ["users", "users_ai"], k).to_csv(out / f_out, index=False)
 
     # carried in: regulars elsewhere who are one-off or occasional in the forum
     if carried:
@@ -342,6 +372,69 @@ def main() -> None:
             t = pd.concat(cth, ignore_index=True).rename(columns={"tq": "quarter"})
             t["quarter"] = t.quarter.map(quarter_label)
             suppress(t, ["users"], k).to_csv(out / "carried_in_threads.csv", index=False)
+
+    # ---- participation distribution, regulars' first tier, top threads and flairs by tier (the forums)
+    pdist, rorig, ttier, ftier = [], [], [], []
+    win_first_q = (start_m // 3)
+    for s in forums:
+        q = uq[s]
+        b = pd.cut(q["items"], bins=BIN_EDGES, labels=BIN_LABELS)
+        g = (q.assign(bin=b).groupby(["quarter", "bin"], observed=True)
+             .agg(users=("uid", "size"), items=("items", "sum")).reset_index())
+        g["users_share"] = (g.users / g.groupby("quarter").users.transform("sum")).round(5)
+        g["items_share"] = (g["items"] / g.groupby("quarter")["items"].transform("sum")).round(5)
+        g.insert(0, "forum", name[s])
+        pdist.append(g)
+        # today's regulars, worked back: their first quarter in the forum and how active they were then
+        first = q.loc[q.quarter == q.first_quarter, ["uid", "tier"]].rename(columns={"tier": "first_tier"})
+        r = q.loc[q.tier == "regular", ["uid", "quarter", "first_quarter"]].merge(first, on="uid")
+        r["quarters_since_first"] = r.quarter - r.first_quarter
+        r["since_window_start"] = r.first_quarter == win_first_q            # may have started earlier
+        g = (r.groupby(["quarter", "first_tier", "quarters_since_first", "since_window_start"]).size()
+             .rename("regulars").reset_index())
+        g.insert(0, "forum", name[s])
+        rorig.append(g)
+        ut = threads[s]
+        if ut is None:
+            continue
+        j = ut.merge(q[["uid", "quarter", "tier"]].rename(columns={"quarter": "tq"}), on=["uid", "tq"], how="left")
+        j["tier"] = j.tier.fillna("one-off")
+        j["top1_comments"] = j.comments.where(j.top1.astype(bool), 0)
+        g = j.groupby(["tq", "tier"]).agg(comments=("comments", "sum"), top1_comments=("top1_comments", "sum"),
+                                          users=("uid", "nunique")).reset_index()
+        g["top1_share"] = (g.top1_comments / g.comments).round(4)
+        g.insert(0, "forum", name[s])
+        ttier.append(g)
+        top = j.groupby("flair").comments.sum().nlargest(15).index
+        j["flair"] = j.flair.where(j.flair.isin(top), "(other flairs)")
+        g = j.groupby(["tq", "flair", "tier"]).agg(comments=("comments", "sum"), users=("uid", "nunique")).reset_index()
+        th_f = users / "threads" / f"{s}.parquet"
+        if th_f.exists():
+            th = pd.read_parquet(th_f, columns=["thread", "month", "flair", "op_user"]).dropna(subset=["op_user"])
+            if len(th):
+                th = pd.DataFrame({"uid": uid64(th.op_user.to_numpy()),
+                                   "tq": quarter_of_month(month_int(th.month)),
+                                   "flair": th.flair.fillna("(no flair)")})
+                th["flair"] = th.flair.where(th.flair.isin(top), "(other flairs)")
+                th = th.merge(q[["uid", "quarter", "tier"]].rename(columns={"quarter": "tq"}), on=["uid", "tq"], how="left")
+                th["tier"] = th.tier.fillna("one-off")
+                p_ = th.groupby(["tq", "flair", "tier"]).size().rename("posts").reset_index()
+                g = g.merge(p_, on=["tq", "flair", "tier"], how="outer").fillna({"comments": 0, "users": 0, "posts": 0})
+        g.insert(0, "forum", name[s])
+        ftier.append(g)
+    for frames, f_out, qcol in ((pdist, "participation_distribution.csv", "quarter"), (rorig, "regulars_origins.csv", "quarter"),
+                                (ttier, "top_threads_by_tier.csv", "tq"), (ftier, "flairs_by_tier.csv", "tq")):
+        if frames:
+            t = pd.concat(frames, ignore_index=True)
+            t[qcol] = t[qcol].map(quarter_label)
+            if "first_quarter" in t:
+                t["first_quarter"] = t.first_quarter.map(quarter_label)
+            t = t.rename(columns={"tq": "quarter"})
+            if f_out == "regulars_origins.csv":
+                t = suppress(t, ["regulars"], k)
+            if f_out == "flairs_by_tier.csv":
+                t = suppress(t, ["users"], k)
+            t.to_csv(out / f_out, index=False)
 
     # crossposts
     xf = users / "crossposts.parquet"

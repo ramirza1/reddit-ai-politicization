@@ -397,6 +397,18 @@ def test_networks() -> None:
     assert ci.set_index("home_subreddit").loc["jobs", "comments_in_forum"] == 1, ci
     th = pd.read_csv(mg / "carried_in_threads.csv")
     assert th[(th.group == "carried in: Work and creative")].flair.tolist() == ["Jobs"], th
+    pdist = pd.read_csv(mg / "participation_distribution.csv")
+    pdist = pdist[pdist.quarter == "2025Q2"].set_index("bin").users
+    assert pdist["5-9"] == 4 and pdist["1"] == 1 and pdist["2"] == 1, pdist
+    ro = pd.read_csv(mg / "regulars_origins.csv")
+    assert ro[(ro.quarter == "2025Q2")].regulars.sum() == 4, ro
+    ft = pd.read_csv(mg / "flairs_by_tier.csv").set_index(["quarter", "flair", "tier"])
+    assert ft.loc[("2025Q2", "Jobs", "regular"), "comments"] == 3 and ft.loc[("2025Q2", "Jobs", "one-off"), "comments"] == 1, ft
+    assert ft.loc[("2025Q2", "Art", "regular"), "posts"] == 2, ft                       # A posted t2 and t3
+    og = pd.read_csv(mg / "cohort_origins_groups.csv").set_index(["cohort_month", "community_type"])
+    assert og.loc[("2025-05", "Work and creative"), "users"] == 1, og
+    cg = pd.read_csv(mg / "concurrent_groups.csv")
+    assert "AskReddit" in set(cg.community_group), cg
     xp = pd.read_csv(mg / "crossposts.csv")
     assert xp.iloc[0].direction == "into" and xp.iloc[0].other_subreddit == "technology", xp
     for f in mg.glob("*.csv"):
