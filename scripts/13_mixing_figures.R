@@ -190,7 +190,7 @@ for (f in FORUMS) {
     lay <- layout_with_fr(g, weights = E(g)$weight_frac / max(E(g)$weight_frac))
     xy <- data.frame(user = V(g)$name, x = lay[, 1], y = lay[, 2], items = pmax(1, V(g)$items, na.rm = TRUE), tier = V(g)$tier,
                      moderator = V(g)$mod_items > 0, home = factor(V(g)$home, levels = names(HOME_COLS)))
-    el <- as_data_frame(g, what = "edges")
+    el <- igraph::as_data_frame(g, what = "edges")
     seg <- data.frame(x = xy$x[match(el$from, xy$user)], y = xy$y[match(el$from, xy$user)],
                       xend = xy$x[match(el$to, xy$user)], yend = xy$y[match(el$to, xy$user)])
     xy <- xy[order(xy$home == ONLY), ][nrow(xy):1, ]

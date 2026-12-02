@@ -177,7 +177,7 @@ soc_n <- as.integer(opt("sociogram-n", "300"))
 draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file, legend_title = NULL) {
   xy <- data.frame(user = V(g)$name, x = lay[, 1], y = lay[, 2], items = V(g)$items, moderator = V(g)$moderator,
                    group = factor(vertex_attr(g, colour_by), levels = names(cols)))
-  el <- as_data_frame(g, what = "edges")
+  el <- igraph::as_data_frame(g, what = "edges")      # igraph's, not tibble's (masked when dplyr is loaded)
   el <- el[el$weight_frac >= quantile(el$weight_frac, 0.8), ]
   seg <- data.frame(x = xy$x[match(el$from, xy$user)], y = xy$y[match(el$from, xy$user)],
                     xend = xy$x[match(el$to, xy$user)], yend = xy$y[match(el$to, xy$user)])
