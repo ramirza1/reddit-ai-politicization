@@ -29,7 +29,8 @@
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
 #        active users as one panel, and (c, d, e) as separate charts
 #   F7   issues mentioned in AI discussions, by period: six panels together (F7; F7b with environment in place of
-#        r/AskReddit) and each on its own (F7_<group>)
+#        r/AskReddit), four on one row (F7c: all political subreddits combined, work and creative, environment,
+#        state and local) and each on its own (F7_<group>, including F7_issues_politics)
 #   F8   issue content in AI discussions, Jan-Oct 2026: (a) share naming at least one issue vs no clear issue
 #        content, by community type
 #   F9   bot accounts and templates (filter version 2): (a) share of comments by bot accounts, by subreddit;
@@ -544,15 +545,19 @@ if (file.exists(is_path)) {
                      "2026\n(Jan-Oct)", "2026-01", "2026-10")
   f7_cats <- c("Politics: general", "Politics: partisan", "Cross-partisan Q&A", "State and local", "Work and creative", "General (comparator)")
   f7b_cats <- replace(f7_cats, f7_cats == "General (comparator)", "Environment")     # F7b: Environment in AskReddit's place
+  f7c_cats <- c("Politics", "Work and creative", "Environment", "State and local")  # F7c: one row; Politics = all four political types
   f7_all_cats <- union(f7_cats, f7b_cats)
+  f7_levels <- union(f7_all_cats, f7c_cats)
   iss <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
     filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category)) |>
-    filter(category %in% f7_all_cats) |>
+    filter(category %in% c(f7_all_cats, POLITICS)) |>
     mutate(issue = us_spelling(issue), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss$period[iss$month >= PERIODS$from[i] & iss$month <= PERIODS$to[i]] <- PERIODS$period[i]
   iss <- iss |> filter(!is.na(period)) |>
     group_by(category, period, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
+  iss <- bind_rows(iss, iss |> filter(category %in% POLITICS) |> group_by(period, issue) |>
+                     summarise(n = sum(n), .groups = "drop") |> mutate(category = "Politics"))   # disjoint subreddits, so sums are exact
   totals <- iss |> filter(issue == "(all AI matches)") |> select(category, period, ai_matches = n)
   none <- iss |> filter(issue == "(no issue)") |> select(category, period, no_issue = n)
   mentions <- iss |> filter(!issue %in% c("(all AI matches)", "(no issue)"))
@@ -578,7 +583,7 @@ if (file.exists(is_path)) {
     group_by(category, period) |> mutate(ymax = cumsum(share), ymin = ymax - share) |> ungroup() |>
     left_join(totals, by = c("category", "period")) |> left_join(none, by = c("category", "period")) |>
     mutate(period = factor(period, levels = PERIODS$period), x = as.integer(period),
-           cat_lab = factor(cat_label(category), levels = cat_label(f7_all_cats)),
+           cat_lab = factor(cat_label(category), levels = cat_label(f7_levels)),
            issue = factor(issue, levels = names(ISSUE_COLS)),
            is_highlight = issue == highlight)
   bar_notes <- f7 |> distinct(cat_lab, category, period, x, ai_matches, no_issue) |>
@@ -618,7 +623,25 @@ if (file.exists(is_path)) {
     save_fig(p, v$name, w = 14, h = 10,
              data = d |> transmute(category, period = gsub("\n", " ", period), issue, mentions = n, share = round(share, 1), ai_matches, no_issue))
   }
-  for (c in f7_all_cats) {
+  # F7c: four groups on one row, legend underneath
+  d <- f7 |> filter(category %in% f7c_cats) |>
+    mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
+                            levels = c("Politics (all political subreddits)", cat_label(f7c_cats[-1]))))
+  notes <- bar_notes |> filter(category %in% f7c_cats) |>
+    mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
+                            levels = levels(d$cat_lab)))
+  p <- f7_plot(d, notes, "Issues mentioned in AI discussions, by community type and period") +
+    facet_wrap(~cat_lab, nrow = 1) +
+    labs(caption = paste(strwrap(paste(SOURCE, "One text can mention several issues; bars divide all issue mentions.",
+                                       "Above each bar: AI matches and the share mentioning none of the issues. Issue word lists v2.1.",
+                                       POLITICS_NOTE), width = 230), collapse = "\n")) +
+    guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
+    theme(legend.position = "bottom", legend.text = element_text(size = 10), legend.key.width = unit(16, "pt"),
+          panel.spacing.x = unit(14, "pt"), plot.subtitle = element_text(margin = margin(b = 8)))
+  save_fig(p, "F7c_issues_four_groups", w = 17, h = 7.5,
+           data = d |> transmute(category, period = gsub("\n", " ", period), issue, mentions = n, share = round(share, 1), ai_matches, no_issue))
+
+  for (c in union(f7_all_cats, "Politics")) {
     slug <- gsub("[^a-z]+", "_", tolower(cat_label(c)))
     p <- f7_plot(f7 |> filter(category == c), bar_notes |> filter(category == c),
                  paste0("Issues mentioned in AI discussions: ", cat_label(c), ", by period"), base = 11)
