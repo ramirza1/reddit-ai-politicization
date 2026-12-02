@@ -422,11 +422,11 @@ def test_networks() -> None:
     mm = mm[(mm.quarter == "2025Q2") & (mm.version == "all commenters")]
     tie = {frozenset((x, y)): v for x, y, v in zip(mm.home_a, mm.home_b, mm.tie_share)}
     assert abs(tie[frozenset(("Tech", "AskReddit"))] - (4 / 3) / 4) < 1e-4, tie
-    assert abs(tie[frozenset(("Work and creative", "Only this forum (in the sample)"))] - 1 / 4) < 1e-4, tie
+    assert abs(tie[frozenset(("Work and creative", "No other activity in the sample"))] - 1 / 4) < 1e-4, tie
     mu = pd.read_parquet(tmp / "work" / "networks" / "mixing" / "antiai_users.parquet")
     mu = mu[mu.quarter == "2025Q2"].set_index(mu[mu.quarter == "2025Q2"].user.map(names))
     assert mu.loc["B", "home"] == "AskReddit" and mu.loc["C", "home"] == "Work and creative", mu   # AskReddit rule
-    assert mu.loc["A", "home"] == "Tech" and mu.loc["D", "home"] == "Only this forum (in the sample)", mu
+    assert mu.loc["A", "home"] == "Tech" and mu.loc["D", "home"] == "No other activity in the sample", mu
     assert abs(mu.loc["C", "ei"] - 2 / 3) < 1e-3 and mu.loc["A", "ei"] == 1 and mu.loc["C", "communities_met"] == 3, mu
     assert (tmp / "work" / "networks" / "mixing" / "antiai_2025Q2_sample_edges.csv.gz").exists()
     for f in mx.glob("*.csv"):

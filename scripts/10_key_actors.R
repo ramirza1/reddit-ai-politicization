@@ -4,6 +4,9 @@
 #   Rscript scripts/10_key_actors.R                                    # every forum and quarter from 03
 #   Rscript scripts/10_key_actors.R --forums antiai --quarters 2025Q4,2026Q3
 #   Rscript scripts/10_key_actors.R --config config/paths.yaml --max-nodes 3000
+#   Rscript scripts/10_key_actors.R --figures-only        # redraw the figures and sociograms only (after 12, say)
+#   In RStudio, options go in before source():
+#     commandArgs <- function(trailingOnly = TRUE) c("--figures-only"); source("scripts/10_key_actors.R"); rm(commandArgs)
 #
 # Run 03_networks.py first. Adapted from EDUC 7847 (05_centrality_D3.R, 06_key_actors_D4.R):
 #   - one undirected graph per forum and quarter: regulars, linked when they commented in at least
@@ -71,7 +74,8 @@ cat(nrow(jobs), "networks\n")
 sig2 <- function(x) signif(x, 2)
 summ <- list(); profs <- list()
 
-for (j in seq_len(nrow(jobs))) {
+figures_only <- "--figures-only" %in% args       # redraw figures from the last run's per-node files; no recompute
+for (j in if (figures_only) integer(0) else seq_len(nrow(jobs))) {
   f <- jobs$forum[j]; q <- jobs$quarter[j]; t0 <- Sys.time()
   edges <- read.csv(gzfile(file.path(co_dir, paste0(jobs$stem[j], "_edges.csv.gz"))), colClasses = c(user_a = "character", user_b = "character"))
   nodes <- read.csv(gzfile(file.path(co_dir, paste0(jobs$stem[j], "_nodes.csv.gz"))), colClasses = c(user = "character"))
@@ -149,9 +153,11 @@ for (j in seq_len(nrow(jobs))) {
               if (core_only) " (core)" else "", row$seconds))
 }
 
+if (!figures_only) {
 sm <- do.call(rbind, lapply(summ, function(x) { for (c in setdiff(names(summ[[which.max(sapply(summ, length))]]), names(x))) x[[c]] <- NA; x }))
 write.csv(sm, file.path(out_dir, "key_actors_summary.csv"), row.names = FALSE)
 if (length(profs)) write.csv(do.call(rbind, profs), file.path(out_dir, "key_actor_profiles.csv"), row.names = FALSE)
+}
 
 # Figures for each forum's last full quarter (no labels, no IDs):
 #   key_actors_<forum>_<q>.png   eigenvector vs betweenness with the regression line; size = posts and comments
@@ -162,12 +168,13 @@ if (length(profs)) write.csv(do.call(rbind, profs), file.path(out_dir, "key_acto
 #                                circled. Edges: the strongest 20% of ties among them, for readability.
 #   sociogram_home_<forum>_<q>.png  the same users coloured by home community (needs 12_mixing.py first)
 ROLE_COLS <- c("broker (less EC than predicted)" = "#E07B39", "more EC than predicted" = "#4477AA", "other" = "#BBBBBB")
-HOME_COLS <- c("AI communities" = "#882255", "Politics" = "#1F4E79", "Tech" = "#CC6677", "Work and creative" = "#DDAA33",
-               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#AA4499",
-               "Only this forum (in the sample)" = "#CCCCCC")
+HOME_COLS <- c("AI-critical communities" = "#882255", "AI debate (r/aiwars)" = "#CC6677", "Pro-AI communities" = "#117733",
+               "AI products and tools" = "#AA4499", "Politics" = "#1F4E79", "Tech" = "#88CCEE", "Work and creative" = "#DDAA33",
+               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#999999",
+               "No other activity in the sample" = "#DDDDDD")
 soc_n <- as.integer(opt("sociogram-n", "300"))
 
-draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file) {
+draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file, legend_title = NULL) {
   xy <- data.frame(user = V(g)$name, x = lay[, 1], y = lay[, 2], items = V(g)$items, moderator = V(g)$moderator,
                    group = factor(vertex_attr(g, colour_by), levels = names(cols)))
   el <- as_data_frame(g, what = "edges")
@@ -179,9 +186,10 @@ draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file) {
     geom_segment(data = seg, aes(x, y, xend = xend, yend = yend), colour = "grey55", alpha = 0.12, linewidth = 0.25) +
     geom_point(data = xy, aes(x, y, fill = group, size = items), shape = 21, colour = "white", stroke = 0.3) +
     geom_point(data = xy[xy$moderator, ], aes(x, y), shape = 21, fill = NA, colour = "black", size = 4, stroke = 0.8) +
-    scale_fill_manual(values = cols, name = NULL, drop = TRUE, na.value = "#CCCCCC") +
+    scale_fill_manual(values = cols, name = legend_title, drop = TRUE, na.value = "#CCCCCC") +
     scale_size(trans = "log10", range = c(0.8, 7), name = "Posts and comments") +
-    guides(fill = guide_legend(override.aes = list(size = 4))) +
+    guides(fill = guide_legend(override.aes = list(size = 4), order = 1),
+           size = guide_legend(override.aes = list(fill = "grey60"), order = 2)) +
     labs(title = title, subtitle = subtitle,
          caption = "Each point is one pseudonymous user; no users are identified. Ties: comments in the same threads (fractional weights); strongest 20% drawn.") +
     theme_void() + theme(legend.position = "right", plot.title = element_text(face = "bold"),
@@ -237,8 +245,8 @@ for (f in unique(jobs$forum)) {
   if (!is.null(vertex_attr(g, "home"))) {
     draw_sociogram(g, lay, "home", HOME_COLS,
                    sprintf("r/%s thread co-participation, %s: home communities", f, q),
-                   "Same users and layout; colour = the community type where each user is most active outside the forum",
-                   file.path(fig_dir, sprintf("sociogram_home_%s_%s.png", f, q)))
+                   "Same users and layout; colour = the community group where each user is most active outside the forum (the forum itself never counts)",
+                   file.path(fig_dir, sprintf("sociogram_home_%s_%s.png", f, q)), legend_title = "Most active outside the forum")
   }
 }
 cat("Done:", out_dir, "\n")

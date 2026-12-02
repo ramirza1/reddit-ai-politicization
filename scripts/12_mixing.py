@@ -9,11 +9,15 @@ The idea (the karate-club logic from EDUC 7847): the "factions" are users' home 
 the shared activity is commenting in the same thread. Brokerage then means people from different communities
 meeting in the same threads, not just being very active.
 
-1. Home community, for each user, forum and quarter: the community type where the user posted or commented most
-   that quarter OUTSIDE the forum, among the 150 subreddits. Types: AI communities, Politics (general, partisan,
-   ideological and cross-partisan Q&A combined), Tech, Work and creative, Environment, State and local, AskReddit,
-   Other (r/mentalhealth). AskReddit is the home only when it is the user's only other community (it is so big that
-   it would otherwise be many people's home by default). No activity elsewhere = "Only this forum (in the sample)".
+1. Home community, for each user, forum and quarter: the community group where the user posted or commented most
+   that quarter OUTSIDE the forum, among the 150 subreddits. The forum itself never counts, so the AI groups always
+   mean other AI communities. Groups: AI-critical communities (r/antiai, r/aislop, r/BetterOffline, r/AIBubble,
+   r/ArtistHate, r/isthisAI, r/ControlProblem), AI debate (r/aiwars), Pro-AI communities (r/accelerate,
+   r/DefendingAIArt), AI products and tools (the other AI subreddits: ChatGPT, Claude, technical, image, companion),
+   Politics (general, partisan, ideological and cross-partisan Q&A combined), Tech, Work and creative, Environment,
+   State and local, AskReddit, Other (r/mentalhealth). AskReddit is the home only when it is the user's only other
+   community (it is so big that it would otherwise be many people's home by default). No activity elsewhere = "No
+   other activity in the sample".
    Also kept: the second community, and whether the user is a regular (03's tier) in 2+ community types.
 2. Ties. Everyone who commented in the forum that quarter (all tiers) is a node. Each thread adds 1/(n-1) to every
    pair of its n commenters, as in 03 (fractional weights; no thread cap and no minimum of shared threads here,
@@ -53,13 +57,21 @@ from common import (REPO, load_paths, load_subreddits, month_int, norm_sub, quar
 FORUMS = ["antiai", "technology", "accelerate"]
 POLITICS = {"Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A"}
 ASK = "AskReddit"
-ONLY = "Only this forum (in the sample)"
-HOMES = ["AI communities", "Politics", "Tech", "Work and creative", "Environment", "State and local", ASK, "Other",
-         ONLY]
+ONLY = "No other activity in the sample"
+AI_CRITICAL, AI_DEBATE, AI_PRO, AI_TOOLS = ("AI-critical communities", "AI debate (r/aiwars)", "Pro-AI communities",
+                                            "AI products and tools")
+HOMES = [AI_CRITICAL, AI_DEBATE, AI_PRO, AI_TOOLS, "Politics", "Tech", "Work and creative", "Environment",
+         "State and local", ASK, "Other", ONLY]
+# AI communities split by stance, from config/subreddits.csv community_type (r/antiai and r/aiwars share "AI debate")
+AI_GROUP = {"AI critical": AI_CRITICAL, "AI critical (hype)": AI_CRITICAL, "AI debate (anti)": AI_CRITICAL,
+            "AI detection": AI_CRITICAL, "AI safety (concerned)": AI_CRITICAL, "AI debate (pro)": AI_PRO}
+AI_BY_NAME = {"antiai": AI_CRITICAL, "aiwars": AI_DEBATE}
 TIERS = ["one-off", "occasional", "regular"]
 
 
-def home_type(category: str) -> str:
+def home_type(category: str, community_type: str = "", subreddit: str = "") -> str:
+    if category == "AI communities":
+        return AI_BY_NAME.get(norm_sub(subreddit), AI_GROUP.get(community_type, AI_TOOLS))
     if category in POLITICS:
         return "Politics"
     if category == "General (comparator)":
@@ -167,7 +179,8 @@ def main() -> None:
     rows = [r for r in load_subreddits() if (net / "user_quarter" / f"{norm_sub(r['subreddit'])}.parquet").exists()]
     if not rows:
         raise SystemExit("No 03 tables: run 03_networks.py first")
-    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", "")) for r in rows}
+    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", ""), r.get("community_type", ""), r["subreddit"])
+           for r in rows}
     name = {norm_sub(r["subreddit"]): r["subreddit"] for r in rows}
     forums = [norm_sub(f) for f in args.forums if norm_sub(f) in cat]
     rng = np.random.default_rng(args.seed)
