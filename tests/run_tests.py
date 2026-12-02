@@ -310,8 +310,117 @@ def main() -> None:
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds)")
-    print("\nAll tests passed.")
+
+
+def test_networks() -> None:
+    """03, 08 and 10 on hand-made 02 tables with a known network."""
+    tmp = Path(tempfile.mkdtemp())
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
+    users = tmp / "work" / "users"
+    pn = {n: "u" + f"{i + 1:016x}" for i, n in enumerate("ABCDEF")}
+    cols = ["posts", "comments", "ai_posts", "ai_comments", "comments_in_ai_threads", "mod_posts", "mod_comments"]
+
+    def um(sub, rows):
+        d = pd.DataFrame([{"user": pn[u], "subreddit": sub, "month": m, **dict(zip(cols, [p, c, 0, ai, 0, 0, mod]))}
+                          for u, m, p, c, ai, mod in rows])
+        (users / "user_month").mkdir(parents=True, exist_ok=True)
+        d.to_parquet(users / "user_month" / f"{sub.lower()}.parquet", index=False)
+
+    #            user month      posts comments ai_comments mod_comments
+    um("antiai", [("A", "2025-04", 0, 3, 1, 0), ("A", "2025-05", 0, 3, 0, 0),
+                  ("B", "2025-04", 0, 3, 0, 0), ("B", "2025-05", 0, 3, 0, 0),
+                  ("C", "2025-04", 0, 2, 0, 0), ("C", "2025-05", 0, 3, 0, 0),
+                  ("D", "2025-04", 0, 3, 0, 0), ("D", "2025-06", 0, 2, 0, 1),
+                  ("E", "2025-05", 0, 1, 0, 0),
+                  ("F", "2025-05", 0, 2, 0, 0), ("F", "2025-07", 0, 3, 0, 0), ("F", "2025-08", 0, 2, 0, 0)])
+    um("technology", [("F", "2025-02", 1, 0, 0, 0), ("A", "2025-04", 0, 5, 2, 0), ("A", "2025-05", 0, 1, 0, 0)])
+    um("jobs", [("E", "2025-04", 0, 3, 0, 0), ("E", "2025-05", 0, 3, 0, 0)])
+    (users / "user_thread").mkdir(parents=True)
+    (users / "threads").mkdir(parents=True)
+    ut = [("A", "t1"), ("B", "t1"), ("C", "t1"), ("E", "t1"), ("A", "t2"), ("B", "t2"), ("C", "t3"), ("D", "t3")]
+    pd.DataFrame([{"user": pn[u], "thread": t, "subreddit": "antiai", "comments": 1, "first_month": "2025-04"}
+                  for u, t in ut]).to_parquet(users / "user_thread" / "antiai.parquet", index=False)
+    pd.DataFrame([{"thread": t, "subreddit": "antiai", "month": "2025-04", "op_user": pn["A"], "flair": f,
+                   "ai_thread": True} for t, f in (("t1", "Jobs"), ("t2", "Art"), ("t3", "Art"))]
+                 ).to_parquet(users / "threads" / "antiai.parquet", index=False)
+    pd.DataFrame([{"post": "x1", "subreddit": "antiai", "month": "2025-05", "user": pn["A"], "parent": "y1",
+                   "parent_subreddit": "technology"}]).to_parquet(users / "crossposts.parquet", index=False)
+
+    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs",
+        "--thread-subs", "antiai", "--min-shared", "1")
+    net, out = tmp / "work" / "networks", tmp / "outputs"
+    names = {v: k for k, v in pn.items()}
+    uq = pd.read_parquet(net / "user_quarter" / "antiai.parquet")
+    uq["name"] = uq.uid.map(lambda x: names[f"u{int(x):016x}"])
+    tiers = uq.set_index(["name", "quarter"]).tier
+    q2, q3 = (2025 - 1970) * 4 + 1, (2025 - 1970) * 4 + 2
+    assert [tiers[(u, q2)] for u in "ABCDEF"] == ["regular"] * 4 + ["one-off", "occasional"], tiers
+    assert tiers[("F", q3)] == "regular" and uq.set_index("name").loc["D", "mod_items"] == 1
+    ts = pd.read_csv(out / "networks" / "tiers_summary.csv").set_index(["subreddit", "quarter", "tier"])
+    assert ts.loc[("antiai", "2025Q2", "regular"), "users"] == 4, ts
+    ov = pd.read_csv(out / "networks" / "subreddit_overlap.csv")
+    o = ov[(ov.quarter == "2025Q2") & (ov.version == "all")]
+    o = dict(zip(map(frozenset, zip(o.subreddit_a, o.subreddit_b)), o.shared_users))
+    assert o[frozenset(("antiai", "technology"))] == 1 and o[frozenset(("antiai", "jobs"))] == 1, o
+    assert o[frozenset(("jobs", "technology"))] == 0, o
+    e = pd.read_csv(net / "coparticipation" / "antiai_2025Q2_edges.csv.gz")
+    e["pair"] = [frozenset((names[a], names[b])) for a, b in zip(e.user_a, e.user_b)]
+    w = dict(zip(e.pair, e.weight_frac))
+    assert abs(w[frozenset("AB")] - (1 / 3 + 1)) < 1e-6 and abs(w[frozenset("CD")] - 1) < 1e-6, w  # 1/(n-1), n = all
+    assert abs(w[frozenset("AC")] - 1 / 3) < 1e-6 and frozenset("AD") not in w and len(w) == 4, w
+    assert dict(zip(e.pair, e.shared_threads))[frozenset("AB")] == 2
+    nd = pd.read_csv(net / "coparticipation" / "antiai_2025Q2_nodes.csv.gz").set_index("user")
+    assert len(nd) == 4 and nd.loc[pn["A"], "n_types"] == 2 and nd.loc[pn["A"], "threads"] == 2, nd
+    for f in (out / "networks").glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+
+    run("scripts/08_migration.py", "--config", cfg, "--forums", "antiai", "--compare", "technology",
+        "--min-cell", "1")
+    mg = out / "migration"
+    co = pd.read_csv(mg / "cohort_origins.csv").set_index(["cohort_month", "community_type"])
+    assert co.loc[("2025-05", "Tech"), "users"] == 1 and co.loc[("2025-05", "Work and creative"), "users"] == 1, co
+    assert co.loc[("2025-04", "none in the sample"), "users"] == 4, co             # A's tech is the same month
+    ch = pd.read_csv(mg / "cohorts.csv").set_index("cohort_month")
+    assert ch.loc["2025-05", "newcomers"] == 2 and ch.loc["2025-05", "active_again_within_3m"] == 0.5, ch
+    assert ch.loc["2025-05", "regular_in_a_later_quarter"] == 0.5, ch
+    fs = pd.read_csv(mg / "feed_signatures.csv").set_index("month")
+    assert fs.loc["2025-05", "commenters"] == 5 and fs.loc["2025-05", "newcomer_share"] == 0.4, fs
+    assert fs.loc["2025-05", "driveby_share"] == 0.2, fs
+    cc = pd.read_csv(mg / "concurrent.csv").set_index(["quarter", "forum_tier", "subreddit"])
+    assert cc.loc[("2025Q2", "regular", "technology"), "users"] == 1, cc
+    assert cc.loc[("2025Q2", "one-off", "jobs"), "users"] == 1, cc
+    ci = pd.read_csv(mg / "carried_in.csv")
+    assert ci.set_index("home_subreddit").loc["jobs", "comments_in_forum"] == 1, ci
+    th = pd.read_csv(mg / "carried_in_threads.csv")
+    assert th[(th.group == "carried in: Work and creative")].flair.tolist() == ["Jobs"], th
+    xp = pd.read_csv(mg / "crossposts.csv")
+    assert xp.iloc[0].direction == "into" and xp.iloc[0].other_subreddit == "technology", xp
+    for f in mg.glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    print("03 networks + 08 migration: ok (tiers, overlap, breadth, fractional co-participation weights, cohorts, "
+          "origins, retention, feed signatures, concurrent, carried in, crossposts, no IDs in outputs)")
+
+    r = subprocess.run(["Rscript", "-e", "cat(requireNamespace('igraph', quietly = TRUE))"], capture_output=True, text=True)
+    if r.stdout.strip() != "TRUE":
+        print("10 key actors: skipped (R package igraph not installed)")
+        return
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai",
+                         "--min-nodes", "2", "--top", "2"], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 10_key_actors.R")
+    ka = pd.read_csv(tmp / "work" / "networks" / "key_actors" / "antiai_2025Q2.csv").set_index("user")
+    assert ka.bet.idxmax() == pn["C"] and ka.loc[pn["D"], "moderator"], ka                # C bridges D
+    sm = pd.read_csv(out / "networks" / "key_actors_summary.csv")
+    assert sm.lc_nodes.iloc[0] == 4 and sm.moderators.iloc[0] == 1, sm
+    pr = pd.read_csv(out / "networks" / "key_actor_profiles.csv")
+    assert "user" not in pr.columns and "u0000" not in pr.to_string()
+    assert (out / "networks" / "figures" / "key_actors_antiai_2025Q2.png").exists()
+    print("10 key actors: ok (largest component, betweenness broker, moderators, profiles without IDs, figure)")
 
 
 if __name__ == "__main__":
     main()
+    test_networks()
+    print("\nAll tests passed.")

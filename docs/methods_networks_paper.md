@@ -2,8 +2,8 @@
 
 Draft, 2 Dec 2026. Methods for the paper on how communities around AI discourse formed, with r/antiai as the focal
 case. Each script has its own section: what it does, the choices made and why, how it is checked and where its numbers
-come from. `02_user_activity.py` is built; 03, 08 and 10 are planned, and their sections describe the design agreed on
-2 Dec, to be updated as they are written. Numbers marked **[fill in]** come from the named output file once it is run.
+come from. All four scripts are written (02 built and tested; 03, 08 and 10 written 2 Dec and tested on fake data, not yet run
+on the real tables). Numbers marked **[fill in]** come from the named output file once it is run.
 
 Related: `docs/methods_topic_paper.md` (data, sample, AI filter and topic methods, which this paper shares; sections
 2-4 there apply here unchanged), `docs/data_plan.md` (storage and ethics), `scripts/README.md`. The scope note for the
@@ -32,9 +32,9 @@ both r/antiai and r/accelerate are a question of their own.
 | Step | Script | Status |
 |---|---|---|
 | Pseudonymous user tables | `02_user_activity.py` | built (2 Dec) |
-| Network inputs: tiers, bipartite edges, thread co-participation | `03_networks.py` | planned |
-| Migration, concurrent participation, community vs catch-all | `08_migration.py` | planned |
-| Centrality and key actors | `10_key_actors.R` | planned |
+| Network inputs: tiers, overlap, breadth, thread co-participation | `03_networks.py` | written (2 Dec) |
+| Migration, concurrent participation, community vs catch-all | `08_migration.py` | written (2 Dec) |
+| Centrality and key actors | `10_key_actors.R` | written (2 Dec) |
 
 ---
 
@@ -102,46 +102,66 @@ thread tables only for the chosen subreddits; crosspost parents resolved; modera
 
 ---
 
-## 5. `03_networks.py`: network inputs (planned)
+## 5. `03_networks.py`: network inputs
 
 **Activity tiers.** Each user in each subreddit and quarter is classified by items (posts plus comments):
 - **one-off:** 1 item;
-- **occasional:** 2-4 items;
-- **regular:** 5 or more, ideally spread over at least 2 of the quarter's 3 months, so one burst in a single viral
-  thread does not make someone a regular.
+- **occasional:** 2-4 items, or 5 or more all in one month;
+- **regular:** 5 or more, in at least 2 of the quarter's 3 months, so one burst in a single viral thread does not
+  make someone a regular (`--regular`, `--min-months`).
+
+The same tiers are computed on AI-matched items only (`tier_ai`). The window's first and last quarters are partial
+(Nov-Dec 2021, Oct 2026) and marked as such.
 
 Tiers keep sporadic, feed-driven participation in view instead of filtering it out, which is what makes the
 community-vs-catch-all question measurable. The bar of 5 is checked against the descriptives (how many users and how
 much content each tier holds) before it is fixed. Regulars (or a k-core) are used for network pictures and centrality;
 all tiers for migration and participation.
 
-**Bipartite user × subreddit edges, by quarter.** Posts and comments as separate weights (posts set agendas; comments
-are engagement). **All activity** is the main version (where users spend time); **AI-matched activity only** is a
-robustness version (where they carry AI talk).
+**Bipartite user × subreddit edges, by quarter** (`user_quarter/<subreddit>.parquet`): posts, comments, AI-matched
+posts and comments, items as moderator, months active, first quarter in the subreddit and tier. Posts and comments
+are kept apart (posts set agendas; comments are engagement). **All activity** is the main version (where users
+spend time); **AI-matched activity only** is a robustness version (where they carry AI talk).
+
+**Breadth** (for bridging), per user and quarter: subreddits and community types active in (any activity and as a
+regular), and how evenly items spread across types (entropy, normalized to 0-1). Bipartite betweenness over millions
+of users is too slow to compute exactly, so bridging is measured by breadth.
 
 **Subreddit × subreddit projection.** Shared users and Jaccard similarity between subreddits' user sets (the
-incidence matrix times its transpose, as in EDUC 7847): the first picture of where r/antiai sits among the 150.
+incidence matrix times its transpose, as in EDUC 7847), per quarter, for all users, regulars only and AI-matched
+activity only: the first picture of where r/antiai sits among the 150.
 
 **Thread co-participation (user × user), within each of the three forums, by quarter.** Two users are linked when they
 comment in the same thread. This fits Reddit, where participation is organized by communities and topics more than by
 deliberate replies to individuals, so direct reply networks are not used.
-- **Large threads.** A thread with n commenters creates n(n-1)/2 links, so megathreads would dominate (r/technology's
-  front-page threads run to thousands of comments). Each thread adds 1/(n-1) to each pair (fractional weighting;
-  Newman 2001), and/or threads above a size cap are left out. **[decide: fractional weights, a cap, or both]**
-- **Scale.** Projected sparsely per quarter among regulars, keeping pairs who share at least two threads.
+- **Nodes:** the forum's regulars in the quarter. A thread belongs to the quarter of its post.
+- **Large threads: both remedies.** A thread with n commenters creates n(n-1)/2 links, so megathreads would
+  dominate (r/technology's front-page threads run to thousands of comments). Each thread adds 1/(n-1) to each pair
+  of regulars in it, with n = everyone who commented, regulars or not (fractional weighting; Newman 2001), so a pair
+  meeting in a 2-person thread gets 1 and in a 1,000-person thread 0.001. Threads with more than 500 regulars
+  commenting are also left out of the projection, mainly to keep it computable; the summary reports how many threads
+  and what share of comments that removes (`--max-thread-regulars`).
+- **Ties:** pairs who share at least two threads (`--min-shared`); `shared_threads` (plain count) is kept beside
+  the fractional weight.
+- **Summary per forum and quarter** (`coparticipation_summary.csv`): threads, comments, commenters, regulars and
+  their share of comments, capped threads, nodes, edges, density.
 
 **Output:** edge lists for R/igraph, pseudonymous, on the laptop only.
 
 ---
 
-## 6. `08_migration.py`: migration and concurrent participation (planned)
+## 6. `08_migration.py`: migration and concurrent participation
 
-All outputs are aggregate tables (no pseudonyms) for figures.
+All outputs are aggregate tables (no pseudonyms) for figures; cells counting fewer than 10 users are blanked
+(`--min-cell`).
 
-**Who moves in.** Monthly cohorts by first month in r/antiai (from about April 2025). For each cohort, where its
+**Who moves in.** Monthly cohorts by first month in the forum (from about April 2025 for r/antiai). The window's
+first 6 months give no cohorts: users first seen then may have been active before the window. For each cohort, where its
 members were active among the 150 subreddits in the 6 months before: which AI communities, r/aiwars, art and
 creative, work, politics, state and local, or none in the sample. Comparator: newcomers to r/technology and
-r/accelerate in the same months.
+r/accelerate in the same months. **Retention** per cohort: active again in the forum within 1, 3 and 6 months
+(reported only where the window allows that many months after), and regular in any later quarter. **Tier
+transitions:** each quarter's newcomers by first tier, and their tier (or absence) the next quarter.
 
 **Concurrent participation (the main measure).** Users active in r/antiai and in other subreddits in the same
 quarter: which subreddits and community types, and how that mix changes as r/antiai grows. All activity, with
@@ -152,10 +172,10 @@ abandon one subreddit for another, and crossposting is too uncommon to stand in 
 - share of r/antiai's comments written by one-off, occasional and regular participants;
 - tier transitions and retention: do each quarter's newcomers come back and become regulars?
 - **concerns carried in:** regulars of another subreddit (e.g. r/jobs) who appear in r/antiai only once or
-  sporadically, and whether they appear in threads on their home topic (by post flair or topic) and in the most popular
-  threads;
-- **feed signatures:** the newcomer share, the drive-by share (one comment, never back) and the share of comments in
-  the top 1% of threads.
+  sporadically (one-off or occasional in the forum, regular in the other subreddit, same quarter), by home
+  subreddit, and their comments by post flair and in the top 1% of threads, against all commenters;
+- **feed signatures,** per month: the newcomer share of commenters, the drive-by share (one item in the forum in the
+  whole window; right-censored near the end) and the share of comments in that month's top 1% of threads.
 
 **Concentration.** Per subreddit and month, the share of content by the top 1% and top 10% of users, and the Gini
 coefficient, for the three forums plus r/ChatGPT.
@@ -165,21 +185,30 @@ and quarter: a content-level link alongside user overlap.
 
 ---
 
-## 7. `10_key_actors.R`: centrality and key actors (planned)
+## 7. `10_key_actors.R`: centrality and key actors
 
 Adapted from the EDUC 7847 scripts (`05_centrality_D3.R`, `06_key_actors_D4.R`), on 03's networks.
 
-- **Centrality:** degree (weighted and unweighted), betweenness and eigenvector, per forum and quarter. Closeness only
-  on the largest component; edge weights are tie strengths, not distances.
-- **Key actor analysis.** In a co-participation network degree largely tracks how much someone comments. Regressing
-  betweenness on eigenvector centrality (and the reverse) and reading the residuals separates **brokers** (more
-  betweenness than their eigenvector predicts: linking otherwise separate parts of the conversation) from **the merely
-  active** (central among the central). Borgatti's (2006) key-player measures as an option.
+- **Graph:** per forum and quarter, the largest component of 03's network (outside it betweenness and eigenvector
+  are near zero, and those zero-zero points would look like key actors). If it has more than 3,000 users it is cut
+  to the 3,000 most active regulars and the largest component recomputed, since exact betweenness is slow on large
+  dense graphs (`--max-nodes`; recorded as `core_only`).
+- **Centrality:** degree, strength (fractional weights), betweenness (unweighted, since igraph reads weights as
+  distances) and eigenvector (fractional weights; unweighted as a check). Closeness is not used.
+- **Key actor analysis,** as in class: eigenvector centrality regressed on betweenness (scaled to max = 1). In a
+  co-participation network degree largely tracks how much someone comments; the residuals separate **brokers**
+  (negative: less eigenvector centrality than their betweenness predicts, linking otherwise separate parts of the
+  conversation) from users **central among the central** (positive). The 10 largest residuals each way are reported.
+  Borgatti's (2006) key-player measures remain an option.
 - **Bridging across communities** (bipartite user × subreddit): users with substantial activity in several
   communities or community types; how their activity is spread across types; betweenness in the bipartite graph.
 - **Moderators.** Users who post or comment as moderators are flagged: they are likely central by role rather than
   influence, most of all in r/antiai, which enforces strict posting rules.
-- **Reporting:** anonymized profiles only (activity, communities, tenure, moderator or not).
+- **Summary per forum and quarter:** nodes, edges, density, transitivity, Spearman correlation of degree with
+  activity, correlation of eigenvector with betweenness, moderators among the top 20 by each measure.
+- **Reporting:** anonymized profiles only (`key_actor_profiles.csv`: role, rank, activity counts rounded to two
+  significant figures, months active, tenure in quarters, other subreddits and community types, moderator or not),
+  and one key actor figure per forum without labels.
 
 **Out of scope:** exponential random graph models, community detection, QAP.
 
@@ -189,12 +218,12 @@ Adapted from the EDUC 7847 scripts (`05_centrality_D3.R`, `06_key_actors_D4.R`),
 
 | Choice | Check |
 |---|---|
-| Activity tiers (5+ = regular) | Users and content per tier before fixing the bar; results with 3+ and 10+ |
+| Activity tiers (5+ = regular) | Users and content per tier (`tiers_summary.csv`) before fixing the bar; rerun 03 with `--regular 3` and `10` |
 | All activity vs AI-matched | Concurrent participation and bridging rerun on AI-matched activity |
-| Megathreads | Fractional weights vs a thread-size cap; results with and without the largest threads |
+| Megathreads | Fractional weights plus a cap; rerun with `--max-thread-regulars 0` (no cap) where it fits in memory, or a lower cap |
 | Moderators | Key actors with and without moderator-flagged users |
 | Window and sample | r/accelerate from Jun 2024 only; whole-Reddit tracing later (CIND drive) |
-| User tables | `matches_01` against the filter's counts; unit tests (section 4) |
+| User tables and scripts | `matches_01` against the filter's counts; unit tests for 02, 03, 08 and 10 on a hand-built network with known tiers, weights, cohorts and broker |
 
 ---
 
