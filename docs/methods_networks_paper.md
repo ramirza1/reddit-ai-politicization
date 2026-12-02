@@ -35,6 +35,7 @@ both r/antiai and r/accelerate are a question of their own.
 | Network inputs: tiers, overlap, breadth, thread co-participation | `03_networks.py` | written (2 Dec) |
 | Migration, concurrent participation, community vs catch-all | `08_migration.py` | written (2 Dec) |
 | Centrality and key actors | `10_key_actors.R` | written (2 Dec) |
+| Mixing by home community, sociograms | `12_mixing.py`, `13_mixing_figures.R` | written (2 Dec) |
 
 ---
 
@@ -214,6 +215,36 @@ Adapted from the EDUC 7847 scripts (`05_centrality_D3.R`, `06_key_actors_D4.R`),
 
 ---
 
+## 7b. `12_mixing.py`: who meets whom, by home community
+
+The key actor regression finds few brokers, mostly because each thread links all its commenters to each other: in a
+dense core, centrality tracks activity. Following the logic of the karate-club example (brokerage as ties across
+known factions), the factions here are users' **home communities** and the shared activity is commenting in the
+same thread.
+
+- **Home community**, per user, forum and quarter: the community type where the user posted and commented most that
+  quarter outside the forum, among the 150 subreddits (politics types combined; AskReddit only when it is the user's
+  only other community, since its size would otherwise make it most people's home). Users with no other activity in
+  the sample are "only this forum". The second community and whether the user is a regular in 2+ types are kept.
+- **Nodes and ties:** every commenter in the forum that quarter (all tiers), so occasional and one-off participants,
+  the people most likely to bring concerns from elsewhere, are included. Each thread adds 1/(n-1) to every pair of
+  its n commenters. Because the measures are computed from each thread's composition, no thread cap or minimum of
+  shared threads is needed.
+- **Measures:** the mixing matrix of tie weight between home communities against what random mixing would give
+  (a_i a_j); Newman's (2003) assortativity (0 = people meet regardless of community; 1 = only their own), for all
+  commenters and for regulars only; for each user the E-I index (Krackhardt and Stern 1988), (external - internal) /
+  (external + internal) tie weight, and the number of other communities met; the composition of threads by post
+  flair (normalized entropy of home communities). Brokers are regulars whose ties reach the most other communities.
+- **Sociograms:** a random sample per forum and quarter (300 regulars, 300 occasional, 150 one-off) and the ties among
+  them, coloured by home community; and, in 10, the key actor network (brokers, the most central and a random sample
+  of other regulars) coloured by role and by home community. Sizes are posts and comments on a log scale.
+- **Checks:** the unit test reproduces a hand-computed mixing matrix, assortativity and E-I on a small network; on
+  synthetic data where users are assigned to threads at random, observed/expected ratios come out at about 1, as
+  they should.
+- **Caveats:** "only this forum" means only within the 150 subreddits; home communities come from activity counts,
+  not identity; E-I depends on group size (small groups have mostly external ties), so it is compared with its
+  value under random mixing.
+
 ## 8. Validation and robustness
 
 | Choice | Check |
@@ -243,6 +274,9 @@ Adapted from the EDUC 7847 scripts (`05_centrality_D3.R`, `06_key_actors_D4.R`),
 
 ## References
 
+- Krackhardt, D. and Stern, R.N. (1988) 'Informal networks and organizational crises: An experimental simulation',
+  *Social Psychology Quarterly*, 51(2), pp. 123-140.
+- Newman, M.E.J. (2003) 'Mixing patterns in networks', *Physical Review E*, 67(2), 026126.
 - Borgatti, S.P. (2006) 'Identifying sets of key players in a social network', *Computational and Mathematical
   Organization Theory*, 12(1), pp. 21-34.
 - McGregor, S.C. (2020) '"Taking the temperature of the room"', *Public Opinion Quarterly*, 84(S1).

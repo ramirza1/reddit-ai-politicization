@@ -336,6 +336,8 @@ def test_networks() -> None:
                   ("F", "2025-05", 0, 2, 0, 0), ("F", "2025-07", 0, 3, 0, 0), ("F", "2025-08", 0, 2, 0, 0)])
     um("technology", [("F", "2025-02", 1, 0, 0, 0), ("A", "2025-04", 0, 5, 2, 0), ("A", "2025-05", 0, 1, 0, 0)])
     um("jobs", [("E", "2025-04", 0, 3, 0, 0), ("E", "2025-05", 0, 3, 0, 0)])
+    um("AskReddit", [("B", "2025-04", 0, 2, 0, 0), ("C", "2025-04", 0, 4, 0, 0)])     # B: AskReddit only -> home
+    um("recruitinghell", [("C", "2025-05", 0, 1, 0, 0)])                              # C: AskReddit is skipped
     (users / "user_thread").mkdir(parents=True)
     (users / "threads").mkdir(parents=True)
     ut = [("A", "t1"), ("B", "t1"), ("C", "t1"), ("E", "t1"), ("A", "t2"), ("B", "t2"), ("C", "t3"), ("D", "t3")]
@@ -347,7 +349,8 @@ def test_networks() -> None:
     pd.DataFrame([{"post": "x1", "subreddit": "antiai", "month": "2025-05", "user": pn["A"], "parent": "y1",
                    "parent_subreddit": "technology"}]).to_parquet(users / "crossposts.parquet", index=False)
 
-    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs",
+    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs", "AskReddit",
+        "recruitinghell",
         "--thread-subs", "antiai", "--min-shared", "1")
     net, out = tmp / "work" / "networks", tmp / "outputs"
     names = {v: k for k, v in pn.items()}
@@ -398,6 +401,25 @@ def test_networks() -> None:
     assert xp.iloc[0].direction == "into" and xp.iloc[0].other_subreddit == "technology", xp
     for f in mg.glob("*.csv"):
         assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    run("scripts/12_mixing.py", "--config", cfg, "--forums", "antiai", "--min-commenters", "2", "--min-cell", "1")
+    mx = out / "mixing"
+    a = pd.read_csv(mx / "assortativity.csv").set_index(["quarter", "version"])
+    assert abs(a.loc[("2025Q2", "all commenters"), "assortativity"] - (-0.27536)) < 1e-3, a       # by hand
+    assert abs(a.loc[("2025Q2", "all commenters"), "within_community_share"] - 1 / 12) < 1e-3, a
+    mm = pd.read_csv(mx / "mixing_matrix.csv")
+    mm = mm[(mm.quarter == "2025Q2") & (mm.version == "all commenters")]
+    tie = {frozenset((x, y)): v for x, y, v in zip(mm.home_a, mm.home_b, mm.tie_share)}
+    assert abs(tie[frozenset(("Tech", "AskReddit"))] - (4 / 3) / 4) < 1e-4, tie
+    assert abs(tie[frozenset(("Work and creative", "Only this forum (in the sample)"))] - 1 / 4) < 1e-4, tie
+    mu = pd.read_parquet(tmp / "work" / "networks" / "mixing" / "antiai_users.parquet")
+    mu = mu[mu.quarter == "2025Q2"].set_index(mu[mu.quarter == "2025Q2"].user.map(names))
+    assert mu.loc["B", "home"] == "AskReddit" and mu.loc["C", "home"] == "Work and creative", mu   # AskReddit rule
+    assert mu.loc["A", "home"] == "Tech" and mu.loc["D", "home"] == "Only this forum (in the sample)", mu
+    assert abs(mu.loc["C", "ei"] - 2 / 3) < 1e-3 and mu.loc["A", "ei"] == 1 and mu.loc["C", "communities_met"] == 3, mu
+    assert (tmp / "work" / "networks" / "mixing" / "antiai_2025Q2_sample_edges.csv.gz").exists()
+    for f in mx.glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    print("12 mixing: ok (home communities incl. AskReddit rule, mixing matrix, assortativity, E-I, sample ties)")
     print("03 networks + 08 migration: ok (tiers, overlap, breadth, fractional co-participation weights, cohorts, "
           "origins, retention, feed signatures, concurrent, carried in, crossposts, no IDs in outputs)")
 

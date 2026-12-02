@@ -1,0 +1,211 @@
+# =============================================================================
+# 13 - Figures: who meets whom in each forum's threads, by home community (from 12_mixing.py)
+#
+#   source("scripts/13_mixing_figures.R")                 # in RStudio, from the .Rproj
+#   Rscript scripts/13_mixing_figures.R --config config/paths.yaml
+#
+# Home community = the community type where a user is most active OUTSIDE the forum that quarter (AskReddit only
+# when it is their only other community; "Only this forum" = no activity elsewhere in the 150 subreddits).
+# Ties = commenting in the same threads (each thread adds 1/(n-1) to each pair of its n commenters).
+#
+#   X1  who comments in each forum, by home community, by quarter (one figure per forum, panels by tier)
+#   X2  mixing: ties between home communities, observed vs expected if ties ignored community (latest quarter)
+#   X3  assortativity over time: do people mostly meet their own community? (0 = random, 1 = only their own)
+#   X4  ties reaching other communities, by home community: observed vs expected under random mixing
+#   X5  which communities comment in which threads (by post flair), latest quarter
+#   X6  sociograms: a random sample of commenters, coloured by home community; first and latest full quarter
+#
+# Aggregate tables come from outputs/mixing/; the sociogram samples (pseudonymous) from work_root/networks/mixing/.
+# Figures go to outputs/figures/mixing/<run id>/ with a data CSV for each (none for the sociograms).
+# Packages: install.packages(c("ggplot2", "dplyr", "tidyr", "readr", "scales", "yaml", "igraph"))
+# =============================================================================
+
+suppressPackageStartupMessages({
+  library(ggplot2); library(dplyr); library(tidyr); library(readr); library(scales); library(yaml); library(igraph)
+})
+
+args <- commandArgs(trailingOnly = TRUE)
+cfg_path <- if ("--config" %in% args) args[match("--config", args) + 1] else "config/paths.yaml"
+paths <- yaml::read_yaml(cfg_path)
+outputs <- if (is.null(paths$outputs_root)) "outputs" else paths$outputs_root
+mix <- file.path(outputs, "mixing"); smp <- file.path(paths$work_root, "networks", "mixing")
+out <- file.path(outputs, "figures", "mixing", format(Sys.time(), "%Y%m%d_%H%M%S"))
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+
+FORUMS <- c("antiai", "technology", "accelerate")
+ONLY <- "Only this forum (in the sample)"
+HOME_COLS <- c("AI communities" = "#882255", "Politics" = "#1F4E79", "Tech" = "#CC6677", "Work and creative" = "#DDAA33",
+               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#AA4499",
+               "Only this forum (in the sample)" = "#CCCCCC")
+HOME_LAB <- c(setNames(names(HOME_COLS), names(HOME_COLS)), "Only this forum (in the sample)" = "Only this forum\n(within the 150 subreddits)")
+TIER_LAB <- c("one-off" = "One-off: 1 post or comment that quarter",
+              "occasional" = "Occasional: 2-4",
+              "regular" = "Regular: 5+ in 2+ months of the quarter")
+PARTIAL <- c("2021Q4", "2026Q4")
+SOURCE <- paste("Source: Reddit (Arctic Shift archive), 150 subreddits, Nov 2021-Oct 2026; pseudonymous user tables, aggregates only.",
+                "Home community: where a user is most active outside the forum that quarter (AskReddit only if it is their only other community).")
+
+theme_memo <- function(base = 11) {
+  theme_minimal(base_size = base) +
+    theme(plot.title = element_text(face = "bold", size = base + 1.5), plot.subtitle = element_text(colour = "grey30"),
+          plot.caption = element_text(colour = "grey45", size = base - 3, hjust = 0),
+          plot.title.position = "plot", plot.caption.position = "plot",
+          axis.line = element_line(colour = "black", linewidth = 0.4), axis.ticks = element_line(colour = "black", linewidth = 0.4),
+          axis.text = element_text(colour = "grey15"), panel.grid = element_blank(),
+          strip.text = element_text(face = "bold", hjust = 0), plot.margin = margin(6, 24, 6, 6))
+}
+save_fig <- function(p, name, w = 10, h = 6, data = NULL) {
+  ggsave(file.path(out, paste0(name, ".png")), p, width = w, height = h, dpi = 300, bg = "white")
+  ggsave(file.path(out, paste0(name, ".pdf")), p, width = w, height = h, bg = "white")
+  if (!is.null(data)) write_csv(data, file.path(out, paste0(name, "_data.csv")))
+  cat("  ", name, "\n")
+}
+rd <- function(f) { p <- file.path(mix, f); if (file.exists(p)) read_csv(p, show_col_types = FALSE) else { cat("  missing", f, "\n"); NULL } }
+q_date <- function(q) as.Date(paste0(substr(q, 1, 4), "-", sprintf("%02d", (as.integer(substr(q, 6, 6)) - 1) * 3 + 1), "-01"))
+x_quarters <- function() scale_x_date(date_breaks = "3 months", date_labels = "%b\n%Y", expand = expansion(mult = 0.02))
+full_q <- function(q) sort(setdiff(unique(q), PARTIAL))
+cap <- function(x) wrap_format(160)(x)
+
+comp <- rd("home_composition.csv"); mm <- rd("mixing_matrix.csv"); asr <- rd("assortativity.csv")
+ei <- rd("ei_by_group.csv"); thm <- rd("thread_mix.csv")
+cat("Figures to", out, "\n")
+
+for (f in FORUMS) {
+  F <- paste0("r/", f)
+  # ---- X1 composition
+  if (!is.null(comp)) {
+    d <- comp |> filter(forum == f, !quarter %in% PARTIAL, !is.na(users)) |> group_by(quarter, tier) |>
+      mutate(share = users / sum(users, na.rm = TRUE)) |> ungroup() |>
+      mutate(date = q_date(quarter), home = factor(home, levels = names(HOME_COLS)),
+             tier = factor(TIER_LAB[tier], levels = TIER_LAB))
+    if (nrow(d)) {
+      p <- ggplot(d, aes(date, share, fill = home)) + geom_col(width = 80) + facet_wrap(~tier, nrow = 1) +
+        x_quarters() + scale_y_continuous(labels = percent, expand = c(0, 0)) +
+        scale_fill_manual(values = HOME_COLS, labels = HOME_LAB, name = NULL) +
+        labs(title = sprintf("Where %s's commenters come from", F),
+             subtitle = "Share of the forum's commenters by home community, by quarter and by how active they were in the forum",
+             x = NULL, y = "Share of commenters", caption = cap(SOURCE)) +
+        theme_memo() + theme(legend.position = "bottom", panel.spacing = unit(16, "pt"), axis.text.x = element_text(size = 7))
+      save_fig(p, paste0("X1_home_composition_", f), w = 13, h = 5.8, data = d |> select(quarter, tier, home, users, share))
+    }
+  }
+  # ---- X2 mixing heatmap, latest full quarter
+  if (!is.null(mm)) {
+    q <- tail(full_q(mm$quarter[mm$forum == f]), 1)
+    d <- mm |> filter(forum == f, quarter == q, version == "all commenters", !is.na(ratio))
+    if (nrow(d)) {
+      present <- intersect(names(HOME_COLS), unique(c(d$home_a, d$home_b)))     # communities with commenters
+      d <- bind_rows(d, d |> filter(home_a != home_b) |> rename(home_a = home_b, home_b = home_a)) |>
+        mutate(home_a = factor(home_a, levels = present), home_b = factor(home_b, levels = rev(present)),
+               lr = log2(pmax(ratio, 1 / 8)))
+      p <- ggplot(d, aes(home_a, home_b, fill = lr)) + geom_tile(colour = "white") +
+        geom_text(aes(label = sprintf("%.1f", ratio)), size = 3) +
+        scale_fill_gradient2(low = "#4477AA", mid = "white", high = "#CC3311", midpoint = 0, limits = c(-3, 3),
+                             breaks = c(-2, -1, 0, 1, 2), labels = c("0.25", "0.5", "1", "2", "4"),
+                             name = "Observed /\nexpected") +
+        scale_x_discrete(labels = HOME_LAB) + scale_y_discrete(labels = HOME_LAB) +
+        labs(title = sprintf("Who meets whom in %s threads, %s", F, q),
+             subtitle = "Tie weight between home communities compared with what we'd see if people met regardless of community (1 = as expected)",
+             x = NULL, y = NULL, caption = cap(paste(SOURCE, "Diagonal: ties within a community. Red: more than expected; blue: fewer."))) +
+        theme_memo(10) + theme(axis.text.x = element_text(angle = 35, hjust = 1), axis.line = element_blank(), axis.ticks = element_blank())
+      save_fig(p, paste0("X2_mixing_", f), w = 9.5, h = 7.5, data = d |> select(home_a, home_b, tie_share, expected_share, ratio))
+    }
+  }
+  # ---- X4 external ties vs expected
+  if (!is.null(ei) && !is.null(mm)) {
+    q <- tail(full_q(ei$quarter[ei$forum == f]), 1)
+    m <- mm |> filter(forum == f, quarter == q, version == "all commenters")
+    if (nrow(m)) {
+      a <- bind_rows(m |> transmute(home = home_a, s = ifelse(home_a == home_b, tie_share, tie_share / 2)),
+                     m |> filter(home_a != home_b) |> transmute(home = home_b, s = tie_share / 2)) |>
+        group_by(home) |> summarise(a = sum(s), .groups = "drop")
+      d <- ei |> filter(forum == f, quarter == q) |> left_join(a, by = "home") |>
+        mutate(expected = 1 - a, home = factor(home, levels = rev(names(HOME_COLS))),
+               tier = factor(tier, levels = names(TIER_LAB)))
+      p <- ggplot(d, aes(external_share, home)) +
+        geom_segment(aes(x = expected, xend = external_share, yend = home), colour = "grey70") +
+        geom_point(aes(x = expected), shape = 124, size = 5, colour = "grey30") +
+        geom_point(aes(colour = tier), size = 2.8) +
+        scale_colour_manual(values = c("one-off" = "#AAAAAA", "occasional" = "#88CCEE", "regular" = "#1F4E79"),
+                            labels = TIER_LAB, name = NULL) +
+        scale_y_discrete(labels = HOME_LAB) + scale_x_continuous(labels = percent, limits = c(0, 1)) +
+        labs(title = sprintf("How far %s commenters' ties reach beyond their own community, %s", F, q),
+             subtitle = "Dots: share of each group's tie weight that is with other home communities. Bar: expected if people met at random",
+             x = "Share of ties with other communities", y = NULL, caption = cap(SOURCE)) +
+        theme_memo(10) + theme(legend.position = "bottom")
+      save_fig(p, paste0("X4_external_ties_", f), w = 10, h = 5.5, data = d |> select(home, tier, users, external_share, expected, mean_ei))
+    }
+  }
+  # ---- X5 thread mix by flair
+  if (!is.null(thm)) {
+    q <- tail(full_q(thm$quarter[thm$forum == f]), 1)
+    d <- thm |> filter(forum == f, quarter == q)
+    if (nrow(d)) {
+      hc <- intersect(names(HOME_COLS), names(d))
+      long <- d |> select(flair, threads, mean_diversity, all_of(hc)) |>
+        pivot_longer(all_of(hc), names_to = "home", values_to = "share") |> mutate(share = coalesce(share, 0)) |>
+        mutate(home = factor(home, levels = names(HOME_COLS)),
+               flair = reorder(paste0(flair, "  (", threads, " threads)"), threads))
+      p <- ggplot(long, aes(share, flair, fill = home)) + geom_col(width = 0.8) +
+        scale_fill_manual(values = HOME_COLS, labels = HOME_LAB, name = NULL) +
+        scale_x_continuous(labels = percent, expand = c(0, 0)) +
+        labs(title = sprintf("Which communities comment in which %s threads, %s", F, q),
+             subtitle = "Share of comments in threads of each post flair, by commenters' home community",
+             x = "Share of comments", y = NULL, caption = cap(SOURCE)) +
+        theme_memo(10) + theme(legend.position = "bottom")
+      save_fig(p, paste0("X5_thread_mix_", f), w = 11, h = 6.5, data = d)
+    }
+  }
+}
+
+# ---- X3 assortativity over time
+if (!is.null(asr)) {
+  d <- asr |> filter(!quarter %in% PARTIAL) |>
+    mutate(forum = factor(paste0("r/", forum), levels = paste0("r/", FORUMS)), date = q_date(quarter))
+  p <- ggplot(d, aes(date, assortativity, colour = forum, linetype = version)) + geom_hline(yintercept = 0, colour = "grey60") +
+    geom_line(linewidth = 0.9) + geom_point(size = 1.3) + x_quarters() +
+    scale_colour_manual(values = c("r/antiai" = "#882255", "r/technology" = "#4477AA", "r/accelerate" = "#DDAA33"), name = NULL) +
+    scale_linetype_manual(values = c("all commenters" = "solid", "regulars only" = "22"), name = NULL) +
+    labs(title = "Do commenters mostly meet their own community?",
+         subtitle = "Assortativity by home community in each forum's threads: 0 = people meet regardless of community; 1 = only their own",
+         x = NULL, y = "Assortativity", caption = cap(SOURCE)) +
+    theme_memo() + theme(legend.position = "top", axis.text.x = element_text(size = 7))
+  save_fig(p, "X3_assortativity", w = 11, h = 5, data = d |> select(-date))
+}
+
+# ---- X6 sociograms from the random samples: first and latest full quarter of each forum
+for (f in FORUMS) {
+  files <- list.files(smp, pattern = sprintf("^%s_[0-9]{4}Q[1-4]_sample_edges\\.csv\\.gz$", f))
+  qs <- full_q(sub(sprintf("^%s_([0-9]{4}Q[1-4])_.*$", f), "\\1", files))
+  for (q in unique(c(head(qs, 1), tail(qs, 1)))) {
+    e <- read.csv(gzfile(file.path(smp, sprintf("%s_%s_sample_edges.csv.gz", f, q))), colClasses = c(user_a = "character", user_b = "character"))
+    v <- read.csv(gzfile(file.path(smp, sprintf("%s_%s_sample_nodes.csv.gz", f, q))), colClasses = c(user = "character"))
+    if (nrow(e) == 0) next
+    g <- graph_from_data_frame(e, directed = FALSE, vertices = v)
+    iso <- sum(degree(g) == 0)
+    g <- delete_vertices(g, degree(g) == 0)
+    set.seed(7847)
+    lay <- layout_with_fr(g, weights = E(g)$weight_frac / max(E(g)$weight_frac))
+    xy <- data.frame(user = V(g)$name, x = lay[, 1], y = lay[, 2], items = pmax(1, V(g)$items, na.rm = TRUE), tier = V(g)$tier,
+                     moderator = V(g)$mod_items > 0, home = factor(V(g)$home, levels = names(HOME_COLS)))
+    el <- as_data_frame(g, what = "edges")
+    seg <- data.frame(x = xy$x[match(el$from, xy$user)], y = xy$y[match(el$from, xy$user)],
+                      xend = xy$x[match(el$to, xy$user)], yend = xy$y[match(el$to, xy$user)])
+    xy <- xy[order(xy$home == ONLY), ][nrow(xy):1, ]
+    p <- ggplot() +
+      geom_segment(data = seg, aes(x, y, xend = xend, yend = yend), colour = "grey55", alpha = 0.08, linewidth = 0.2) +
+      geom_point(data = xy, aes(x, y, fill = home, size = items, shape = tier), colour = "white", stroke = 0.25) +
+      scale_fill_manual(values = HOME_COLS, labels = HOME_LAB, name = "Home community", drop = FALSE) +
+      scale_shape_manual(values = c("regular" = 21, "occasional" = 22, "one-off" = 24), labels = TIER_LAB, name = NULL) +
+      scale_size(trans = "log10", range = c(0.8, 6), name = "Posts and comments\nin the forum") +
+      guides(fill = guide_legend(override.aes = list(shape = 21, size = 4)), shape = guide_legend(override.aes = list(size = 3, fill = "grey50"))) +
+      labs(title = sprintf("r/%s: a random sample of commenters, %s", f, q),
+           subtitle = sprintf("%d sampled commenters with at least one tie among them (%d without); ties = comments in the same threads", vcount(g), iso),
+           caption = cap(paste("Each point is one pseudonymous user; no users are identified.", SOURCE))) +
+      theme_void() + theme(legend.position = "right", plot.title = element_text(face = "bold"),
+                           plot.subtitle = element_text(colour = "grey30"), plot.caption = element_text(colour = "grey45", hjust = 0, size = 8))
+    ggsave(file.path(out, sprintf("X6_sociogram_%s_%s.png", f, q)), p, width = 12, height = 9, dpi = 200, bg = "white")
+    cat("   X6_sociogram_", f, "_", q, "\n", sep = "")
+  }
+}
+cat("Done:", out, "\n")
