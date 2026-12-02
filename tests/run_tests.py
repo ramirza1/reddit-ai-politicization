@@ -429,6 +429,9 @@ def test_networks() -> None:
     assert mu.loc["A", "home"] == "Tech" and mu.loc["D", "home"] == "No other activity in the sample", mu
     assert abs(mu.loc["C", "ei"] - 2 / 3) < 1e-3 and mu.loc["A", "ei"] == 1 and mu.loc["C", "communities_met"] == 3, mu
     assert (tmp / "work" / "networks" / "mixing" / "antiai_2025Q2_sample_edges.csv.gz").exists()
+    assert mu.loc["A", "forum_share"] == 0.5 and mu.loc["D", "forum_share"] == 1.0, mu        # A: 6 here, 6 in tech
+    pf = pd.read_csv(mx / "primary_forum.csv").set_index(["quarter", "tier"])
+    assert pf.loc[("2025Q2", "regular"), "only_here"] == 1, pf                                 # D only
     for f in mx.glob("*.csv"):
         assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
     print("12 mixing: ok (home communities incl. AskReddit rule, mixing matrix, assortativity, E-I, sample ties)")

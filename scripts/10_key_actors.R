@@ -166,12 +166,12 @@ if (length(profs)) write.csv(do.call(rbind, profs), file.path(out_dir, "key_acto
 #                                central", the 150 users with most ties, and a random sample of other regulars, up to
 #                                --sociogram-n (300). Colour = role; size = posts and comments (log); moderators
 #                                circled. Edges: the strongest 20% of ties among them, for readability.
-#   sociogram_home_<forum>_<q>.png  the same users coloured by home community (needs 12_mixing.py first)
+#   sociogram_home_<forum>_<q>.png  the same users coloured by home community: the community group where each is
+#                                most active outside the forum, naming the counterpart forum and top 3 AI subreddits
+#   sociogram_share_<forum>_<q>.png the same users coloured by how much of their posting and commenting in the sample
+#                                is in this forum (both need 12_mixing.py first)
 ROLE_COLS <- c("broker (less EC than predicted)" = "#E07B39", "more EC than predicted" = "#4477AA", "other" = "#BBBBBB")
-HOME_COLS <- c("AI-critical communities" = "#882255", "AI debate (r/aiwars)" = "#CC6677", "Pro-AI communities" = "#117733",
-               "AI products and tools" = "#AA4499", "Politics" = "#1F4E79", "Tech" = "#88CCEE", "Work and creative" = "#DDAA33",
-               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#999999",
-               "No other activity in the sample" = "#DDDDDD")
+source("scripts/home_groups.R")                   # home-community colours and labels, shared with 13
 soc_n <- as.integer(opt("sociogram-n", "300"))
 
 draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file, legend_title = NULL) {
@@ -232,7 +232,10 @@ for (f in unique(jobs$forum)) {
   hf <- file.path(work, "networks", "mixing", sprintf("%s_%s_regulars_home.csv.gz", f, q))
   if (file.exists(hf)) {
     hm <- read.csv(gzfile(hf), colClasses = c(user = "character"))
-    vk$home <- hm$home[match(vk$user, hm$user)]
+    m <- match(vk$user, hm$user)
+    hd <- home_display(hm$home[m], hm$ai_sub[m], f)
+    vk$home <- hd$label
+    vk$share <- as.character(share_band(hm$forum_share[m], nrow(vk)))
   }
   g <- graph_from_data_frame(e, directed = FALSE, vertices = vk)
   g <- delete_vertices(g, degree(g) == 0)
@@ -243,10 +246,14 @@ for (f in unique(jobs$forum)) {
                  sprintf("%d regulars: the 10 strongest brokers and 10 most central-among-the-central, the 150 with most ties, and a random sample of the rest", n_shown),
                  file.path(fig_dir, sprintf("sociogram_%s_%s.png", f, q)))
   if (!is.null(vertex_attr(g, "home"))) {
-    draw_sociogram(g, lay, "home", HOME_COLS,
+    draw_sociogram(g, lay, "home", hd$cols,
                    sprintf("r/%s thread co-participation, %s: home communities", f, q),
-                   "Same users and layout; colour = the community group where each user is most active outside the forum (the forum itself never counts)",
-                   file.path(fig_dir, sprintf("sociogram_home_%s_%s.png", f, q)), legend_title = "Most active outside the forum")
+                   sprintf("Same users and layout; colour = where each user is most active outside r/%s (the counterpart forum and top AI subreddits named)", f),
+                   file.path(fig_dir, sprintf("sociogram_home_%s_%s.png", f, q)), legend_title = sprintf("Most active outside r/%s", f))
+    draw_sociogram(g, lay, "share", SHARE_COLS,
+                   sprintf("r/%s thread co-participation, %s: is this their main community?", f, q),
+                   sprintf("Same users and layout; colour = share of each user's posts and comments in the 150 subreddits that are in r/%s", f),
+                   file.path(fig_dir, sprintf("sociogram_share_%s_%s.png", f, q)), legend_title = sprintf("Activity in r/%s", f))
   }
 }
 cat("Done:", out_dir, "\n")

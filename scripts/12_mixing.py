@@ -10,15 +10,14 @@ the shared activity is commenting in the same thread. Brokerage then means peopl
 meeting in the same threads, not just being very active.
 
 1. Home community, for each user, forum and quarter: the community group where the user posted or commented most
-   that quarter OUTSIDE the forum, among the 150 subreddits. The forum itself never counts, so the AI groups always
-   mean other AI communities. Groups: AI-critical communities (r/antiai, r/aislop, r/BetterOffline, r/AIBubble,
-   r/ArtistHate, r/isthisAI, r/ControlProblem), AI debate (r/aiwars), Pro-AI communities (r/accelerate,
-   r/DefendingAIArt), AI products and tools (the other AI subreddits: ChatGPT, Claude, technical, image, companion),
-   Politics (general, partisan, ideological and cross-partisan Q&A combined), Tech, Work and creative, Environment,
-   State and local, AskReddit, Other (r/mentalhealth). AskReddit is the home only when it is the user's only other
-   community (it is so big that it would otherwise be many people's home by default). No activity elsewhere = "No
-   other activity in the sample".
-   Also kept: the second community, and whether the user is a regular (03's tier) in 2+ community types.
+   that quarter OUTSIDE the forum, among the 150 subreddits. The forum itself never counts, so "AI communities" means
+   other AI communities; the single AI subreddit they are most active in is kept too (ai_sub), so sociograms can name
+   the main ones. Groups: AI communities, Politics (general, partisan, ideological and cross-partisan Q&A combined),
+   Tech, Work and creative, Environment, State and local, AskReddit, Other (r/mentalhealth). AskReddit is the home only
+   when it is the user's only other community (it is so big that it would otherwise be many people's home by default).
+   No activity elsewhere = "No other activity in the sample". Also kept: the second community, whether the user is a
+   regular (03's tier) in 2+ community types, and forum_share, the share of the user's posts and comments in the
+   sample that are in this forum (1 = only here).
 2. Ties. Everyone who commented in the forum that quarter (all tiers) is a node. Each thread adds 1/(n-1) to every
    pair of its n commenters, as in 03 (fractional weights; no thread cap and no minimum of shared threads here,
    because the mixing measures are computed from each thread's composition without listing every pair).
@@ -31,6 +30,8 @@ meeting in the same threads, not just being very active.
                            internal) tie weight, -1 = meets only own community, +1 = only others
      brokers.csv           anonymized profiles of the regulars whose ties reach the most other communities
                            (then the highest E-I); counts rounded to two significant figures
+     primary_forum.csv     by tier and quarter: how many participants do most (over half) or all of their posting
+                           and commenting in the sample in this forum, and the median share
      thread_mix.csv        by post flair: threads, mean diversity of commenters' home communities (normalized
                            entropy, 0 = one community, 1 = evenly mixed) and each community's share of comments
 4. For the sociograms (pseudonymous; <work_root>/networks/mixing/, laptop only):
@@ -58,20 +59,12 @@ FORUMS = ["antiai", "technology", "accelerate"]
 POLITICS = {"Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A"}
 ASK = "AskReddit"
 ONLY = "No other activity in the sample"
-AI_CRITICAL, AI_DEBATE, AI_PRO, AI_TOOLS = ("AI-critical communities", "AI debate (r/aiwars)", "Pro-AI communities",
-                                            "AI products and tools")
-HOMES = [AI_CRITICAL, AI_DEBATE, AI_PRO, AI_TOOLS, "Politics", "Tech", "Work and creative", "Environment",
-         "State and local", ASK, "Other", ONLY]
-# AI communities split by stance, from config/subreddits.csv community_type (r/antiai and r/aiwars share "AI debate")
-AI_GROUP = {"AI critical": AI_CRITICAL, "AI critical (hype)": AI_CRITICAL, "AI debate (anti)": AI_CRITICAL,
-            "AI detection": AI_CRITICAL, "AI safety (concerned)": AI_CRITICAL, "AI debate (pro)": AI_PRO}
-AI_BY_NAME = {"antiai": AI_CRITICAL, "aiwars": AI_DEBATE}
+AI = "AI communities"
+HOMES = [AI, "Politics", "Tech", "Work and creative", "Environment", "State and local", ASK, "Other", ONLY]
 TIERS = ["one-off", "occasional", "regular"]
 
 
-def home_type(category: str, community_type: str = "", subreddit: str = "") -> str:
-    if category == "AI communities":
-        return AI_BY_NAME.get(norm_sub(subreddit), AI_GROUP.get(community_type, AI_TOOLS))
+def home_type(category: str) -> str:
     if category in POLITICS:
         return "Politics"
     if category == "General (comparator)":
@@ -82,7 +75,8 @@ def home_type(category: str, community_type: str = "", subreddit: str = "") -> s
 
 
 def assign_homes(other: pd.DataFrame) -> pd.DataFrame:
-    """other: uid, quarter, home (type), items, regular for activity outside the forum -> one row per uid-quarter."""
+    """other: uid, quarter, sub, home (group), items, regular for activity outside the forum -> one row per
+    uid-quarter: home, home2, items elsewhere, regular_types, and ai_sub (the AI subreddit they are most active in)."""
     g = other.groupby(["uid", "quarter", "home"], sort=False).agg(items=("items", "sum"),
                                                                  regular=("regular", "max")).reset_index()
     n_types = g.groupby(["uid", "quarter"])["home"].transform("size")
@@ -97,6 +91,13 @@ def assign_homes(other: pd.DataFrame) -> pd.DataFrame:
          .merge(regs, on=["uid", "quarter"], how="left"))
     h["home_share"] = (h["items"] / h.items_elsewhere).round(3)
     h["regular_types"] = h.regular_types.fillna(0).astype(np.int8)
+    # the single AI subreddit where the user is most active outside the forum (for naming AI homes in sociograms)
+    ai = other[other.home == AI]
+    if len(ai):
+        ai = ai.sort_values(["uid", "quarter", "items"], ascending=[True, True, False]).drop_duplicates(["uid", "quarter"])
+        h = h.merge(ai[["uid", "quarter", "sub"]].rename(columns={"sub": "ai_sub"}), on=["uid", "quarter"], how="left")
+    else:
+        h["ai_sub"] = None
     return h.drop(columns="items")
 
 
@@ -179,8 +180,7 @@ def main() -> None:
     rows = [r for r in load_subreddits() if (net / "user_quarter" / f"{norm_sub(r['subreddit'])}.parquet").exists()]
     if not rows:
         raise SystemExit("No 03 tables: run 03_networks.py first")
-    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", ""), r.get("community_type", ""), r["subreddit"])
-           for r in rows}
+    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", "")) for r in rows}
     name = {norm_sub(r["subreddit"]): r["subreddit"] for r in rows}
     forums = [norm_sub(f) for f in args.forums if norm_sub(f) in cat]
     rng = np.random.default_rng(args.seed)
@@ -206,13 +206,27 @@ def main() -> None:
         columns=["uid", "quarter", "sub", "home", "items", "regular"])
     del parts
 
-    mm_rows, as_rows, comp_rows, ei_rows, brk_rows, th_rows = [], [], [], [], [], []
+    mm_rows, as_rows, comp_rows, ei_rows, brk_rows, th_rows, prim_rows = [], [], [], [], [], [], []
     for s in forums:
+        for old in list(mix_dir.glob(f"{s}_*_sample_*.csv.gz")) + list(mix_dir.glob(f"{s}_*_regulars_home.csv.gz")):
+            old.unlink()                              # files from an earlier run, possibly for quarters now skipped
         f = fq[s]
-        h = assign_homes(allo[allo["sub"] != s].drop(columns="sub"))
+        h = assign_homes(allo[allo["sub"] != s])
         f = f.merge(h, on=["uid", "quarter"], how="left")
         f["home"] = f.home.fillna(ONLY)
         f["regular_types"] = f.regular_types.fillna(0).astype(int)
+        f["ai_sub"] = f.ai_sub.map(lambda x: name.get(x, x) if isinstance(x, str) else "")
+        # how much of each user's activity in the sample is in this forum (1 = only here)
+        f["forum_share"] = (f["items"] / (f["items"] + f.items_elsewhere.fillna(0))).round(4)
+        g = f.groupby(["quarter", "tier"]).agg(users=("uid", "size"),
+                                              mainly_here=("forum_share", lambda x: int((x > 0.5).sum())),
+                                              only_here=("forum_share", lambda x: int((x >= 1).sum())),
+                                              median_forum_share=("forum_share", "median")).reset_index()
+        g["mainly_here_share"] = (g.mainly_here / g.users).round(4)
+        g["only_here_share"] = (g.only_here / g.users).round(4)
+        g["quarter"] = g.quarter.map(quarter_label)
+        g.insert(0, "forum", name[s])
+        prim_rows.append(g)
         ut = read_with_uids(users / "user_thread" / f"{s}.parquet", ["user", "thread", "comments", "first_month"])
         ut["fm"] = month_int(ut.first_month)
         tm = ut.groupby("thread").fm.min()
@@ -256,7 +270,7 @@ def main() -> None:
                                         "ratio": round(float(obs / exp), 3) if exp > 0 else None})
                 if version == "all commenters":
                     u = u.join(fqq.set_index("uid")[["home", "tier", "items", "posts", "comments", "mod_items",
-                                                     "regular_types", "home2"]], how="left")
+                                                     "regular_types", "home2", "ai_sub", "forum_share"]], how="left")
                     u["home"] = u.home.fillna(ONLY)
                     u["tier"] = u.tier.fillna("one-off")
                     u["threads"] = t.groupby("uid").thread.nunique()
@@ -322,14 +336,15 @@ def main() -> None:
                 pd.DataFrame({"user_a": uid_str(u_ix[co.row]), "user_b": uid_str(u_ix[co.col]),
                               "shared_threads": co.data.astype(int), "weight_frac": frac.data.round(6)}
                              ).to_csv(mix_dir / f"{s}_{ql}_sample_edges.csv.gz", index=False)
-                un = user_rows[-1].set_index("uid").reindex(u_ix)[["home", "tier", "items", "mod_items", "ei",
-                                                                   "communities_met"]]
+                un = user_rows[-1].set_index("uid").reindex(u_ix)[["home", "ai_sub", "forum_share", "tier", "items",
+                                                                   "mod_items", "ei", "communities_met"]]
                 un.insert(0, "user", uid_str(u_ix.to_numpy()))
                 un.to_csv(mix_dir / f"{s}_{ql}_sample_nodes.csv.gz", index=False)
             # every regular's home community, for 10's sociogram
             rg = user_rows[-1] if user_rows and user_rows[-1].quarter.iloc[0] == ql else None
             if rg is not None:
-                rg = rg[rg.tier == "regular"][["uid", "home", "home2", "ei", "communities_met", "regular_types"]]
+                rg = rg[rg.tier == "regular"][["uid", "home", "home2", "ai_sub", "forum_share", "ei", "communities_met",
+                                               "regular_types"]]
                 rg.insert(0, "user", uid_str(rg.pop("uid").to_numpy()))
                 rg.to_csv(mix_dir / f"{s}_{ql}_regulars_home.csv.gz", index=False)
         if user_rows:
@@ -340,6 +355,8 @@ def main() -> None:
 
     k = args.min_cell
     pd.DataFrame(mm_rows).to_csv(out / "mixing_matrix.csv", index=False)
+    if prim_rows:
+        pd.concat(prim_rows, ignore_index=True).to_csv(out / "primary_forum.csv", index=False)
     pd.DataFrame(as_rows).to_csv(out / "assortativity.csv", index=False)
     if comp_rows:
         c = pd.concat(comp_rows, ignore_index=True)
