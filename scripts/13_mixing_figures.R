@@ -5,7 +5,8 @@
 #   Rscript scripts/13_mixing_figures.R --config config/paths.yaml
 #
 # Home community = the community type where a user is most active OUTSIDE the forum that quarter (AskReddit only
-# when it is their only other community; "Only this forum" = no activity elsewhere in the 150 subreddits).
+# when it is their only other community; "No other activity" = none elsewhere in the 150 subreddits). The forum itself
+# never counts, so the AI groups (critical, debate, pro-AI, products and tools) always mean other AI communities.
 # Ties = commenting in the same threads (each thread adds 1/(n-1) to each pair of its n commenters).
 #
 #   X1  who comments in each forum, by home community, by quarter (one figure per forum, panels by tier)
@@ -33,17 +34,18 @@ out <- file.path(outputs, "figures", "mixing", format(Sys.time(), "%Y%m%d_%H%M%S
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
 FORUMS <- c("antiai", "technology", "accelerate")
-ONLY <- "Only this forum (in the sample)"
-HOME_COLS <- c("AI communities" = "#882255", "Politics" = "#1F4E79", "Tech" = "#CC6677", "Work and creative" = "#DDAA33",
-               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#AA4499",
-               "Only this forum (in the sample)" = "#CCCCCC")
-HOME_LAB <- c(setNames(names(HOME_COLS), names(HOME_COLS)), "Only this forum (in the sample)" = "Only this forum\n(within the 150 subreddits)")
+ONLY <- "No other activity in the sample"
+HOME_COLS <- c("AI-critical communities" = "#882255", "AI debate (r/aiwars)" = "#CC6677", "Pro-AI communities" = "#117733",
+               "AI products and tools" = "#AA4499", "Politics" = "#1F4E79", "Tech" = "#88CCEE", "Work and creative" = "#DDAA33",
+               "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444", "Other" = "#999999",
+               "No other activity in the sample" = "#DDDDDD")
+HOME_LAB <- c(setNames(names(HOME_COLS), names(HOME_COLS)), "No other activity in the sample" = "No other activity\nin the 150 subreddits")
 TIER_LAB <- c("one-off" = "One-off: 1 post or comment that quarter",
               "occasional" = "Occasional: 2-4",
               "regular" = "Regular: 5+ in 2+ months of the quarter")
 PARTIAL <- c("2021Q4", "2026Q4")
 SOURCE <- paste("Source: Reddit (Arctic Shift archive), 150 subreddits, Nov 2021-Oct 2026; pseudonymous user tables, aggregates only.",
-                "Home community: where a user is most active outside the forum that quarter (AskReddit only if it is their only other community).")
+                "Home community: where a user is most active outside the forum that quarter (the forum itself never counts; AskReddit only if it is their only other community).")
 
 theme_memo <- function(base = 11) {
   theme_minimal(base_size = base) +
@@ -195,10 +197,11 @@ for (f in FORUMS) {
     p <- ggplot() +
       geom_segment(data = seg, aes(x, y, xend = xend, yend = yend), colour = "grey55", alpha = 0.08, linewidth = 0.2) +
       geom_point(data = xy, aes(x, y, fill = home, size = items, shape = tier), colour = "white", stroke = 0.25) +
-      scale_fill_manual(values = HOME_COLS, labels = HOME_LAB, name = "Home community", drop = FALSE) +
+      scale_fill_manual(values = HOME_COLS, labels = HOME_LAB, name = "Most active outside the forum", drop = TRUE) +
       scale_shape_manual(values = c("regular" = 21, "occasional" = 22, "one-off" = 24), labels = TIER_LAB, name = NULL) +
       scale_size(trans = "log10", range = c(0.8, 6), name = "Posts and comments\nin the forum") +
-      guides(fill = guide_legend(override.aes = list(shape = 21, size = 4)), shape = guide_legend(override.aes = list(size = 3, fill = "grey50"))) +
+      guides(fill = guide_legend(override.aes = list(shape = 21, size = 4)), shape = guide_legend(override.aes = list(size = 3, fill = "grey50")),
+             size = guide_legend(override.aes = list(shape = 21, fill = "grey60"))) +
       labs(title = sprintf("r/%s: a random sample of commenters, %s", f, q),
            subtitle = sprintf("%d sampled commenters with at least one tie among them (%d without); ties = comments in the same threads", vcount(g), iso),
            caption = cap(paste("Each point is one pseudonymous user; no users are identified.", SOURCE))) +
