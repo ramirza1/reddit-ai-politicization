@@ -223,13 +223,15 @@ known factions), the factions here are users' **home communities** and the share
 same thread.
 
 - **Home community**, per user, forum and quarter: the community group where the user posted and commented most that
-  quarter outside the forum, among the 150 subreddits. The forum itself never counts, so the AI groups mean other AI
-  communities, split by stance using the sample's community types: AI-critical (r/antiai, r/aislop, r/BetterOffline,
-  r/AIBubble, r/ArtistHate, r/isthisAI, r/ControlProblem), AI debate (r/aiwars), pro-AI (r/accelerate,
-  r/DefendingAIArt), and AI products and tools (the rest). Politics types are combined; AskReddit counts only when it
-  is the user's only other community, since its size would otherwise make it most people's home. Users with no other
-  activity in the sample are "no other activity in the sample". The second community and whether the user is a regular
-  in 2+ types are kept.
+  quarter outside the forum, among the 150 subreddits. The forum itself never counts, so "AI communities" means other
+  AI communities; the single AI subreddit each user is most active in is also kept, and the sociograms name the
+  counterpart forum (r/accelerate for r/antiai and vice versa) and the three most common AI homes, grouping the rest as
+  "other AI subreddits". Politics types are combined; AskReddit counts only when it is the user's only other
+  community, since its size would otherwise make it most people's home. Users with no other activity in the sample are
+  "no other activity in the sample". The second community and whether the user is a regular in 2+ types are kept.
+- **Main community:** for each user and quarter, the share of their posts and comments in the sample that are in the
+  forum (1 = only here). The share of each tier doing most of their posting there (over half) is a direct measure of
+  whether the forum is a community in its own right or a place people visit from elsewhere.
 - **Nodes and ties:** every commenter in the forum that quarter (all tiers), so occasional and one-off participants,
   the people most likely to bring concerns from elsewhere, are included. Each thread adds 1/(n-1) to every pair of
   its n commenters. Because the measures are computed from each thread's composition, no thread cap or minimum of
