@@ -220,7 +220,7 @@ if (!is.null(cp) && nrow(cp)) {
   d <- cp |> group_by(forum, month, home) |> summarise(share = sum(share_of_users), .groups = "drop") |>
     mutate(date = as.Date(paste0(month, "-01")), forum = factor(paste0("r/", forum), levels = names(FORUM_COLS)))
   cols <- c("AI communities" = "#882255", HOME_BASE_COLS, setNames("#F0F0F0", NO_TABLES))
-  cols <- cols[!names(cols) %in% c("Politics: left", "Politics: right", "Politics: general")]
+  cols <- cols[!names(cols) %in% c("Politics: left", "Politics: right", "Politics: non-partisan")]
   d$home <- factor(d$home, levels = names(cols))
   p <- ggplot(d, aes(date, share, fill = home)) + geom_col(width = 25) + facet_wrap(~forum, nrow = 1) +
     geom_vline(data = EVENTS, aes(xintercept = date), colour = "grey20", linetype = 2) +

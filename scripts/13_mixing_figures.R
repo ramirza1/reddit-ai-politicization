@@ -21,7 +21,7 @@
 #
 # --split-politics (after 12_mixing.py --split-politics): the same figures with Politics split into left, right and
 # general, read from outputs/mixing_politics/, plus
-#   P1  partisans in each forum: share of commenters whose home is left, right or general politics, by quarter
+#   P1  partisans in each forum: share of commenters whose home is partisan left, partisan right or non-partisan politics
 #   P2  where political users post: their posts and comments in the forum vs in political subreddits, by lean
 #   P3  do left and right meet? Left-right ties in each forum's threads, observed vs expected, by quarter
 #   P4  (both modes) do r/technology commenters whose home is political or state and local also post in partisan
@@ -50,7 +50,7 @@ dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
 FORUMS <- c("antiai", "technology", "accelerate")
 ONLY <- "No other activity in the sample"
-POL_SPLIT <- c("Politics: left", "Politics: right", "Politics: general")
+POL_SPLIT <- c("Politics: left", "Politics: right", "Politics: non-partisan")
 HOME_COLS <- c("AI communities" = "#882255", HOME_BASE_COLS)
 HOME_COLS <- if (split_pol) HOME_COLS[names(HOME_COLS) != "Politics"] else HOME_COLS[!names(HOME_COLS) %in% POL_SPLIT]
 HOME_LAB <- setNames(names(HOME_COLS), names(HOME_COLS))
@@ -271,9 +271,9 @@ if (split_pol) {
         facet_wrap(~forum, nrow = 1, scales = "free_x") + x_quarters() +
         scale_y_continuous(labels = percent, limits = c(0, NA)) + scale_colour_manual(values = LEAN_COLS, name = NULL) +
         labs(title = "Partisans in each forum",
-             subtitle = "Share of each forum's commenters whose home community (most active outside the forum) is left, right or general political subreddits",
+             subtitle = "Share of each forum's commenters whose home community (most active outside the forum) is partisan left, partisan right or non-partisan political subreddits",
              x = NULL, y = "Share of commenters",
-             caption = cap(paste(SOURCE, "Left: partisan and ideological left, and labour (r/antiwork). Right: partisan and ideological right (incl. r/Libertarian). General: general political, ideological debate, cross-partisan Q&A. Cells under 10 users left out."))) +
+             caption = cap(paste(SOURCE, "Partisan left: r/democrats, r/Liberal, r/progressive. Partisan right: r/Conservative, r/Republican. Non-partisan: every other political subreddit (general, ideological incl. r/antiwork and r/Libertarian, debate, cross-partisan Q&A). Cells under 10 users left out."))) +
         theme_memo() + theme(legend.position = "top", panel.spacing = unit(16, "pt"), axis.text.x = element_text(size = 7))
       save_fig(p, "P1_partisans_by_forum", w = 12, h = 5, data = d |> select(-date))
     }

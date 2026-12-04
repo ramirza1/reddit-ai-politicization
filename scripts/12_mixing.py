@@ -40,10 +40,12 @@ meeting in the same threads, not just being very active.
      <forum>_<quarter>_regulars_home.csv.gz   every regular's home community and E-I, for 10_key_actors.R
      <forum>_users.parquet  every commenter's home community, tier, activity and E-I, all quarters
 
---split-politics: the same, with Politics split by lean (from community_type in subreddits.csv):
-     Politics: left     partisan (left), ideological (left), ideological / labor
-     Politics: right    partisan (right), ideological (right)
-     Politics: general  general political, ideological debate, cross-partisan Q&A
+--split-politics: the same, with Politics split into partisan and non-partisan (community_type in subreddits.csv).
+   Only the partisan subreddits count as left or right: the question is partisan sorting, not ideology.
+     Politics: left           partisan (left): r/democrats, r/Liberal, r/progressive
+     Politics: right          partisan (right): r/Conservative, r/Republican
+     Politics: non-partisan   every other political subreddit: general, ideological (left, right, labour),
+                              ideological debate, cross-partisan Q&A
    Written to <outputs_root>/mixing_politics/ and <work_root>/networks/mixing_politics/, so the main run is kept.
    Also writes politics_activity.csv: for users whose home is political, by forum, quarter, lean and tier, how
    their posting and commenting splits between the forum and political subreddits (medians and shares).
@@ -78,10 +80,9 @@ ASK = "AskReddit"
 ONLY = "No other activity in the sample"
 AI = "AI communities"
 HOMES = [AI, "Politics", "Tech", "Work and creative", "Environment", "State and local", ASK, "Other", ONLY]
-LEANS = ["Politics: left", "Politics: right", "Politics: general"]
+LEANS = ["Politics: left", "Politics: right", "Politics: non-partisan"]
 HOMES_SPLIT = [AI, *LEANS, *HOMES[2:]]
-LEAN_OF = {"Partisan (left)": LEANS[0], "Ideological (left)": LEANS[0], "Ideological / labor": LEANS[0],
-           "Partisan (right)": LEANS[1], "Ideological (right)": LEANS[1]}      # every other political type: general
+LEAN_OF = {"Partisan (left)": LEANS[0], "Partisan (right)": LEANS[1]}   # every other political type: non-partisan
 TIERS = ["one-off", "occasional", "regular"]
 PARTISAN = {"Partisan (left)": "left", "Partisan (right)": "right"}
 PROFILE = ["Partisan left and right", "Partisan left only", "Partisan right only", "Other political only",
@@ -196,7 +197,7 @@ def main() -> None:
     ap.add_argument("--min-cell", type=int, default=10)
     ap.add_argument("--seed", type=int, default=7847)
     ap.add_argument("--split-politics", action="store_true",
-                    help="split the Politics home by lean (left, right, general); writes to mixing_politics/")
+                    help="split the Politics home into partisan left, partisan right and non-partisan; writes to mixing_politics/")
     ap.add_argument("--config")
     args = ap.parse_args()
     global HOMES

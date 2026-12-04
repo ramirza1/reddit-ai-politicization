@@ -290,10 +290,22 @@ consolidated (more of their participants mainly or only there, a denser core) or
 
 ## 7d. `12_mixing.py --split-politics`: partisans in r/technology
 
-The home-community sociograms show many r/technology participants whose home is political. With `--split-politics`,
-12 splits that group by lean, from `community_type` in `config/subreddits.csv`: **left** (partisan left, ideological
-left, ideological / labour), **right** (partisan right, ideological right, including r/Libertarian) and **general**
-(general political, ideological debate, cross-partisan Q&A). Every 12 measure is then available by lean, written to
+The home-community sociograms show many r/technology participants whose home is political. The question here is
+**partisan sorting**, not ideology, so with `--split-politics` 12 splits that group into **partisan left**
+(r/democrats, r/Liberal, r/progressive), **partisan right** (r/Conservative, r/Republican) and **non-partisan** (every
+other political subreddit: general, ideological left and right including r/antiwork and r/Libertarian, ideological
+debate, cross-partisan Q&A), from `community_type` in `config/subreddits.csv`. r/antiwork stays a political
+(ideological / labour) community in the codebook; it is non-partisan here. (Before 4 Dec 2026 the split counted
+ideological subreddits as left or right, and r/antiwork, the main home of the "left" group, drove the apparent
+decline of the left in r/technology.)
+
+First results point to little partisan sorting: political participants in the AI forums mostly come from general
+and ideological communities, and few post in partisan subreddits. This fits a reading in which AI has become
+political through grassroots communities without becoming partisan, and Baldassarri's (2025) structural critique of
+partisanship as a "mega-identity": people hold many, partly contradictory affiliations that do not flatten into two
+camps, and binary measures overstate the divide. Reference: Baldassarri, D. (2025). We are Many: A Structural
+Critique of Partisan Identities (and Identity Politics). *Sociologica*, 19(2), 51-65.
+https://doi.org/10.6092/issn.1971-8853/21583 Every 12 measure is then available by lean, written to
 `mixing_politics/` so the main run is kept, plus `politics_activity.csv`: for users whose home is political, how
 their posts and comments split between the forum and political subreddits. 13 with `--split-politics` adds P1
 (partisans' share of each forum's commenters by quarter), P2 (forum vs political subreddits) and P3 (left-right ties
