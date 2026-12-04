@@ -268,7 +268,8 @@ consolidated (more of their participants mainly or only there, a denser core) or
 - **Daily series** from 1 July: people posting or commenting, first-timers (first post or comment ever in the forum),
   and the share of activity by people who joined in the last 30 days, with the same days a year earlier (shifted 364
   days, same weekdays); both dates marked.
-- **Monthly measures** for the last four complete months and the same months a year earlier. Each user-month is
+- **Monthly measures** for every complete month from June 2025 (so July-October of both years, and the year in
+  between). Each user-month is
   *new this month*, *joined in the previous 3 months* or *earlier*. Measures: share new and their share of
   activity; **consolidation**: share of users for whom the forum is over half (mainly here) or all (only here) of
   their posts and comments in the sample over the three months up to the month, and the home-community composition;
@@ -276,8 +277,14 @@ consolidated (more of their participants mainly or only there, a denser core) or
   degree, density, largest component, clustering); mixing by status and by home (12's method). Home communities and
   the main-community share come from 02's user_month tables over the three months up to each month, the same rule in
   both years.
-- **Sociograms** use the same rule every month (the 150 active users with most ties plus a random sample, 300 in
-  all), 2025 above 2026, coloured by status, home community and main community.
+- **Sociograms** use the same rule in every panel (the 150 active users with most ties plus a random sample, 300 in
+  all), coloured by status: by quarter from 2025Q2 then the latest month (r/antiai and r/accelerate, the forums 14
+  also runs by quarter), and by month from June 2025; by main community, 2025 above 2026 for the months in both
+  years. A fixed-size sample from a larger forum looks looser, so read the spread with the network measures in
+  `monthly.csv` (mean ties, largest component).
+- **Figures:** Y1a-c (one measure each, three forums on one scale), Y4 quarterly and monthly, Y4c, Y5 (home
+  composition every month). The monthly measures are a table (`Y2_monthly_table.csv`, 2025 and 2026 side by side).
+  Nothing in Y1 changes visibly at the first reports or the announcement; the forums follow their own trends.
 - **Caveats:** readers who never comment are invisible, and a recommendation feed may mostly add readers; a month or
   two of possible overlap with a test is short.
 
@@ -297,8 +304,10 @@ Both runs of 12 also write `political_profile.csv`, the direct answer to "do peo
 state and local post in partisan subreddits?": for each forum, quarter, home community and tier, how many users
 also posted or commented that quarter in partisan left subreddits (r/democrats, r/Liberal, r/progressive), partisan
 right (r/Conservative, r/Republican), both, only other political subreddits (general, ideological, debate, labour,
-cross-partisan Q&A), or none. 13 draws it as P4 for the latest full quarter and the same quarter a year earlier, for
-the Politics and State and local homes, with Tech for comparison.
+cross-partisan Q&A), or none. `political_subreddits.csv` names the subreddits: for the same users, the share who posted
+or commented in each political subreddit (with its community type). 13 draws P4 (the profile) and P4b (the named
+subreddits) for r/technology (`--p4-forum` to change), the latest full quarter, for the Politics and State and local
+homes with Tech for comparison.
 
 ## 7e. `16_broker_emotion.py`: do brokers calm or heat up threads?
 
@@ -314,9 +323,26 @@ emotion analysis. Groups, per forum and quarter: brokers and the "central among 
   intensity down, unity up), against the same change after other regulars' entries;
 - **replies:** tone of direct replies to members' comments, and how closely reply valence follows the parent's.
 
+- **emotion network:** the quarter's co-participation network (users with 3+ comments, ties = 2+ shared threads,
+  fractional weights), each user scored by the mean valence (and intensity) of their own comments. All users are
+  kept whatever their number of comments: one angry comment among three is part of how that user took part.
+  **Emotional assortativity** is the weighted correlation of tied users' scores, against the same with scores shuffled
+  across users (the chance level is not exactly 0 in a finite network). **Neighbour spread** is the weighted SD of the
+  scores of the people each user shares threads with: brokers who bridge emotionally different people should have a
+  higher spread than other regulars. In the spirit of Goldenberg and colleagues' collective measures, at the level of
+  who meets whom.
+
+Figures, one panel per forum and the same scale in every panel: E1 (group mean valence of own comments), E1b (shares
+of negative and positive comments), E3 (valence of replies received), E4 sociogram coloured by valence with key actors
+marked and the network numbers on each panel, E4b by intensity. The entry change is a table (key actors minus other
+regulars, with bootstrap intervals): the changes are near zero.
+
 Valence is VADER's compound score (-1 to 1; Hutto and Gilbert 2014) as a **placeholder**: intensity is |valence|,
-and neither is arousal. When the LLM ratings exist, `--scores` takes a file of comment id and valence (and intensity)
-instead. The entry comparison is descriptive: key actors choose which threads to join and when.
+and neither is arousal. VADER scores word-list tone, not stance toward AI, and many comments score 0, so group means
+sit close to 0 and r/antiai and r/technology look alike; |valence| also rises with comment length. When the LLM
+ratings exist, `--scores` takes a file of comment id and valence (and intensity) instead. The broker intervals are
+wide mainly because there are few brokers; better coding will not narrow them much, pooling quarters would. The entry
+comparison is descriptive: key actors choose which threads to join and when.
 
 ## 8. Validation and robustness
 

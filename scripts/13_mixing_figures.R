@@ -24,9 +24,9 @@
 #   P1  partisans in each forum: share of commenters whose home is left, right or general politics, by quarter
 #   P2  where political users post: their posts and comments in the forum vs in political subreddits, by lean
 #   P3  do left and right meet? Left-right ties in each forum's threads, observed vs expected, by quarter
-#   P4  (both modes) do people whose home is political or state and local also post in partisan subreddits?
-#       Partisan left / right / both / other political only / none, by home community, for the latest full quarter
-#       and the same quarter a year earlier
+#   P4  (both modes) do r/technology commenters whose home is political or state and local also post in partisan
+#       subreddits? Partisan left / right / both / other political only / none, latest full quarter (--p4-forum to
+#       change the forum); P4b the same users: which political subreddits, by name
 #
 # Aggregate tables come from outputs/mixing/; the sociogram samples (pseudonymous) from work_root/networks/mixing/.
 # Figures go to outputs/figures/mixing/<run id>/ with a data CSV for each (none for the sociograms).
@@ -139,18 +139,23 @@ for (f in FORUMS) {
       d <- ei |> filter(forum == f, quarter %in% q) |> left_join(a, by = "home") |>
         mutate(expected = 1 - a, home = factor(home, levels = rev(names(HOME_COLS))),
                tier = factor(tier, levels = names(TIER_LAB)))
+      EXP_LAB <- "Expected if people met regardless of home community"
       p <- ggplot(d, aes(external_share, home)) +
-        geom_segment(aes(x = expected, xend = external_share, yend = home), colour = "grey70") +
-        geom_point(aes(x = expected), shape = 124, size = 5, colour = "grey30") +
+        geom_segment(aes(x = expected, xend = external_share, yend = home), colour = "grey75") +
+        geom_point(aes(x = expected, shape = EXP_LAB), size = 6, colour = "#CC3311") +
         geom_point(aes(colour = tier), size = 2.8) +
         scale_colour_manual(values = c("one-off" = "#AAAAAA", "occasional" = "#88CCEE", "regular" = "#1F4E79"),
-                            labels = TIER_LAB, name = NULL) +
+                            labels = TIER_LAB, name = "Observed:") +
+        scale_shape_manual(values = setNames(124, EXP_LAB), name = NULL) +
+        guides(colour = guide_legend(order = 1), shape = guide_legend(order = 2)) +
         scale_y_discrete(labels = HOME_LAB) + scale_x_continuous(labels = percent, limits = c(0, 1)) +
         labs(title = sprintf("How far %s commenters' ties reach beyond their own community, %s", F, q),
-             subtitle = "Dots: share of each group's tie weight that is with other home communities. Bar: expected if people met at random",
+             subtitle = paste("Dots: of all the tie weight a group's members have in the forum's threads, the share that is with people from other home communities.",
+                              "Red bar: the share expected if people met regardless of home community (1 minus the group's share of all tie weight).",
+                              "Dot left of the bar: the group meets its own community more than chance would give.", sep = "\n"),
              x = "Share of ties with other communities", y = NULL, caption = cap(SOURCE)) +
         theme_memo(10) + theme(legend.position = "bottom")
-      save_fig(p, paste0("X4_external_ties_", f), w = 10, h = 5.5, data = d |> select(home, tier, users, external_share, expected, mean_ei))
+      save_fig(p, paste0("X4_external_ties_", f), w = 10.5, h = 6.2, data = d |> select(home, tier, users, external_share, expected, mean_ei))
     }
   }
   # ---- X5 thread mix by flair
@@ -309,33 +314,60 @@ if (split_pol) {
     }
   }
 }
-# ---- P4: political profile by home community
-pr <- rd("political_profile.csv")
+# ---- P4: political profile by home community, one forum (--p4-forum, default r/technology), latest full quarter
+#      P4b: the same users, which political subreddits they post or comment in, by name
+p4f <- if ("--p4-forum" %in% args) args[match("--p4-forum", args) + 1] else "technology"
+pr <- rd("political_profile.csv"); ps <- rd("political_subreddits.csv")
+focus <- if (split_pol) c(POL_SPLIT, "State and local") else c("Politics", "State and local")
 if (!is.null(pr)) {
   PROFILE <- c("Partisan left and right", "Partisan left only", "Partisan right only", "Other political only",
                "No political subreddits")
   PROF_COLS <- setNames(c("#7B3294", "#4393C3", "#B2182B", "#1F4E79", "#DDDDDD"), PROFILE)
-  focus <- c("Politics", "Politics: left", "Politics: right", "Politics: general", "State and local")
+  pr <- pr |> filter(tolower(forum) == tolower(p4f))
   lastq <- pr |> filter(!quarter %in% PARTIAL, home %in% focus) |> pull(quarter) |> unique() |> sort() |> tail(1)
   if (length(lastq)) {
-    yr_before <- paste0(as.integer(substr(lastq, 1, 4)) - 1, substr(lastq, 5, 6))
-    d <- pr |> filter(tier == "all", quarter %in% c(yr_before, lastq), home %in% focus | home == "Tech") |>
+    d <- pr |> filter(tier == "all", quarter %in% lastq, home %in% c(focus, "Tech")) |>
       select(forum, quarter, home, users, all_of(paste0(PROFILE, " (share)"))) |>
       pivot_longer(all_of(paste0(PROFILE, " (share)")), names_to = "profile", values_to = "share") |>
       mutate(profile = factor(sub(" \\(share\\)$", "", profile), levels = rev(PROFILE)),
-             home = factor(home, levels = rev(intersect(c(focus, "Tech"), unique(home)))),
-             forum = factor(paste0("r/", forum), levels = paste0("r/", FORUMS)))
+             home = factor(home, levels = rev(intersect(c(focus, "Tech"), unique(home)))))
     if (nrow(d)) {
       p <- ggplot(d, aes(share, home, fill = profile)) + geom_col(width = 0.7) +
-        facet_grid(quarter ~ forum) + scale_x_continuous(labels = percent, expand = c(0, 0)) +
+        geom_text(data = distinct(d, home, users), aes(x = 1.01, y = home, label = paste0("n = ", comma(users))),
+                  inherit.aes = FALSE, hjust = 0, size = 3, colour = "grey35") +
+        scale_x_continuous(labels = percent, expand = c(0, 0), limits = c(0, 1.12), breaks = seq(0, 1, 0.25)) +
         scale_fill_manual(values = PROF_COLS, breaks = PROFILE, name = NULL) +
-        labs(title = "Do people whose home is political or local also post in partisan subreddits?",
-             subtitle = sprintf("Commenters in each forum by home community (most active outside the forum): their posting in partisan subreddits the same quarter. %s vs %s; Tech for comparison", yr_before, lastq),
+        labs(title = sprintf("Do r/%s commenters whose home is political or local also post in partisan subreddits? %s", p4f, lastq),
+             subtitle = "Commenters by home community (most active outside the forum): their posting in partisan subreddits the same quarter. Tech for comparison",
              x = "Share of the forum's commenters with that home", y = NULL,
              caption = cap(paste(SOURCE, "Partisan left: r/democrats, r/Liberal, r/progressive. Partisan right: r/Conservative, r/Republican. Other political: general, ideological, debate, labour and cross-partisan Q&A subreddits. Homes with under 10 users left out."))) +
-        theme_memo() + theme(legend.position = "top", panel.spacing = unit(14, "pt")) +
-        guides(fill = guide_legend(nrow = 1))
-      save_fig(p, "P4_political_profile", w = 13, h = 6, data = d)
+        theme_memo() + theme(legend.position = "top") + guides(fill = guide_legend(nrow = 1))
+      save_fig(p, paste0("P4_political_profile_", p4f), w = 11, h = 4.2, data = d)
+    }
+    if (!is.null(ps)) {
+      homes3 <- head(intersect(c(focus, "Tech"), unique(ps$home[tolower(ps$forum) == tolower(p4f) & ps$quarter == lastq])), 3)
+      LEAN3 <- c("Partisan left" = "#4393C3", "Partisan right" = "#B2182B", "Other political" = "#1F4E79")
+      d <- ps |> filter(tolower(forum) == tolower(p4f), quarter == lastq, home %in% homes3) |>
+        group_by(home) |> slice_max(share, n = 12, with_ties = FALSE) |> ungroup() |>
+        mutate(lean = factor(c(left = "Partisan left", right = "Partisan right", other = "Other political")[partisan],
+                             levels = names(LEAN3)),
+               home_lab = factor(sprintf("Home: %s (n = %s)", home, comma(users)),
+                                 levels = unique(sprintf("Home: %s (n = %s)", home, comma(users))[order(match(home, homes3))])),
+               key = reorder(paste(home, subreddit, sep = "||"), share))
+      if (nrow(d)) {
+        p <- ggplot(d, aes(share, key, fill = lean)) + geom_col(width = 0.7) +
+          facet_wrap(~home_lab, nrow = 1, scales = "free_y") +
+          scale_y_discrete(labels = function(x) paste0("r/", sub("^.*\\|\\|", "", x))) +
+          scale_x_continuous(labels = percent, expand = expansion(mult = c(0, 0.05))) +
+          scale_fill_manual(values = LEAN3, drop = FALSE, name = NULL) +
+          labs(title = sprintf("Which political subreddits r/%s commenters also post in, %s", p4f, lastq),
+               subtitle = "Share of the forum's commenters with each home community who posted or commented in each political subreddit that quarter (up to 12 per panel)",
+               x = "Share of the group", y = NULL,
+               caption = cap(paste(SOURCE, "A user can post in several subreddits, so shares do not add up. Subreddits with under 10 of the group's users left out."))) +
+          theme_memo() + theme(legend.position = "top", panel.spacing = unit(18, "pt"))
+        save_fig(p, paste0("P4b_political_subreddits_", p4f), w = 13, h = 5.2,
+                 data = d |> select(forum, quarter, home, users, subreddit, community_type, partisan, users_there, share))
+      }
     }
   }
 }

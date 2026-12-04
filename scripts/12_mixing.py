@@ -54,6 +54,8 @@ ones to read), by forum, quarter and tier, whether they also post or comment in 
    Partisan left only, Partisan right only
    Other political only      general, ideological, debate, labour and cross-partisan Q&A subreddits, no partisan ones
    No political subreddits
+and political_subreddits.csv: the same users, by forum, quarter and home community, with the share who posted or
+commented in each political subreddit, named (with its community type); subreddits with under --min-cell users left out.
 """
 from __future__ import annotations
 
@@ -242,7 +244,11 @@ def main() -> None:
     # political subreddits by type: partisan left / partisan right / other political
     ptype = {norm_sub(r["subreddit"]): PARTISAN.get(r.get("community_type", ""), "other")
              for r in rows if r.get("category", "") in POLITICS}
+    ctype = {norm_sub(r["subreddit"]): r.get("community_type", "") or r.get("category", "") for r in rows
+             if r.get("category", "") in POLITICS}
     pol_all = allo[allo["sub"].isin(list(ptype))].assign(pt=lambda x: x["sub"].map(ptype))
+    pol_long = pol_all[["uid", "quarter", "sub"]].drop_duplicates()        # who posted where, for political_subreddits.csv
+    psub_rows = []
     pol_all = (pol_all.pivot_table(index=["uid", "quarter"], columns="pt", values="items", aggfunc="sum", fill_value=0)
                .reindex(columns=["left", "right", "other"], fill_value=0).reset_index()) if len(pol_all) else None
     prof_rows = []
@@ -297,6 +303,19 @@ def main() -> None:
             g["quarter"] = g.quarter.map(quarter_label)
             g.insert(0, "forum", name[s])
             prof_rows.append(g)
+        # the same users: which political subreddits, by name (each user counted once per subreddit)
+        if len(pol_long):
+            x = f[["uid", "quarter", "home"]].merge(pol_long, on=["uid", "quarter"])
+            if len(x):
+                g = x.groupby(["quarter", "home", "sub"]).uid.nunique().rename("users_there").reset_index()
+                g = g.merge(f.groupby(["quarter", "home"]).uid.size().rename("users").reset_index(), on=["quarter", "home"])
+                g["share"] = (g.users_there / g.users).round(4)
+                g["subreddit"] = g["sub"].map(lambda v: name.get(v, v))
+                g["community_type"] = g["sub"].map(ctype)
+                g["partisan"] = g["sub"].map(ptype)
+                g["quarter"] = g.quarter.map(quarter_label)
+                g.insert(0, "forum", name[s])
+                psub_rows.append(g.drop(columns="sub"))
         ut = read_with_uids(users / "user_thread" / f"{s}.parquet", ["user", "thread", "comments", "first_month"])
         ut["fm"] = month_int(ut.first_month)
         tm = ut.groupby("thread").fm.min()
@@ -449,6 +468,12 @@ def main() -> None:
             pr[c_ + " (share)"] = (pr[c_] / pr.users).round(4)
             pr[c_] = pr[c_].astype(float).where(pr[c_] >= k)
         pr.to_csv(out / "political_profile.csv", index=False)
+    if psub_rows:
+        ps = pd.concat(psub_rows, ignore_index=True)
+        ps = ps[(ps.users >= k) & (ps.users_there >= k)]          # cells under the minimum left out
+        ps = ps[["forum", "quarter", "home", "users", "subreddit", "community_type", "partisan", "users_there", "share"]]
+        ps.sort_values(["forum", "quarter", "home", "share"], ascending=[True, True, True, False]).to_csv(
+            out / "political_subreddits.csv", index=False)
     if th_rows:
         pd.concat(th_rows, ignore_index=True).to_csv(out / "thread_mix.csv", index=False)
     info = {"started": started.isoformat(timespec="seconds"), "finished": datetime.now().isoformat(timespec="seconds"),
