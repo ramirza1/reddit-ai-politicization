@@ -1,11 +1,13 @@
 """Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
 
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
-    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 12 study subreddits, pooled
+    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 16 study subreddits, pooled
+    python scripts/09_topics.py --set memo12 --mode pooled  # the 12 subreddits of the November runs (label pooled_memo12)
     python scripts/09_topics.py                             # final run with all-mpnet-base-v2 (about 5x slower on a CPU)
     python scripts/09_topics.py --subreddits antiai --mode per-subreddit   # one community
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
     python scripts/09_topics.py --k-pooled 12 --k-sub 8     # rerun with chosen k (embeddings are cached)
+    python scripts/09_topics.py --periods years             # topics by year: cells and shares per calendar year
 
 Discovery step of a discover-then-measure design (Egami et al. 2022): the topics found here become
 a draft codebook (codebook_draft.csv) for the classifier that measures them later, on the other half
@@ -17,8 +19,8 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
      Nov 2021 to Oct 2026. Quoted lines, links and markup removed; at least --min-words words; exact
      duplicates (copypasta, bots) dropped. Each text is flagged has_issue (any issue in
      config/issues.csv) and general_only (matched only general AI terms such as "AI").
-  2. Samples, drawn at random within each subreddit x period cell (periods: before ChatGPT,
-     Dec 2022-2024, 2025, Jan-Oct 2026):
+  2. Samples, drawn at random within each subreddit x period cell (--periods phases: before ChatGPT,
+     Dec 2022-2024, 2025, Jan-Oct 2026; --periods years: before ChatGPT, Dec 2022-2023, 2024, 2025, 2026):
        per subreddit: up to --per-cell texts per period, one model per subreddit;
        pooled: up to --balanced texts per subreddit and period, one model across all of them, so
        r/ChatGPT's volume does not swamp r/Conservative's.
@@ -79,12 +81,30 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 sys.path.insert(0, str(Path(__file__).parent))
 _issues = __import__("06_issue_counts")          # reuse the issue list loader
 
-# The 12 study subreddits (Nov 2026): AI communities, technology, work, the political left and right, two local
+# The 12 study subreddits of the November 2026 runs: AI communities, technology, work, the political left and right,
+# two local
 MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "LateStageCapitalism", "politics",
              "democrats", "Conservative", "Virginia", "wisconsin"]
+# Added Dec 2026: a general-purpose forum (r/AskReddit), environment as a topic not yet covered (r/environment,
+# r/climate), and a negatively valenced careers community (r/recruitinghell) to set against r/jobs, as r/antiai is set
+# against r/technology: negative vs neutral issue communities. Whether each is negative is measured (each
+# community's baseline tone), not assumed.
+ADDED_SUBS = ["AskReddit", "environment", "climate", "recruitinghell"]
+STUDY_SUBS = MEMO_SUBS + ADDED_SUBS
+SUB_SETS = {"study": STUDY_SUBS, "memo12": MEMO_SUBS}
+# Contrasts the added communities are for (used in docs and figures; shares are compared within each pair)
+VALENCE_CONTRASTS = {"careers": ("jobs", "recruitinghell"), "tech": ("technology", "antiai"),
+                     "environment": ("environment", "climate")}
 K_MAX = 15            # above this the topics get too fine to read and name (the k sweep still reports any k given)
-PERIODS = [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
-           ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")]
+PERIOD_SETS = {
+    # the first pass (advisor deck, 20 Nov): four phases
+    "phases": [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2024", "2022-12", "2024-12"),
+               ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")],
+    # topics by year (advisor feedback, 23 Nov): the year before ChatGPT, then calendar years
+    "years": [("before ChatGPT", "2021-11", "2022-11"), ("Dec 2022-2023", "2022-12", "2023-12"),
+              ("2024", "2024-01", "2024-12"), ("2025", "2025-01", "2025-12"), ("2026 (Jan-Oct)", "2026-01", "2026-10")],
+}
+PERIODS = PERIOD_SETS["phases"]          # set from --periods in main()
 
 # Stopwords for topic labels only: embeddings see the full cleaned text, where function words carry
 # meaning. Labels use scikit-learn's English list, plus the Snowball list (quanteda's stopwords("english")),
@@ -657,7 +677,9 @@ def git_version() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--subreddits", nargs="+", default=MEMO_SUBS)
+    ap.add_argument("--subreddits", nargs="+", help="default: --set")
+    ap.add_argument("--set", choices=list(SUB_SETS), default="study",
+                    help="study: the 16 study subreddits (default); memo12: the 12 of the November runs")
     ap.add_argument("--mode", choices=["both", "pooled", "per-subreddit"], default="both")
     ap.add_argument("--subset", choices=["all", "no_issue", "general_only"], default="all",
                     help="no_issue: only AI matches mentioning no issue; general_only: only those matching general AI terms")
@@ -678,9 +700,14 @@ def main() -> None:
     ap.add_argument("--no-hdbscan", action="store_true")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--quick", action="store_true", help="small test: 300 per cell, 150 pooled, short k sweeps")
+    ap.add_argument("--periods", choices=list(PERIOD_SETS), default="phases",
+                    help="cells for sampling and shares: phases (4, as in the first pass) or years (5: before ChatGPT, "
+                         "Dec 2022-2023, 2024, 2025, 2026)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--config")
     args = ap.parse_args()
+    global PERIODS
+    PERIODS = PERIOD_SETS[args.periods]
     if args.quick:
         args.per_cell, args.balanced = 300, 150
         args.k_sweep, args.k_sub_sweep, args.k_pooled, args.k_sub = [8, 12], [4, 6], [12], [6]
@@ -693,18 +720,22 @@ def main() -> None:
                  f"use) and there are no word clouds. Run: pip install {' '.join(missing)}")
     if args.label:
         label = args.label
-    elif args.subreddits == MEMO_SUBS:
+    elif args.subreddits is None:
         label = {"both": "all", "pooled": "pooled", "per-subreddit": "per_subreddit"}[args.mode]
+        label += "" if args.set == "study" else f"_{args.set}"
     else:
         names = [norm_sub(x) for x in args.subreddits]
         label = "_".join(names) if len(names) <= 3 else f"{len(names)}_subreddits"
         label = label if args.mode == "both" else f"{label}_{args.mode.replace('-', '_')}"
     if args.subset != "all":
         label += f"_{args.subset}"
+    if args.periods != "phases" and not args.label:
+        label += f"_{args.periods}"
 
     started = datetime.now()
     cfg = load_paths(args.config)
     work = cfg["work_root"]
+    args.subreddits = args.subreddits or SUB_SETS[args.set]
     subs = load_subreddits(only=args.subreddits)
     print(f"Loading AI texts for {len(subs)} subreddits ...")
     df, stats = load_texts(work / "ai_texts", subs, args.min_words)
@@ -762,7 +793,7 @@ def main() -> None:
         "run_id": run_dir.name, "label": label, "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
         "code_version": git_version(), "embedding_model": args.model, "settings": vars(args),
-        "periods": PERIODS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
+        "periods": PERIODS, "valence_contrasts": VALENCE_CONTRASTS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
         "cells": {f"{s}|{p}": int(v) for (s, p), v in per_sub.groupby(["subreddit", "period"]).size().items()},
     }, indent=2, default=str))
 

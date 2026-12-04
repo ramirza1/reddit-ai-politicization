@@ -66,6 +66,7 @@ def main() -> None:
         comment(4, "antiai", FEB, "p7", "[removed]"),
         comment(5, "antiai", FEB, "p7", ("x " * 400) + "ai bros again"),          # lowercase ai, match past 600 chars
         comment(6, "antiai", FEB, "p7", "clankers everywhere"),                   # a new (watch) term alone
+        comment(7, "antiai", FEB, "p7", "Your post about AI was removed", author="AutoModerator"),  # bot: left out
     ])
     write(derived, "Conservative", "submissions", [post(10, "Conservative", JAN, "Tax policy")])
     write(derived, "Conservative", "comments", [
@@ -78,13 +79,14 @@ def main() -> None:
     base = tmp / "work" / "ai_filter"
     s = pd.read_parquet(base / "flags" / "antiai_submissions.parquet").set_index("id")
     c = pd.read_parquet(base / "flags" / "antiai_comments.parquet").set_index("id")
-    assert s.ai.to_dict() == {"p1": True, "p2": False, "p3": True, "p4": False, "p5": False, "p6": False,
-                              "p7": False}, s.ai
+    assert s.ai.to_dict() == {"p1": True, "p2": False, "p3": True, "p5": False, "p6": False,
+                              "p7": False}, s.ai                                # p4 (AutoModerator) left out
     assert s.loc["p5", "data_centre"] and not s.loc["p5", "ai"]
     assert s.loc["p6", "removed"] and s.loc["p1", "terms"] == "AI" and s.loc["p3", "terms"] == "Claude", s.terms
     assert c.loc["c1", "in_ai_thread"] and not c.loc["c1", "ai"]
     assert c.loc["c2", "ai"] and not c.loc["c2", "in_ai_thread"] and c.loc["c2", "terms"] == "ChatGPT*"
-    assert not c.loc["c3", "ai"] and c.loc["c4", "removed"] and c.loc["c5", "ai"]
+    assert "c3" not in c.index and "c7" not in c.index, "bot comments are left out of the flags"
+    assert c.loc["c4", "removed"] and c.loc["c5", "ai"]
     assert "alice" not in s.to_string() and "author" not in s.columns, "usernames must not be written"
 
     latest = base / "latest"
@@ -97,6 +99,7 @@ def main() -> None:
             jan.ai_comments_outside_ai_threads) == (3, 2, 2, 1, 1), jan
     assert (jan.authors, jan.ai_authors) == (3, 3), jan            # alice, bob, carol; all AI-engaged
     assert (feb.authors, feb.data_centre_submissions, feb.removed_submissions, feb.removed_comments) == (2, 1, 1, 1), feb
+    assert (feb.comments, feb.ai_comments, feb.bot_comments, feb.bot_submissions) == (3, 2, 2, 1), feb   # RemindMeBot, AutoModerator out
     assert set(m.category) == {"AI communities", "Politics: partisan"}, set(m.category)
     cons = m[m.subreddit == "Conservative"].iloc[0]
     assert cons.ai_comments_outside_ai_threads == 3
@@ -114,6 +117,15 @@ def main() -> None:
     out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)
     assert "already done" in out, out
     assert len(list((base / "runs").iterdir())) == 2, "each run gets its own folder"
+
+    # series_start: r/grok counts only from 2023-11 (config/subreddits.csv)
+    DEC = 1701993600                                                           # 2023-12-08
+    write(derived, "grok", "submissions", [post(20, "grok", JAN, "grok this poem"), post(21, "grok", DEC, "Grok AI is wild")])
+    write(derived, "grok", "comments", [comment(20, "grok", JAN, "p20", "nice"), comment(21, "grok", DEC, "p21", "agreed")])
+    run("scripts/01_ai_filter.py", "--subreddits", "grok", "--config", cfg)
+    g = pd.read_csv(latest / "monthly_counts.csv")
+    g = g[g.subreddit == "grok"]
+    assert list(g.month) == ["2023-12"] and (g.submissions.iloc[0], g.comments_in_ai_threads.iloc[0]) == (1, 1), g
 
     # test years only -> the next full run rebuilds it
     run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--years", "2023", "--config", cfg)
@@ -189,6 +201,64 @@ def main() -> None:
     assert c2["(all AI matches)"] == 3, c2                                              # bots skipped
     print("01b bot texts: ok (wording and template rules, adjusted counts, 06 skips them)")
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
+
+    # 02: pseudonymous user tables
+    xpost = dict(post(30, "technology", FEB, "AI is coming for us", author="erin"), crosspost_parent="t3_p1",
+                 link_flair_text="Artificial Intelligence")
+    write(derived, "technology", "submissions", [xpost, post(31, "technology", FEB, "New phone", author="bob")])
+    write(derived, "technology", "comments", [
+        dict(comment(30, "technology", FEB, "p30", "so true", author="bob"), distinguished=None),   # schema from row 1
+        dict(comment(31, "technology", FEB, "p30", "Please keep it civil", author="modfrank"), distinguished="moderator"),
+        comment(32, "technology", FEB, "p31", "nice phone", author="[deleted]"),
+    ])
+    run("scripts/01_ai_filter.py", "--subreddits", "technology", "--config", cfg)
+    priv = tmp / "private"
+    with open(cfg, "a") as fh:
+        fh.write(f"private_root: '{priv.as_posix()}'\n")
+    r_ = subprocess.run([sys.executable, "scripts/02_user_activity.py", "--config", str(cfg)], cwd=REPO,
+                        capture_output=True, text=True)
+    assert r_.returncode and "--create-key" in (r_.stdout + r_.stderr), "no key: must stop, not make one silently"
+    out = run("scripts/02_user_activity.py", "--create-key", "--subreddits", "antiai", "Conservative", "technology",
+              "--thread-subs", "antiai", "technology", "--config", cfg)
+    key = (priv / "pseudonym_key.bin").read_bytes()
+    users = tmp / "work" / "users"
+    um = pd.concat([pd.read_parquet(f) for f in (users / "user_month").glob("*.parquet")], ignore_index=True)
+    import hashlib
+    import hmac
+    pn = {n: "u" + hmac.new(key, n.encode(), hashlib.sha256).hexdigest()[:16]
+          for n in ("alice", "bob", "carol", "dave", "erin", "modfrank")}
+    names = {v: k for k, v in pn.items()}
+    um["name"] = um.user.map(names)
+    assert um.name.notna().all(), "every pseudonym is a known user's (no bots, no [deleted])"
+    for name in pn:
+        assert name not in um.drop(columns="name").to_string(), "usernames must not be written"
+    got = um.set_index(["name", "subreddit", "month"])[["posts", "ai_posts", "comments", "ai_comments",
+                                                       "comments_in_ai_threads", "mod_comments"]]
+    assert got.loc[("alice", "antiai", "2023-01")].tolist() == [3, 2, 0, 0, 0, 0], got     # p1-p3; p1, p3 AI
+    assert got.loc[("alice", "antiai", "2023-02")].tolist() == [3, 0, 0, 0, 0, 0], got     # p5-p7 (bot p4 out)
+    assert got.loc[("bob", "antiai", "2023-02")].tolist() == [0, 0, 3, 2, 0, 0], got       # c4-c6; c5, c6 AI
+    assert got.loc[("carol", "antiai", "2023-01")].tolist() == [0, 0, 1, 0, 1, 0], got     # in an AI thread
+    assert got.loc[("bob", "Conservative", "2023-01")].tolist() == [0, 0, 2, 2, 0, 0], got
+    assert got.loc[("modfrank", "technology", "2023-02")].tolist() == [0, 0, 1, 0, 1, 1], got   # moderator
+    assert len(um[um.subreddit == "antiai"]) == 5, um                                       # bots never appear
+    assert um.loc[um.name == "bob", "user"].nunique() == 1, "one pseudonym per user across subreddits"
+    ut = pd.read_parquet(users / "user_thread" / "antiai.parquet")
+    ut["name"] = ut.user.map(names)
+    assert ut.set_index(["name", "thread"]).comments.to_dict() == {("bob", "p2"): 1, ("bob", "p7"): 3,
+                                                                   ("carol", "p1"): 1}, ut
+    th = pd.read_parquet(users / "threads" / "technology.parquet").set_index("thread")
+    assert th.loc["p30", "flair"] == "Artificial Intelligence" and th.loc["p30", "op_user"] == pn["erin"], th
+    assert not (users / "user_thread" / "conservative.parquet").exists(), "thread tables only for --thread-subs"
+    xp = pd.read_parquet(users / "crossposts.parquet")
+    assert xp.set_index("post").loc["p30", "parent_subreddit"] == "antiai", xp
+    sm = pd.read_csv(tmp / "outputs" / "users" / "summary.csv").set_index("subreddit")
+    assert sm.loc["technology", "deleted_comments"] == 1 and sm.loc["technology", "users"] == 3, sm
+    assert sm.matches_01.all(), "same posts and comments as 01's monthly counts"
+    assert not list((tmp / "outputs").rglob("user_month*")), "user tables stay on the laptop"
+    out = run("scripts/02_user_activity.py", "--subreddits", "antiai", "--config", cfg)
+    assert "rebuilding" not in out and (users / "built" / "antiai.json").exists(), out
+    print("02 user tables: ok (keyed pseudonyms, no names, counts match 01, moderators, threads, crossposts, "
+          "no key made silently)")
     try:
         import umap  # noqa: F401  (topic modelling dependencies are optional)
         topics_ok = True
@@ -228,13 +298,328 @@ def main() -> None:
         assert not list((tmp / "outputs" / "topics").rglob("*.parquet"))              # doc-level file stays local
         info = json.loads((latest / "run_info.json").read_text())
         assert info["counts"]["discovery_half"] < info["counts"]["after_subset"]      # measurement half held out
+        assert set(dt.period) == {"before ChatGPT", "Dec 2022-2024", "2025", "2026 (Jan-Oct)"}, set(dt.period)
+        run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
+            "--model", "tfidf", "--quick", "--periods", "years")
+        ly = tmp / "work" / "topics" / "latest" / "antiai_conservative_years"          # its own folder
+        dy = pd.read_parquet(ly / "doc_topics.parquet")
+        assert set(dy.period) == {"before ChatGPT", "Dec 2022-2023", "2025", "2026 (Jan-Oct)"}, set(dy.period)
+        assert set(pd.read_csv(ly / "pooled" / "shares.csv").period) <= set(dy.period)
         print("09 topics: ok (discovery half only, cleaning, min length, stopwords after lemmas, word clouds, "
-              "latest/<label>, no doc file shared)")
+              "latest/<label>, no doc file shared, --periods years)")
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
-    print("01 AI filter: ok (context rule, thread vs comment level, counts, sample strata, run folders, rebuilds)")
-    print("\nAll tests passed.")
+    print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds)")
+
+
+def test_networks() -> None:
+    """03, 08 and 10 on hand-made 02 tables with a known network."""
+    tmp = Path(tempfile.mkdtemp())
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
+    users = tmp / "work" / "users"
+    pn = {n: "u" + f"{i + 1:016x}" for i, n in enumerate("ABCDEF")}
+    cols = ["posts", "comments", "ai_posts", "ai_comments", "comments_in_ai_threads", "mod_posts", "mod_comments"]
+
+    def um(sub, rows):
+        d = pd.DataFrame([{"user": pn[u], "subreddit": sub, "month": m, **dict(zip(cols, [p, c, 0, ai, 0, 0, mod]))}
+                          for u, m, p, c, ai, mod in rows])
+        (users / "user_month").mkdir(parents=True, exist_ok=True)
+        d.to_parquet(users / "user_month" / f"{sub.lower()}.parquet", index=False)
+
+    #            user month      posts comments ai_comments mod_comments
+    um("antiai", [("A", "2025-04", 0, 3, 1, 0), ("A", "2025-05", 0, 3, 0, 0),
+                  ("B", "2025-04", 0, 3, 0, 0), ("B", "2025-05", 0, 3, 0, 0),
+                  ("C", "2025-04", 0, 2, 0, 0), ("C", "2025-05", 0, 3, 0, 0),
+                  ("D", "2025-04", 0, 3, 0, 0), ("D", "2025-06", 0, 2, 0, 1),
+                  ("E", "2025-05", 0, 1, 0, 0),
+                  ("F", "2025-05", 0, 2, 0, 0), ("F", "2025-07", 0, 3, 0, 0), ("F", "2025-08", 0, 2, 0, 0)])
+    um("technology", [("F", "2025-02", 1, 0, 0, 0), ("A", "2025-04", 0, 5, 2, 0), ("A", "2025-05", 0, 1, 0, 0)])
+    um("jobs", [("E", "2025-04", 0, 3, 0, 0), ("E", "2025-05", 0, 3, 0, 0)])
+    um("AskReddit", [("B", "2025-04", 0, 2, 0, 0), ("C", "2025-04", 0, 4, 0, 0)])     # B: AskReddit only -> home
+    um("recruitinghell", [("C", "2025-05", 0, 1, 0, 0)])                              # C: AskReddit is skipped
+    (users / "user_thread").mkdir(parents=True)
+    (users / "threads").mkdir(parents=True)
+    ut = [("A", "t1"), ("B", "t1"), ("C", "t1"), ("E", "t1"), ("A", "t2"), ("B", "t2"), ("C", "t3"), ("D", "t3")]
+    pd.DataFrame([{"user": pn[u], "thread": t, "subreddit": "antiai", "comments": 1, "first_month": "2025-04"}
+                  for u, t in ut]).to_parquet(users / "user_thread" / "antiai.parquet", index=False)
+    pd.DataFrame([{"thread": t, "subreddit": "antiai", "month": "2025-04", "op_user": pn["A"], "flair": f,
+                   "ai_thread": True} for t, f in (("t1", "Jobs"), ("t2", "Art"), ("t3", "Art"))]
+                 ).to_parquet(users / "threads" / "antiai.parquet", index=False)
+    pd.DataFrame([{"post": "x1", "subreddit": "antiai", "month": "2025-05", "user": pn["A"], "parent": "y1",
+                   "parent_subreddit": "technology"}]).to_parquet(users / "crossposts.parquet", index=False)
+
+    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs", "AskReddit",
+        "recruitinghell",
+        "--thread-subs", "antiai", "--min-shared", "1")
+    net, out = tmp / "work" / "networks", tmp / "outputs"
+    names = {v: k for k, v in pn.items()}
+    uq = pd.read_parquet(net / "user_quarter" / "antiai.parquet")
+    uq["name"] = uq.uid.map(lambda x: names[f"u{int(x):016x}"])
+    tiers = uq.set_index(["name", "quarter"]).tier
+    q2, q3 = (2025 - 1970) * 4 + 1, (2025 - 1970) * 4 + 2
+    assert [tiers[(u, q2)] for u in "ABCDEF"] == ["regular"] * 4 + ["one-off", "occasional"], tiers
+    assert tiers[("F", q3)] == "regular" and uq.set_index("name").loc["D", "mod_items"] == 1
+    ts = pd.read_csv(out / "networks" / "tiers_summary.csv").set_index(["subreddit", "quarter", "tier"])
+    assert ts.loc[("antiai", "2025Q2", "regular"), "users"] == 4, ts
+    ov = pd.read_csv(out / "networks" / "subreddit_overlap.csv")
+    o = ov[(ov.quarter == "2025Q2") & (ov.version == "all")]
+    o = dict(zip(map(frozenset, zip(o.subreddit_a, o.subreddit_b)), o.shared_users))
+    assert o[frozenset(("antiai", "technology"))] == 1 and o[frozenset(("antiai", "jobs"))] == 1, o
+    assert o[frozenset(("jobs", "technology"))] == 0, o
+    e = pd.read_csv(net / "coparticipation" / "antiai_2025Q2_edges.csv.gz")
+    e["pair"] = [frozenset((names[a], names[b])) for a, b in zip(e.user_a, e.user_b)]
+    w = dict(zip(e.pair, e.weight_frac))
+    assert abs(w[frozenset("AB")] - (1 / 3 + 1)) < 1e-6 and abs(w[frozenset("CD")] - 1) < 1e-6, w  # 1/(n-1), n = all
+    assert abs(w[frozenset("AC")] - 1 / 3) < 1e-6 and frozenset("AD") not in w and len(w) == 4, w
+    assert dict(zip(e.pair, e.shared_threads))[frozenset("AB")] == 2
+    nd = pd.read_csv(net / "coparticipation" / "antiai_2025Q2_nodes.csv.gz").set_index("user")
+    assert len(nd) == 4 and nd.loc[pn["A"], "n_types"] == 2 and nd.loc[pn["A"], "threads"] == 2, nd
+    for f in (out / "networks").glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+
+    run("scripts/08_migration.py", "--config", cfg, "--forums", "antiai", "--compare", "technology",
+        "--min-cell", "1")
+    mg = out / "migration"
+    co = pd.read_csv(mg / "cohort_origins.csv").set_index(["cohort_month", "community_type"])
+    assert co.loc[("2025-05", "Tech"), "users"] == 1 and co.loc[("2025-05", "Work and creative"), "users"] == 1, co
+    assert co.loc[("2025-04", "none in the sample"), "users"] == 4, co             # A's tech is the same month
+    ch = pd.read_csv(mg / "cohorts.csv").set_index("cohort_month")
+    assert ch.loc["2025-05", "newcomers"] == 2 and ch.loc["2025-05", "active_again_within_3m"] == 0.5, ch
+    assert ch.loc["2025-05", "regular_in_a_later_quarter"] == 0.5, ch
+    fs = pd.read_csv(mg / "feed_signatures.csv").set_index("month")
+    assert fs.loc["2025-05", "commenters"] == 5 and fs.loc["2025-05", "newcomer_share"] == 0.4, fs
+    assert fs.loc["2025-05", "driveby_share"] == 0.2, fs
+    cc = pd.read_csv(mg / "concurrent.csv").set_index(["quarter", "forum_tier", "subreddit"])
+    assert cc.loc[("2025Q2", "regular", "technology"), "users"] == 1, cc
+    assert cc.loc[("2025Q2", "one-off", "jobs"), "users"] == 1, cc
+    ci = pd.read_csv(mg / "carried_in.csv")
+    assert ci.set_index("home_subreddit").loc["jobs", "comments_in_forum"] == 1, ci
+    th = pd.read_csv(mg / "carried_in_threads.csv")
+    assert th[(th.group == "carried in: Work and creative")].flair.tolist() == ["Jobs"], th
+    pdist = pd.read_csv(mg / "participation_distribution.csv")
+    pdist = pdist[pdist.quarter == "2025Q2"].set_index("bin").users
+    assert pdist["5-9"] == 4 and pdist["1"] == 1 and pdist["2"] == 1, pdist
+    ro = pd.read_csv(mg / "regulars_origins.csv")
+    assert ro[(ro.quarter == "2025Q2")].regulars.sum() == 4, ro
+    ft = pd.read_csv(mg / "flairs_by_tier.csv").set_index(["quarter", "flair", "tier"])
+    assert ft.loc[("2025Q2", "Jobs", "regular"), "comments"] == 3 and ft.loc[("2025Q2", "Jobs", "one-off"), "comments"] == 1, ft
+    assert ft.loc[("2025Q2", "Art", "regular"), "posts"] == 2, ft                       # A posted t2 and t3
+    og = pd.read_csv(mg / "cohort_origins_groups.csv").set_index(["cohort_month", "community_type"])
+    assert og.loc[("2025-05", "Work and creative"), "users"] == 1, og
+    cg = pd.read_csv(mg / "concurrent_groups.csv")
+    assert "AskReddit" in set(cg.community_group), cg
+    xp = pd.read_csv(mg / "crossposts.csv")
+    assert xp.iloc[0].direction == "into" and xp.iloc[0].other_subreddit == "technology", xp
+    for f in mg.glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    run("scripts/12_mixing.py", "--config", cfg, "--forums", "antiai", "--min-commenters", "2", "--min-cell", "1")
+    mx = out / "mixing"
+    a = pd.read_csv(mx / "assortativity.csv").set_index(["quarter", "version"])
+    assert abs(a.loc[("2025Q2", "all commenters"), "assortativity"] - (-0.27536)) < 1e-3, a       # by hand
+    assert abs(a.loc[("2025Q2", "all commenters"), "within_community_share"] - 1 / 12) < 1e-3, a
+    mm = pd.read_csv(mx / "mixing_matrix.csv")
+    mm = mm[(mm.quarter == "2025Q2") & (mm.version == "all commenters")]
+    tie = {frozenset((x, y)): v for x, y, v in zip(mm.home_a, mm.home_b, mm.tie_share)}
+    assert abs(tie[frozenset(("Tech", "AskReddit"))] - (4 / 3) / 4) < 1e-4, tie
+    assert abs(tie[frozenset(("Work and creative", "No other activity in the sample"))] - 1 / 4) < 1e-4, tie
+    mu = pd.read_parquet(tmp / "work" / "networks" / "mixing" / "antiai_users.parquet")
+    mu = mu[mu.quarter == "2025Q2"].set_index(mu[mu.quarter == "2025Q2"].user.map(names))
+    assert mu.loc["B", "home"] == "AskReddit" and mu.loc["C", "home"] == "Work and creative", mu   # AskReddit rule
+    assert mu.loc["A", "home"] == "Tech" and mu.loc["D", "home"] == "No other activity in the sample", mu
+    assert abs(mu.loc["C", "ei"] - 2 / 3) < 1e-3 and mu.loc["A", "ei"] == 1 and mu.loc["C", "communities_met"] == 3, mu
+    assert (tmp / "work" / "networks" / "mixing" / "antiai_2025Q2_sample_edges.csv.gz").exists()
+    assert mu.loc["A", "forum_share"] == 0.5 and mu.loc["D", "forum_share"] == 1.0, mu        # A: 6 here, 6 in tech
+    pf = pd.read_csv(mx / "primary_forum.csv").set_index(["quarter", "tier"])
+    assert pf.loc[("2025Q2", "regular"), "only_here"] == 1, pf                                 # D only
+    for f in mx.glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    print("12 mixing: ok (home communities incl. AskReddit rule, mixing matrix, assortativity, E-I, sample ties)")
+    print("03 networks + 08 migration: ok (tiers, overlap, breadth, fractional co-participation weights, cohorts, "
+          "origins, retention, feed signatures, concurrent, carried in, crossposts, no IDs in outputs)")
+
+    r = subprocess.run(["Rscript", "-e", "cat(requireNamespace('igraph', quietly = TRUE))"], capture_output=True, text=True)
+    if r.stdout.strip() != "TRUE":
+        print("10 key actors: skipped (R package igraph not installed)")
+        return
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai",
+                         "--min-nodes", "2", "--top", "2"], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 10_key_actors.R")
+    ka = pd.read_csv(tmp / "work" / "networks" / "key_actors" / "antiai_2025Q2.csv").set_index("user")
+    assert ka.bet.idxmax() == pn["C"] and ka.loc[pn["D"], "moderator"], ka                # C bridges D
+    sm = pd.read_csv(out / "networks" / "key_actors_summary.csv")
+    assert sm.lc_nodes.iloc[0] == 4 and sm.moderators.iloc[0] == 1, sm
+    pr = pd.read_csv(out / "networks" / "key_actor_profiles.csv")
+    assert "user" not in pr.columns and "u0000" not in pr.to_string()
+    assert (out / "networks" / "figures" / "key_actors_antiai_2025Q2.png").exists()
+    print("10 key actors: ok (largest component, betweenness broker, moderators, profiles without IDs, figure)")
+
+    # 12 --split-politics: D is also active in r/Conservative -> home "Politics: right"
+    um("Conservative", [("D", "2025-04", 0, 4, 0, 0)])
+    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs", "AskReddit",
+        "recruitinghell", "Conservative", "--thread-subs", "antiai", "--min-shared", "1")
+    run("scripts/12_mixing.py", "--config", cfg, "--forums", "antiai", "--min-commenters", "2", "--min-cell", "1",
+        "--split-politics")
+    mp = out / "mixing_politics"
+    mu = pd.read_parquet(tmp / "work" / "networks" / "mixing_politics" / "antiai_users.parquet")
+    mu = mu[mu.quarter == "2025Q2"].set_index(mu[mu.quarter == "2025Q2"].user.map(names))
+    assert mu.loc["D", "home"] == "Politics: right" and mu.loc["A", "home"] == "Tech", mu
+    pa_ = pd.read_csv(mp / "politics_activity.csv")
+    r_ = pa_[(pa_.quarter == "2025Q2") & (pa_.home == "Politics: right")].iloc[0]
+    assert r_.users == 1 and abs(r_.forum_vs_politics_items - 5 / 9) < 1e-3, pa_          # 5 in r/antiai, 4 in r/Conservative
+    assert (out / "mixing" / "assortativity.csv").exists()                                  # main run kept
+    pp = pd.read_csv(mp / "political_profile.csv")
+    r_ = pp[(pp.quarter == "2025Q2") & (pp.tier == "all") & (pp.home == "Politics: right")].iloc[0]
+    assert r_["Partisan right only (share)"] == 1.0 and r_.users == 1, pp
+    r_ = pp[(pp.quarter == "2025Q2") & (pp.tier == "all") & (pp.home == "Tech")].iloc[0]
+    assert r_["No political subreddits (share)"] == 1.0, pp
+    rr = subprocess.run(["Rscript", "scripts/13_mixing_figures.R", "--config", str(cfg), "--split-politics"],
+                        cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 13_mixing_figures.R --split-politics")
+    figs = list((out / "figures" / "mixing_politics").glob("*/P2_forum_vs_political_subs.png"))
+    assert figs, rr.stdout
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--min-nodes", "2",
+                         "--top", "2"], cwd=REPO, capture_output=True, text=True)
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--figures-only",
+                         "--home-set", "politics", "--end", "2025-12"], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 10_key_actors.R --home-set politics")
+    print("12 --split-politics + 13: ok (left/right/general homes, forum vs political subreddits, figures)")
+
+
+def test_feed_and_emotion() -> None:
+    """14 (newcomers and monthly networks around an event) and 16 (key actors and emotion) on a small archive."""
+    import hashlib
+    import hmac
+    from datetime import datetime, timezone
+    tmp = Path(tempfile.mkdtemp())
+    derived, private = tmp / "derived", tmp / "private"
+    private.mkdir()
+    key = bytes(range(32))
+    (private / "pseudonym_key.bin").write_bytes(key)
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"derived_root: '{derived.as_posix()}'\nwork_root: '{(tmp / 'work').as_posix()}'\n"
+                   f"outputs_root: '{(tmp / 'outputs').as_posix()}'\nprivate_root: '{private.as_posix()}'\n")
+    ps = lambda n: "u" + hmac.new(key, n.encode(), hashlib.sha256).hexdigest()[:16]
+    ts = lambda y, m, d, h=12: int(datetime(y, m, d, h, tzinfo=timezone.utc).timestamp())
+    subs, coms = {2025: [], 2026: []}, {2025: [], 2026: []}
+    n = [0]
+
+    def thread(y, m, d, op, commenters, texts=None):
+        n[0] += 1
+        pid = f"p{n[0]}"
+        subs[y].append({"id": pid, "author": op, "created_utc": ts(y, m, d), "link_flair_text": None,
+                        "title": "post", "selftext": "", "num_comments": 0, "score": 1})
+        prev = None
+        for k, u in enumerate(commenters):
+            cid = f"c{n[0]}_{k}"
+            body = texts[k] if texts else "ok"
+            parent = f"t1_{prev}" if (texts and k > 0 and texts[k].startswith("@")) else f"t3_{pid}"
+            coms[y].append({"id": cid, "author": u, "created_utc": ts(y, m, d) + 60 * (k + 1), "link_id": f"t3_{pid}",
+                            "parent_id": parent, "body": body, "score": 1})
+            prev = cid
+        return pid
+
+    old = [f"old{i}" for i in range(6)]
+    for y in (2025, 2026):
+        for m in (8, 9, 10):
+            for d in (3, 10, 17):
+                thread(y, m, d, old[0], old[:4] if d != 17 else old[2:])
+    for d in (5, 12, 19):                                   # November 2026: four newcomers arrive
+        thread(2026, 11, d, old[0], old[:3] + [f"new{i}" for i in range(4)])
+    thread(2025, 11, 5, old[0], old[:3])
+    thread(2026, 12, 1, old[0], old[:2])                    # a partial last day: November is complete
+    # 2026Q3 emotion threads: angry before the broker, calm after
+    angry, calm = "This is terrible, I hate it, awful and disgusting!", "I see."
+    for d in range(1, 13):
+        thread(2026, 7, d, old[5], [old[2], old[3], old[4], "brk", old[1], "x1", "x2"],
+               [angry, angry, angry, "Thanks, that is a fair point, I appreciate it.", calm, calm, "@ I see."])
+    for y in (2025, 2026):
+        for kind, rows in (("submissions", subs[y]), ("comments", coms[y])):
+            dd = derived / "antiai" / kind / f"year={y}"
+            dd.mkdir(parents=True, exist_ok=True)
+            pq.write_table(pa.Table.from_pylist(rows), dd / "part-00000.parquet")
+    # 02's user_month tables: everyone in r/antiai; old0 also very active in r/technology (home Tech); newcomers nowhere
+    um_dir = tmp / "work" / "users" / "user_month"
+    um_dir.mkdir(parents=True)
+    sys.path.insert(0, str(REPO / "scripts"))
+    months = [f"{y}-{m:02d}" for y in (2025, 2026) for m in range(5, 13)]
+    def umt(users, n):
+        return pd.DataFrame([{"user": ps(u), "subreddit": "x", "month": mo, "posts": 0, "comments": n, "ai_posts": 0,
+                              "ai_comments": 0, "comments_in_ai_threads": 0, "mod_posts": 0, "mod_comments": 0}
+                             for u in users for mo in months])
+    umt(old, 3).to_parquet(um_dir / "antiai.parquet", index=False)
+    umt(["old0"], 50).to_parquet(um_dir / "technology.parquet", index=False)
+
+    run("scripts/14_feed_change.py", "--config", cfg, "--forums", "antiai", "--series-start", "2026-08-01",
+        "--active", "1", "--min-shared", "1", "--min-cell", "1")
+    out = tmp / "outputs" / "feed"
+    mo = pd.read_csv(out / "monthly.csv").set_index("month")
+    assert list(mo.index) == ["2025-08", "2025-09", "2025-10", "2025-11", "2026-08", "2026-09", "2026-10",
+                              "2026-11"], mo                        # last four complete months and a year earlier
+    assert mo.loc["2026-11", "users"] == 7 and abs(mo.loc["2026-11", "new_users_share"] - 4 / 7) < 1e-3, mo
+    assert mo.loc["2026-09", "new_users_share"] == 0, mo
+    assert mo.loc["2026-08", "period"] == "before" and mo.loc["2026-09", "period"] == "First reports of For You tabs"
+    assert mo.loc["2026-11", "period"] == "For You announced" and mo.loc["2025-10", "period"] == "a year earlier", mo
+    assert abs(mo.loc["2026-11", "only_here_share"] - 6 / 7) < 1e-3, mo           # old0 is mostly in r/technology
+    assert abs(mo.loc["2026-11", "mainly_here_share"] - 6 / 7) < 1e-3, mo
+    dy = pd.read_csv(out / "daily.csv")
+    t_ = dy[dy.series == "this year"].set_index("date")
+    assert t_.loc["2026-11-05", "new_users"] == 4 and t_.loc["2026-11-12", "new_users"] == 0, t_
+    assert t_.loc["2026-11-12", "items_by_joined_30d"] == 4 and "2026-12-01" not in t_.index, t_
+    assert (dy.series == "a year earlier").any()
+    cp = pd.read_csv(out / "composition.csv")
+    nov = cp[cp.month == "2026-11"].set_index(["status", "home"]).users
+    assert nov[("New this month", "No other activity in the sample")] == 4 and nov[("Earlier", "Tech")] == 1, nov
+    ms = pd.read_csv(out / "mixing_status.csv")
+    assert ((ms.month == "2026-11") & (ms.status_a == "New this month")).any(), ms
+    nd = pd.read_csv(tmp / "work" / "networks" / "feed" / "antiai_2026-11_sample_nodes.csv.gz")
+    assert len(nd) == 7 and set(nd.status) == {"New this month", "Earlier"}, nd
+    for f in out.glob("*.csv"):
+        assert "u" + "0" * 3 not in f.read_text() and "old0" not in f.read_text() and ps("old0") not in f.read_text()
+    rr = subprocess.run(["Rscript", "scripts/15_feed_figures.R", "--config", str(cfg)], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 15_feed_figures.R")
+    fg = tmp / "outputs" / "figures" / "feed"
+    for nm in ("Y1_daily_newcomers.png", "Y2_monthly_measures.png", "Y4_sociogram_status_antiai.png",
+               "Y4b_sociogram_home_antiai.png", "Y4c_sociogram_share_antiai.png", "Y5_home_composition.png"):
+        assert list(fg.glob(f"*/{nm}")), (nm, rr.stdout, rr.stderr)
+    print("14 feed change + 15: ok (complete months, daily newcomers, last year, status, homes, mixing, sample, "
+          "no IDs, figures)")
+
+    # 16: key actors for 2026Q3 (brk = lowest residual = broker; old1 = highest = central)
+    ka = tmp / "work" / "networks" / "key_actors"
+    ka.mkdir(parents=True)
+    regs = ["brk", "old1", "old2", "old3", "old4", "old5", "x1", "x2", "old0", "y9"]
+    pd.DataFrame({"user": [ps(u) for u in regs], "res": [-0.5, 0.5, 0.1, 0.0, 0.05, -0.1, 0.02, 0.01, 0.03, 0.0]}
+                 ).to_csv(ka / "antiai_2026Q3.csv", index=False)
+    r_ = subprocess.run([sys.executable, "-c", "import vaderSentiment"], capture_output=True)
+    if r_.returncode:
+        print("16 broker emotion: skipped (pip install vaderSentiment to test)")
+        return
+    run("scripts/16_broker_emotion.py", "--config", cfg, "--forums", "antiai", "--window", "2", "--min-cell", "1",
+        "--min-thread", "3")
+    be = tmp / "outputs" / "broker_emotion"
+    ent = pd.read_csv(be / "entry_change.csv").set_index("group")
+    assert ent.loc["Broker", "entries"] == 12 and ent.loc["Broker", "intensity_change"] < -0.5, ent
+    own = pd.read_csv(be / "own_expression.csv").set_index("group")
+    assert own.loc["Broker", "mean_valence"] > 0.5 and own.loc["Broker", "users"] == 1, own
+    rp = pd.read_csv(be / "replies.csv").set_index("group")
+    assert rp.loc["Other regulars", "replies"] >= 12, rp
+    assert list((tmp / "outputs" / "figures" / "broker_emotion").glob("*/E2_entry_change.png"))
+    for f in be.glob("*.csv"):
+        assert ps("brk") not in f.read_text() and "hate" not in f.read_text()
+    print("16 broker emotion: ok (groups from residuals, entry change, own expression, replies, no IDs or text)")
 
 
 if __name__ == "__main__":
     main()
+    test_networks()
+    test_feed_and_emotion()
+    print("\nAll tests passed.")

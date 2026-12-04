@@ -184,6 +184,12 @@ def is_person(author: pd.Series) -> np.ndarray:
     return (~a.isin(NOT_A_PERSON) & ~a.str.contains(BOT_RE)).to_numpy()
 
 
+def is_bot(author: pd.Series) -> np.ndarray:
+    """Bot accounts: AutoModerator and usernames ending in "bot" (RemindMeBot, ...). [deleted] is not a bot."""
+    a = author.fillna("")
+    return (a.eq("AutoModerator") | a.str.contains(BOT_RE)).to_numpy()
+
+
 def hash_authors(author: pd.Series) -> np.ndarray:
     """Stable 64-bit hashes of usernames: count distinct users without keeping names."""
     return pd.util.hash_array(author.fillna("").to_numpy(dtype=object), categorize=True)
@@ -202,3 +208,57 @@ def load_bot_ids(work_root: Path) -> set[str]:
     if not p.exists():
         return set()
     return set(pq.read_table(p, columns=["id"])["id"].to_pylist())
+
+
+# --------------------------------------------------------------------------- pseudonyms and quarters (02 -> 03, 08)
+# 02 writes each user as "u" + 16 hex characters. Later scripts hold them as 64-bit integers (the same hex
+# number), which group and join far faster and in a fraction of the memory; uid_str turns them back.
+
+def uid64(pseudonyms) -> np.ndarray:
+    arr = np.asarray(pseudonyms, dtype=object)
+    if len(arr) == 0:
+        return np.zeros(0, dtype=np.uint64)
+    return np.frombuffer(bytes.fromhex("".join(s[1:] for s in arr)), dtype=">u8").astype(np.uint64)
+
+
+def uid_str(uids) -> np.ndarray:
+    return np.array([f"u{int(u):016x}" for u in np.asarray(uids, dtype=np.uint64)], dtype=object)
+
+
+def month_int(months: pd.Series) -> np.ndarray:
+    """'YYYY-MM' -> months since Jan 1970."""
+    m = months.astype(str)
+    return ((m.str[:4].astype(int) - 1970) * 12 + m.str[5:7].astype(int) - 1).to_numpy(np.int32)
+
+
+def month_label(i: int) -> str:
+    return f"{1970 + int(i) // 12}-{int(i) % 12 + 1:02d}"
+
+
+def quarter_of_month(mi) -> np.ndarray:
+    """Months since 1970 -> quarters since 1970 (Q1 1970 = 0)."""
+    return (np.asarray(mi) // 3).astype(np.int32)
+
+
+def quarter_label(q: int) -> str:
+    return f"{1970 + int(q) // 4}Q{int(q) % 4 + 1}"
+
+
+def quarter_index(label: str) -> int:
+    y, q = label.upper().split("Q")
+    return (int(y) - 1970) * 4 + int(q) - 1
+
+
+def read_with_uids(path: Path, columns: list[str], user_col: str = "user", batch: int = 2_000_000) -> pd.DataFrame:
+    """Reads one of 02's tables with the pseudonym column turned into a 64-bit uid, batch by batch, so the
+    pseudonyms never sit in memory as millions of Python strings."""
+    f = pq.ParquetFile(path)
+    other = [c for c in columns if c != user_col]
+    parts = []
+    for b in f.iter_batches(batch_size=batch, columns=[user_col, *other]):
+        d = b.select(other).to_pandas() if other else pd.DataFrame(index=range(b.num_rows))
+        d.insert(0, "uid", uid64(b.column(user_col).to_numpy(zero_copy_only=False)))
+        parts.append(d)
+    if not parts:
+        return pd.DataFrame(columns=["uid", *other])
+    return pd.concat(parts, ignore_index=True)

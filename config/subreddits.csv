@@ -1,182 +1,182 @@
-﻿subreddit,include,category,community_type,selection,source,added,weekly_visitors_23nov2026,dc_on_record,in_pessianzadeh,pess_created,pess_posts_nov22_jun25,pess_genai_posts,data_status,notes
-politics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-PoliticalDiscussion,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-NeutralPolitics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Conservative,yes,Politics: partisan,Partisan (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Republican,yes,Politics: partisan,Partisan (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-democrats,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Liberal,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-progressive,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-LateStageCapitalism,yes,Politics: ideological,Ideological (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-socialism,yes,Politics: ideological,Ideological (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-antiwork,yes,Politics: ideological,Ideological / labor,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Libertarian,yes,Politics: ideological,Ideological (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-AskConservatives,yes,Cross-partisan Q&A,Cross-partisan Q&A (right answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-AskALiberal,yes,Cross-partisan Q&A,Cross-partisan Q&A (left answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-technology,yes,Tech,Tech topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,25-Jan-08,128322,13,Parquet 2021-11 to 2026-10,Pessianzadeh et al. kept only 13 GenAI posts from 128k: their filter was strict for general subreddits
-Futurology,yes,Tech,Tech topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,12-Dec-11,41684,893,Parquet 2021-11 to 2026-10,
-ChatGPT,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,01-Dec-22,402353,109448,Parquet 2021-11 to 2026-10,
-artificial,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,13-Mar-08,50374,3370,Parquet 2021-11 to 2026-10,
-singularity,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,28-Jan-08,77729,9111,Parquet 2021-11 to 2026-10,
-OpenAI,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,11-Dec-15,73004,18262,Parquet 2021-11 to 2026-10,
-ClaudeAI,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-cscareerquestions,yes,Work and creative,Careers,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-jobs,yes,Work and creative,Careers,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-GradSchool,yes,Work and creative,Academia,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-DigitalArt,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-writing,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Virginia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,no,no,,,,Parquet 2021-11 to 2026-10,
-nova,yes,State and local,Local (region),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Ohio,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,Parquet 2021-11 to 2026-10,
-Columbus,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-wisconsin,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,Parquet 2021-11 to 2026-10,
-texas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,Parquet 2021-11 to 2026-10,
-arizona,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,Parquet 2021-11 to 2026-10,
-phoenix,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Georgia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,no,no,,,,Parquet 2021-11 to 2026-10,
-Atlanta,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-Pennsylvania,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,Parquet 2021-11 to 2026-10,
-philadelphia,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-aiwars,yes,AI communities,AI debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-antiai,yes,AI communities,AI debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-ArtistLounge,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-CapitalismVSocialism,yes,Politics: ideological,Ideological debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-TexasPolitics,yes,State and local,Local political (state),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-philly,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,Kept for continuity; an odd choice (data centers are mostly outside cities): candidate to drop
-askaconservative,yes,Cross-partisan Q&A,Cross-partisan Q&A (right answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-moderatepolitics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,
-LocalLLaMA,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,10-Mar-23,70812,21377,Parquet 2021-11 to 2026-10,
-ArtificialInteligence,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,25-Feb-16,75496,11007,Parquet 2021-11 to 2026-10,Note the misspelling is the real subreddit name
-replika,yes,AI communities,AI companion,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,14-Mar-17,52756,9687,Parquet 2021-11 to 2026-10,AI companion app: relevant to companionship/harm debates
-Bard,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,06-Feb-09,19141,6905,Parquet 2021-11 to 2026-10,"Created 2009, before Google Bard (2023): earlier posts likely unrelated; Bard renamed Gemini in 2024"
-MachineLearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Jul-09,82513,5689,to download,
-ChatGPTCoding,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,06-Dec-22,14802,5333,Parquet 2021-11 to 2026-10,
-learnmachinelearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,23-Feb-16,37431,4434,to download,
-deepseek,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,23-Nov-23,8510,3449,Parquet 2021-11 to 2026-10,
-StableDiffusion,yes,AI communities,AI image,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,23-Jul-22,162138,3012,Parquet 2021-11 to 2026-10,
-Entrepreneur,yes,Work and creative,Business,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,21-Aug-08,193635,2581,to download,General business community: AI share likely small
-PromptEngineering,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,26-Feb-21,5279,2454,Parquet 2021-11 to 2026-10,
-webdev,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,25-Jan-09,136992,2011,to download,General web-development community
-GPT3,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,17-Jul-20,9078,1978,Parquet 2021-11 to 2026-10,
-deeplearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,27-Nov-11,11964,1446,to download,
-MLQuestions,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,04-Mar-14,8362,1097,to download,
-midjourney,yes,AI communities,AI image,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,13-Mar-22,147076,979,Parquet 2021-11 to 2026-10,
-LanguageTechnology,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,10-Mar-10,4177,895,to download,
-Anthropic,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,04-Feb-23,2058,808,Parquet 2021-11 to 2026-10,
-AGI,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,28-Jan-08,4534,675,Parquet 2021-11 to 2026-10,Created 2008: early posts may predate current AI discourse
-programming,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,28-Feb-06,68796,513,to download,General programming community
-Automate,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,26-Jun-12,5182,415,to download,Automation in general (not only AI)
-PromptDesign,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,10-Jun-22,1617,411,Parquet 2021-11 to 2026-10,
-reinforcementlearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,02-Mar-12,8593,387,to download,
-MistralAI,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,13-Jun-23,1397,380,Parquet 2021-11 to 2026-10,
-GitHub,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,22-Oct-10,16100,378,to download,
-HuggingFace,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,29-Aug-21,1663,349,Parquet 2021-11 to 2026-10,
-compsci,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Mar-08,15105,285,to download,
-ControlProblem,yes,AI communities,AI safety (concerned),Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Aug-15,3434,203,to download,
-OpenSourceAI,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Jan-21,599,128,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
-Claude,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,06-Dec-13,188,116,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
-AITools,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Sep-20,639,78,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
-AIJobs,yes,Work and creative,Careers (AI),Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Oct-17,135,9,to download,
-NLP,no,AI/ML technical,,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,31-Dec-08,1231,3,,"Dropped (23 Nov): neuro-linguistic programming, not language AI"
-AskReddit,yes,General (comparator),General Q&A,Comparator,added (comparator),Nov 2026,,,no,,,,Parquet 2021-11 to 2026-10,Largest general community: switch on/off as a Reddit-wide comparator
-isthisAI,yes,AI communities,AI detection,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,2.8M,,no,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
-ClaudeCode,yes,AI communities,AI topical,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.2M,,no,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
-aislop,yes,AI communities,AI critical,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,832K,,no,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
-AIBubble,yes,AI communities,AI critical (hype),"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,743K,,no,,,,"not in torrent: from the monthly dumps, Nov 2025 on","Created Sep 2024 but inactive until Nov 2025 (first comment); not in the per-subreddit torrent. Series starts Nov 2025: Nov-Dec 2025 from the 2025 dumps, 2026 from the 2026 dumps. A few earlier posts (Sep 2024-Oct 2025) are not included"
-WeirdCharacters,yes,AI communities,AI roleplay,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,612K,,no,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
-accelerate,yes,AI communities,AI debate (pro),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,"Pro-AI counterpart to r/antiai, for stance comparisons"
-DefendingAIArt,yes,AI communities,AI debate (pro),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Pro-AI art counterpart to r/ArtistHate and r/antiai
-ArtistHate,yes,AI communities,AI debate (anti),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Anti-AI art community that predates r/antiai: earlier anti-AI baseline
-BetterOffline,yes,AI communities,AI critical (hype),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,AI-hype criticism (Ed Zitron's podcast community)
-CharacterAI,yes,AI communities,AI companion,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Largest companion-chatbot community: the companion theme from topic modelling
-MyBoyfriendIsAI,yes,AI communities,AI companion,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,AI relationships; companion theme
-grok,yes,AI communities,AI topical,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Musk's chatbot: politically coded product
-desloppification,yes,Work and creative,Creative work (anti-AI),"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,396K,,no,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
-Art,yes,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,359K,,no,,,,to download,Large; bans AI art
-Artadvice,yes,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,343K,,no,,,,to download,
-learntodraw,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,395K,,no,,,,,"Considered: hobby or showcase community, little debate"
-Pottery,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,139K,,no,,,,,"Considered: hobby or showcase community, little debate"
-drawing,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,144K,,no,,,,,"Considered: hobby or showcase community, little debate"
-ImaginaryWarhammer,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,125K,,no,,,,,"Considered: hobby or showcase community, little debate"
-Coloring,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,82K,,no,,,,,"Considered: hobby or showcase community, little debate"
-oilpainting,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,98K,,no,,,,,"Considered: hobby or showcase community, little debate"
-sysadmin,yes,Work and creative,Careers (IT),"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.5M,,no,,,,to download,Long-standing IT-professional forum
-recruitinghell,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.2M,,no,,,,to download,
-RecruitingFails,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,783K,,no,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
-layoffs,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,657K,,no,,,,to download,
-Teachers,yes,Work and creative,Education,"Reddit Explore top 10, Education (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,977K,,no,,,,to download,
-CheckMyTurnitin_ai,no,Work and creative,Education (AI detection service),"Reddit Explore top 10, Education (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,223K,,no,,,,,Dropped (23 Nov): an AI-detection request board rather than discussion
-Professors,yes,Work and creative,Education,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Faculty view of AI in teaching and cheating; pairs with r/Teachers
-environment,yes,Environment,Environment (general),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,
-sustainability,yes,Environment,Environment (general),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,
-AntiConsumption,yes,Environment,Environment (lifestyle),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,
-Activism,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-DirectAction,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-EnviroAction,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-EcoEvents,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-Divestment,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-350,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,Dropped (24 Nov): below the activity floor (127 comments ever; none since May 2026)
-EarthStrike,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-ExtinctionRebellion,yes,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Small activist community: keep only if at least 50 comments a month on average in 2025 (from 11_subreddit_metadata.py and the torrent)
-SunriseMovement,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-ClimateOffensive,yes,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Small activist community: keep only if at least 50 comments a month on average in 2025 (from 11_subreddit_metadata.py and the torrent)
-greenpeace,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-FridaysForFuture,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
-climate,yes,Environment,Environment (climate),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Largest climate-news community; not in the wiki list
-energy,yes,Environment,Energy,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,Grid and power demand: the data-center energy debate
-RenewableEnergy,yes,Environment,Energy,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,As above
-mentalhealth,yes,Mental health,Mental health,Largest general mental-health community (search),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,to download,"r/offmychest and r/TrueOffMyChest are larger but about incidents, not mental health"
-alabama,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-alaska,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-arkansas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-California,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Colorado,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Connecticut,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Delaware,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-florida,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Hawaii,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Idaho,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-illinois,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Indiana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Iowa,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-kansas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Kentucky,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Louisiana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Maine,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-maryland,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-massachusetts,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Michigan,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-minnesota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-mississippi,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-missouri,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Montana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Nebraska,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-Nevada,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-newhampshire,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-newjersey,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-NewMexico,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-newyork,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,The state subreddit (r/nyc is the city)
-NorthCarolina,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-northdakota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-oklahoma,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-oregon,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-RhodeIsland,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-southcarolina,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-SouthDakota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Tennessee,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Utah,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-vermont,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-Washington,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,"Check it is the state, not DC"
-WestVirginia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,
-wyoming,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,to download,
-washingtondc,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,to download,DC: city and district
-nyc,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-LosAngeles,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-chicago,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-Dallas,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-houston,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-Miami,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-boston,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-bayarea,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-Detroit,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
-Seattle,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+﻿subreddit,include,category,community_type,selection,source,added,weekly_visitors_23nov2026,dc_on_record,in_pessianzadeh,pess_created,pess_posts_nov22_jun25,pess_genai_posts,series_start,data_status,notes
+politics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+PoliticalDiscussion,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+NeutralPolitics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Conservative,yes,Politics: partisan,Partisan (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Republican,yes,Politics: partisan,Partisan (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+democrats,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Liberal,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+progressive,yes,Politics: partisan,Partisan (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+LateStageCapitalism,yes,Politics: ideological,Ideological (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+socialism,yes,Politics: ideological,Ideological (left),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+antiwork,yes,Politics: ideological,Ideological / labor,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Libertarian,yes,Politics: ideological,Ideological (right),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+AskConservatives,yes,Cross-partisan Q&A,Cross-partisan Q&A (right answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+AskALiberal,yes,Cross-partisan Q&A,Cross-partisan Q&A (left answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+technology,yes,Tech,Tech topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,25-Jan-08,128322,13,,Parquet 2021-11 to 2026-10,Pessianzadeh et al. kept only 13 GenAI posts from 128k: their filter was strict for general subreddits
+Futurology,yes,Tech,Tech topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,12-Dec-11,41684,893,,Parquet 2021-11 to 2026-10,
+ChatGPT,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,01-Dec-22,402353,109448,,Parquet 2021-11 to 2026-10,
+artificial,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,13-Mar-08,50374,3370,,Parquet 2021-11 to 2026-10,
+singularity,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,28-Jan-08,77729,9111,,Parquet 2021-11 to 2026-10,
+OpenAI,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,yes,11-Dec-15,73004,18262,,Parquet 2021-11 to 2026-10,
+ClaudeAI,yes,AI communities,AI topical,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+cscareerquestions,yes,Work and creative,Careers,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+jobs,yes,Work and creative,Careers,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+GradSchool,yes,Work and creative,Academia,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+DigitalArt,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+writing,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Virginia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,no,no,,,,,Parquet 2021-11 to 2026-10,
+nova,yes,State and local,Local (region),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Ohio,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,,Parquet 2021-11 to 2026-10,
+Columbus,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+wisconsin,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,,Parquet 2021-11 to 2026-10,
+texas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,,Parquet 2021-11 to 2026-10,
+arizona,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,,Parquet 2021-11 to 2026-10,
+phoenix,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Georgia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,no,no,,,,,Parquet 2021-11 to 2026-10,
+Atlanta,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+Pennsylvania,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),plan (Nov 2026),Nov 2026,,yes,no,,,,,Parquet 2021-11 to 2026-10,
+philadelphia,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+aiwars,yes,AI communities,AI debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+antiai,yes,AI communities,AI debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+ArtistLounge,yes,Work and creative,Creative work,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+CapitalismVSocialism,yes,Politics: ideological,Ideological debate,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+TexasPolitics,yes,State and local,Local political (state),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+philly,yes,State and local,Local (city),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,Kept for continuity; an odd choice (data centers are mostly outside cities): candidate to drop
+askaconservative,yes,Cross-partisan Q&A,Cross-partisan Q&A (right answers),Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+moderatepolitics,yes,Politics: general,General political,Original plan,plan (Nov 2026),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,
+LocalLLaMA,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,10-Mar-23,70812,21377,,Parquet 2021-11 to 2026-10,
+ArtificialInteligence,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,25-Feb-16,75496,11007,,Parquet 2021-11 to 2026-10,Note the misspelling is the real subreddit name
+replika,yes,AI communities,AI companion,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,14-Mar-17,52756,9687,,Parquet 2021-11 to 2026-10,AI companion app: relevant to companionship/harm debates
+Bard,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,06-Feb-09,19141,6905,2023-02,Parquet 2021-11 to 2026-10,"Created 2009, before Google Bard (2023): earlier posts likely unrelated; Bard renamed Gemini in 2024"
+MachineLearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Jul-09,82513,5689,,to download,
+ChatGPTCoding,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,06-Dec-22,14802,5333,,Parquet 2021-11 to 2026-10,
+learnmachinelearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,23-Feb-16,37431,4434,,to download,
+deepseek,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,23-Nov-23,8510,3449,,Parquet 2021-11 to 2026-10,
+StableDiffusion,yes,AI communities,AI image,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,23-Jul-22,162138,3012,,Parquet 2021-11 to 2026-10,
+Entrepreneur,yes,Work and creative,Business,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,21-Aug-08,193635,2581,,to download,General business community: AI share likely small
+PromptEngineering,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,26-Feb-21,5279,2454,,Parquet 2021-11 to 2026-10,
+webdev,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,25-Jan-09,136992,2011,,to download,General web-development community
+GPT3,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,17-Jul-20,9078,1978,,Parquet 2021-11 to 2026-10,
+deeplearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,27-Nov-11,11964,1446,,to download,
+MLQuestions,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,04-Mar-14,8362,1097,,to download,
+midjourney,yes,AI communities,AI image,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,13-Mar-22,147076,979,,Parquet 2021-11 to 2026-10,
+LanguageTechnology,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,10-Mar-10,4177,895,,to download,
+Anthropic,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,04-Feb-23,2058,808,,Parquet 2021-11 to 2026-10,
+AGI,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,28-Jan-08,4534,675,,Parquet 2021-11 to 2026-10,Created 2008: early posts may predate current AI discourse
+programming,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,28-Feb-06,68796,513,,to download,General programming community
+Automate,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,26-Jun-12,5182,415,,to download,Automation in general (not only AI)
+PromptDesign,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,10-Jun-22,1617,411,,Parquet 2021-11 to 2026-10,
+reinforcementlearning,yes,AI communities,AI/ML technical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,02-Mar-12,8593,387,,to download,
+MistralAI,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,13-Jun-23,1397,380,,Parquet 2021-11 to 2026-10,
+GitHub,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,22-Oct-10,16100,378,,to download,
+HuggingFace,yes,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,Nov 2026,,,yes,29-Aug-21,1663,349,,Parquet 2021-11 to 2026-10,
+compsci,yes,Tech,Tech topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Mar-08,15105,285,,to download,
+ControlProblem,yes,AI communities,AI safety (concerned),Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Aug-15,3434,203,,to download,
+OpenSourceAI,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,29-Jan-21,599,128,,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
+Claude,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,06-Dec-13,188,116,,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
+AITools,no,AI communities,AI topical,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Sep-20,639,78,,,Dropped (23 Nov): not in the per-subreddit torrent and small; a complete 2021-26 series would need a pass over every 2025 dump
+AIJobs,yes,Work and creative,Careers (AI),Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,24-Oct-17,135,9,,to download,
+NLP,no,AI/ML technical,,Pessianzadeh et al. (2026) list,Pessianzadeh et al. 2026,23 Nov 2026,,,yes,31-Dec-08,1231,3,,,"Dropped (23 Nov): neuro-linguistic programming, not language AI"
+AskReddit,yes,General (comparator),General Q&A,Comparator,added (comparator),Nov 2026,,,no,,,,,Parquet 2021-11 to 2026-10,Largest general community: switch on/off as a Reddit-wide comparator
+isthisAI,yes,AI communities,AI detection,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,2.8M,,no,,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
+ClaudeCode,yes,AI communities,AI topical,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.2M,,no,,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
+aislop,yes,AI communities,AI critical,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,832K,,no,,,,,to download,Probably created 2025-26: not in the per-subreddit torrent (to Dec 2025); take 2025 and 2026 from the monthly dumps
+AIBubble,yes,AI communities,AI critical (hype),"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,743K,,no,,,,2025-11,"not in torrent: from the monthly dumps, Nov 2025 on","Created Sep 2024 but inactive until Nov 2025 (first comment); not in the per-subreddit torrent. Series starts Nov 2025: Nov-Dec 2025 from the 2025 dumps, 2026 from the 2026 dumps. A few earlier posts (Sep 2024-Oct 2025) are not included"
+WeirdCharacters,yes,AI communities,AI roleplay,"Reddit Explore top 10, Artificial Intelligence & Machine Learning (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,612K,,no,,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
+accelerate,yes,AI communities,AI debate (pro),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,2024-01,to download,"Pro-AI counterpart to r/antiai, for stance comparisons"
+DefendingAIArt,yes,AI communities,AI debate (pro),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Pro-AI art counterpart to r/ArtistHate and r/antiai
+ArtistHate,yes,AI communities,AI debate (anti),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Anti-AI art community that predates r/antiai: earlier anti-AI baseline
+BetterOffline,yes,AI communities,AI critical (hype),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,AI-hype criticism (Ed Zitron's podcast community)
+CharacterAI,yes,AI communities,AI companion,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Largest companion-chatbot community: the companion theme from topic modelling
+MyBoyfriendIsAI,yes,AI communities,AI companion,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,AI relationships; companion theme
+grok,yes,AI communities,AI topical,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,2023-11,to download,Musk's chatbot: politically coded product
+desloppification,yes,Work and creative,Creative work (anti-AI),"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,396K,,no,,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
+Art,yes,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,359K,,no,,,,,to download,Large; bans AI art
+Artadvice,yes,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,343K,,no,,,,,to download,
+learntodraw,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,395K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+Pottery,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,139K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+drawing,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,144K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+ImaginaryWarhammer,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,125K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+Coloring,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,82K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+oilpainting,no,Work and creative,Creative work,"Reddit Explore top 10, Art (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,98K,,no,,,,,,"Considered: hobby or showcase community, little debate"
+sysadmin,yes,Work and creative,Careers (IT),"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.5M,,no,,,,,to download,Long-standing IT-professional forum
+recruitinghell,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,1.2M,,no,,,,,to download,
+RecruitingFails,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,783K,,no,,,,,not in torrent: 2025 and 2026 from the monthly dumps,"Not in the per-subreddit torrent (new in 2025-26): 2025 and 2026 extracted from the whole-Reddit monthly dumps, from the month it was created"
+layoffs,yes,Work and creative,Careers,"Reddit Explore top 10, Career (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,657K,,no,,,,,to download,
+Teachers,yes,Work and creative,Education,"Reddit Explore top 10, Education (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,977K,,no,,,,,to download,
+CheckMyTurnitin_ai,no,Work and creative,Education (AI detection service),"Reddit Explore top 10, Education (23 Nov 2026)",Subreddit review (23 Nov 2026),23 Nov 2026,223K,,no,,,,,,Dropped (23 Nov): an AI-detection request board rather than discussion
+Professors,yes,Work and creative,Education,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Faculty view of AI in teaching and cheating; pairs with r/Teachers
+environment,yes,Environment,Environment (general),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,
+sustainability,yes,Environment,Environment (general),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,
+AntiConsumption,yes,Environment,Environment (lifestyle),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,
+Activism,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+DirectAction,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+EnviroAction,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+EcoEvents,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+Divestment,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+350,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,Dropped (24 Nov): below the activity floor (127 comments ever; none since May 2026)
+EarthStrike,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+ExtinctionRebellion,yes,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Small activist community: keep only if at least 50 comments a month on average in 2025 (from 11_subreddit_metadata.py and the torrent)
+SunriseMovement,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+ClimateOffensive,yes,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Small activist community: keep only if at least 50 comments a month on average in 2025 (from 11_subreddit_metadata.py and the torrent)
+greenpeace,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+FridaysForFuture,no,Environment,Environment (activism),r/environment wiki: related subreddits,Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Dropped (23 Nov): not in the per-subreddit torrent, which leaves out small subreddits, so below the activity floor"
+climate,yes,Environment,Environment (climate),"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Largest climate-news community; not in the wiki list
+energy,yes,Environment,Energy,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,Grid and power demand: the data-center energy debate
+RenewableEnergy,yes,Environment,Energy,"Suggested counterpart (Claude, 23 Nov): not from a top-10 list",Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,As above
+mentalhealth,yes,Mental health,Mental health,Largest general mental-health community (search),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,to download,"r/offmychest and r/TrueOffMyChest are larger but about incidents, not mental health"
+alabama,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+alaska,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+arkansas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+California,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Colorado,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Connecticut,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Delaware,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+florida,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Hawaii,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Idaho,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+illinois,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Indiana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Iowa,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+kansas,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Kentucky,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Louisiana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Maine,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+maryland,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+massachusetts,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Michigan,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+minnesota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+mississippi,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+missouri,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Montana,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Nebraska,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+Nevada,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+newhampshire,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+newjersey,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+NewMexico,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+newyork,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,The state subreddit (r/nyc is the city)
+NorthCarolina,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+northdakota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+oklahoma,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+oregon,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+RhodeIsland,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+southcarolina,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+SouthDakota,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Tennessee,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Utah,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+vermont,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+Washington,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,"Check it is the state, not DC"
+WestVirginia,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,
+wyoming,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,yes,no,,,,,to download,
+washingtondc,yes,State and local,Local (state),All 50 states and DC (one subreddit per state),Subreddit review (23 Nov 2026),23 Nov 2026,,no,no,,,,,to download,DC: city and district
+nyc,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+LosAngeles,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+chicago,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+Dallas,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+houston,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+Miami,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+boston,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+bayarea,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+Detroit,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
+Seattle,no,State and local,Local (city),Largest US metro areas (considered),Subreddit review (23 Nov 2026),23 Nov 2026,,,no,,,,,,"Not added (23 Nov): data centers sit mostly in rural areas and small towns, not big cities"
