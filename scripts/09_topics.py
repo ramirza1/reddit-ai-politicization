@@ -1,7 +1,8 @@
 """Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
 
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
-    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 12 study subreddits, pooled
+    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 16 study subreddits, pooled
+    python scripts/09_topics.py --set memo12 --mode pooled  # the 12 subreddits of the November runs (label pooled_memo12)
     python scripts/09_topics.py                             # final run with all-mpnet-base-v2 (about 5x slower on a CPU)
     python scripts/09_topics.py --subreddits antiai --mode per-subreddit   # one community
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
@@ -80,9 +81,20 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 sys.path.insert(0, str(Path(__file__).parent))
 _issues = __import__("06_issue_counts")          # reuse the issue list loader
 
-# The 12 study subreddits (Nov 2026): AI communities, technology, work, the political left and right, two local
+# The 12 study subreddits of the November 2026 runs: AI communities, technology, work, the political left and right,
+# two local
 MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "LateStageCapitalism", "politics",
              "democrats", "Conservative", "Virginia", "wisconsin"]
+# Added Dec 2026: a general-purpose forum (r/AskReddit), environment as a topic not yet covered (r/environment,
+# r/climate), and a negatively valenced careers community (r/recruitinghell) to set against r/jobs, as r/antiai is set
+# against r/technology: negative vs neutral issue communities. Whether each is negative is measured (each
+# community's baseline tone), not assumed.
+ADDED_SUBS = ["AskReddit", "environment", "climate", "recruitinghell"]
+STUDY_SUBS = MEMO_SUBS + ADDED_SUBS
+SUB_SETS = {"study": STUDY_SUBS, "memo12": MEMO_SUBS}
+# Contrasts the added communities are for (used in docs and figures; shares are compared within each pair)
+VALENCE_CONTRASTS = {"careers": ("jobs", "recruitinghell"), "tech": ("technology", "antiai"),
+                     "environment": ("environment", "climate")}
 K_MAX = 15            # above this the topics get too fine to read and name (the k sweep still reports any k given)
 PERIOD_SETS = {
     # the first pass (advisor deck, 20 Nov): four phases
@@ -665,7 +677,9 @@ def git_version() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--subreddits", nargs="+", default=MEMO_SUBS)
+    ap.add_argument("--subreddits", nargs="+", help="default: --set")
+    ap.add_argument("--set", choices=list(SUB_SETS), default="study",
+                    help="study: the 16 study subreddits (default); memo12: the 12 of the November runs")
     ap.add_argument("--mode", choices=["both", "pooled", "per-subreddit"], default="both")
     ap.add_argument("--subset", choices=["all", "no_issue", "general_only"], default="all",
                     help="no_issue: only AI matches mentioning no issue; general_only: only those matching general AI terms")
@@ -706,8 +720,9 @@ def main() -> None:
                  f"use) and there are no word clouds. Run: pip install {' '.join(missing)}")
     if args.label:
         label = args.label
-    elif args.subreddits == MEMO_SUBS:
+    elif args.subreddits is None:
         label = {"both": "all", "pooled": "pooled", "per-subreddit": "per_subreddit"}[args.mode]
+        label += "" if args.set == "study" else f"_{args.set}"
     else:
         names = [norm_sub(x) for x in args.subreddits]
         label = "_".join(names) if len(names) <= 3 else f"{len(names)}_subreddits"
@@ -720,6 +735,7 @@ def main() -> None:
     started = datetime.now()
     cfg = load_paths(args.config)
     work = cfg["work_root"]
+    args.subreddits = args.subreddits or SUB_SETS[args.set]
     subs = load_subreddits(only=args.subreddits)
     print(f"Loading AI texts for {len(subs)} subreddits ...")
     df, stats = load_texts(work / "ai_texts", subs, args.min_words)
@@ -777,7 +793,7 @@ def main() -> None:
         "run_id": run_dir.name, "label": label, "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
         "code_version": git_version(), "embedding_model": args.model, "settings": vars(args),
-        "periods": PERIODS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
+        "periods": PERIODS, "valence_contrasts": VALENCE_CONTRASTS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
         "cells": {f"{s}|{p}": int(v) for (s, p), v in per_sub.groupby(["subreddit", "period"]).size().items()},
     }, indent=2, default=str))
 
