@@ -251,6 +251,74 @@ same thread.
   not identity; E-I depends on group size (small groups have mostly external ties), so it is compared with its
   value under random mixing.
 
+## 7c. `14_feed_change.py` and `15_feed_figures.R`: the For You feed
+
+Reddit announced a split of its home feed into For You (posts from joined communities plus recommendations from
+communities the user has not joined) and Following on 28 October 2026, rolling it out globally over the following
+weeks; earlier, in April 2026, r/all had been retired and redirected to the personalized home feed. A recommendation
+feed should bring people into forums they did not follow, so the question is whether r/antiai and r/accelerate (and
+r/technology for comparison) saw more first-time participants after the launch, and whether the newcomers joined the
+established core or stayed at its edge.
+
+- **Data:** the window of the other scripts ends in October 2026, four days after the announcement. 14 therefore reads
+  each forum's posts and comments directly from the Parquet (id, time, author, thread), so the forums can be extended
+  to November and later without rebuilding 01-03 for all 150 subreddits. Authors are pseudonymized in memory with
+  02's key, so users join 03's tables; bots, [deleted] authors and 01b's templates are left out. To add November:
+  ```powershell
+  # reddit-data-pipeline: small forums through the API now; r/technology from the November monthly dump when released
+  python scripts\02_download_arcticshift_api.py antiai --start 2026-11 --end 2026-11
+  python scripts\02_download_arcticshift_api.py accelerate --start 2026-11 --end 2026-11
+  python scripts\05_convert_to_parquet.py antiai accelerate --years 2026
+  # this repo
+  python scripts\14_feed_change.py --forums antiai accelerate technology
+  Rscript scripts\15_feed_figures.R      # or source() in RStudio
+  ```
+  14 uses only complete months in each forum's data and says which months it skipped.
+- **Daily series** from 1 August: people posting or commenting, first-timers (first post or comment ever in the
+  forum, over its whole history), and the share of activity by people who joined in the last 30 days; the same days a
+  year earlier (shifted 364 days, same weekdays) as a seasonal comparison.
+- **Monthly networks** (default the last four complete months): each user-month is *new this month*, *joined in the
+  previous 3 months* or *earlier*. Network measures on users with 3+ items that month, linked by 2+ shared threads as
+  in 03: mean degree, density, largest component share, clustering, concentration (Gini, top 1%). Mixing by status
+  and by home community over all commenters, with 12's method. Home communities are fixed at one quarter
+  (`--home-quarter`, default 2026Q3) so that months are comparable; newcomers who were nowhere in the sample that
+  quarter are "not active in the sample in 2026Q3", itself a measure of how many arrive from outside the 150 subreddits.
+- **Sociograms** use the same rule every month (the 150 active users with most ties plus a random sample, 300 in
+  all), coloured by status and by home community.
+- **Caveats:** one month after a gradual rollout is a short post period, and other things changed at the same time
+  (news, model releases), so this is descriptive; the year-earlier series and r/technology are the comparisons.
+  Readers who never comment are invisible, and a For You feed may mostly add readers.
+
+## 7d. `12_mixing.py --split-politics`: partisans in r/technology
+
+The home-community sociograms show many r/technology participants whose home is political. With `--split-politics`,
+12 splits that group by lean, from `community_type` in `config/subreddits.csv`: **left** (partisan left, ideological
+left, ideological / labour), **right** (partisan right, ideological right, including r/Libertarian) and **general**
+(general political, ideological debate, cross-partisan Q&A). Every 12 measure is then available by lean, written to
+`mixing_politics/` so the main run is kept, plus `politics_activity.csv`: for users whose home is political, how
+their posts and comments split between the forum and political subreddits. 13 with `--split-politics` adds P1
+(partisans' share of each forum's commenters by quarter), P2 (forum vs political subreddits) and P3 (left-right ties
+observed vs expected: do partisans of different sides meet in the same threads?). 10 with
+`--figures-only --home-set politics` redraws the key-actor sociogram with the split.
+
+## 7e. `16_broker_emotion.py`: do brokers calm or heat up threads?
+
+Applies the collective emotion dimensions of Goldenberg and Cao (2026) to key actors, without a full collective
+emotion analysis. Groups, per forum and quarter: brokers and the "central among the central" (bottom and top 10% of
+10's eigenvector-on-betweenness residual), cross-community users (top 10% of regulars by home communities met, from
+12), other regulars (comparison), occasional and one-off. Measures:
+
+- **own expression:** mean valence and intensity of each group's comments;
+- **thread context:** volume, mean valence, intensity and unity (1 - SD of valence) of threads with and without a
+  group member, within thread-size bands;
+- **entry change:** others' comments in the 5 after a member's first comment in a thread minus the 5 before (calming =
+  intensity down, unity up), against the same change after other regulars' entries;
+- **replies:** tone of direct replies to members' comments, and how closely reply valence follows the parent's.
+
+Valence is VADER's compound score (-1 to 1; Hutto and Gilbert 2014) as a **placeholder**: intensity is |valence|,
+and neither is arousal. When the LLM ratings exist, `--scores` takes a file of comment id and valence (and intensity)
+instead. The entry comparison is descriptive: key actors choose which threads to join and when.
+
 ## 8. Validation and robustness
 
 | Choice | Check |
@@ -260,7 +328,7 @@ same thread.
 | Megathreads | Fractional weights plus a cap; rerun with `--max-thread-regulars 0` (no cap) where it fits in memory, or a lower cap |
 | Moderators | Key actors with and without moderator-flagged users |
 | Window and sample | r/accelerate from Jun 2024 only; whole-Reddit tracing later (CIND drive) |
-| User tables and scripts | `matches_01` against the filter's counts; unit tests for 02, 03, 08 and 10 on a hand-built network with known tiers, weights, cohorts and broker |
+| User tables and scripts | `matches_01` against the filter's counts; unit tests for 02, 03, 08, 10, 12 (and its politics split), 14 and 16 on hand-built data with known tiers, weights, cohorts, broker, newcomers and thread tone |
 
 ---
 
@@ -288,5 +356,9 @@ same thread.
 - McGregor, S.C. (2020) '"Taking the temperature of the room"', *Public Opinion Quarterly*, 84(S1).
 - Newman, M.E.J. (2001) 'Scientific collaboration networks. II. Shortest paths, weighted networks, and centrality',
   *Physical Review E*, 64(1), 016132.
+- Goldenberg, A. and Cao, Y. (2026) 'Collective emotion regulation', *American Psychologist*,
+  https://doi.org/10.1037/amp0001729.
+- Hutto, C.J. and Gilbert, E. (2014) 'VADER: A parsimonious rule-based model for sentiment analysis of social media
+  text', *Proceedings of the International AAAI Conference on Web and Social Media*, 8(1), pp. 216-225.
 - EDUC 7847 course materials (two-mode networks and projections; centrality; key actor analysis).
 - **[add: literature on Reddit migration and community formation from `ai-backlash-literature-notes.md`]**

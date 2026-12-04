@@ -1,11 +1,14 @@
 # Shared by 10_key_actors.R and 13_mixing_figures.R: colours and labels for users' home communities (from 12_mixing.py)
 #
+# With 12_mixing.py --split-politics, Politics is split into left, right and general (the three "Politics: ..." colours).
+#
 # Home community = the community group where a user is most active outside the forum that quarter. AI communities are
 # one group in the measures; in the sociograms the main AI subreddits are named: the counterpart forum (r/accelerate
 # on r/antiai's graph and vice versa) and the 3 AI subreddits most often the home of the users shown. The rest of the
 # AI group is "Other AI subreddits".
 
-HOME_BASE_COLS <- c("Politics" = "#1F4E79", "Tech" = "#88CCEE", "Work and creative" = "#DDAA33",
+HOME_BASE_COLS <- c("Politics" = "#1F4E79", "Politics: left" = "#4393C3", "Politics: right" = "#B2182B",
+                    "Politics: general" = "#1F4E79", "Tech" = "#88CCEE", "Work and creative" = "#DDAA33",
                     "Environment" = "#44AA99", "State and local" = "#E07B39", "AskReddit" = "#444444",
                     "Other" = "#999999", "No other activity in the sample" = "#DDDDDD")
 AI_NAMED_COLS <- c("#882255", "#AA4499", "#CC6677")      # the top AI subreddits

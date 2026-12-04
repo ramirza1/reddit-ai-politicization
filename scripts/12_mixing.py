@@ -39,6 +39,14 @@ meeting in the same threads, not just being very active.
                            regulars, 300 occasional, 150 one-off) and the ties among them, for 13_sociograms.R
      <forum>_<quarter>_regulars_home.csv.gz   every regular's home community and E-I, for 10_key_actors.R
      <forum>_users.parquet  every commenter's home community, tier, activity and E-I, all quarters
+
+--split-politics: the same, with Politics split by lean (from community_type in subreddits.csv):
+     Politics: left     partisan (left), ideological (left), ideological / labor
+     Politics: right    partisan (right), ideological (right)
+     Politics: general  general political, ideological debate, cross-partisan Q&A
+   Written to <outputs_root>/mixing_politics/ and <work_root>/networks/mixing_politics/, so the main run is kept.
+   Also writes politics_activity.csv: for users whose home is political, by forum, quarter, lean and tier, how
+   their posting and commenting splits between the forum and political subreddits (medians and shares).
 """
 from __future__ import annotations
 
@@ -61,12 +69,16 @@ ASK = "AskReddit"
 ONLY = "No other activity in the sample"
 AI = "AI communities"
 HOMES = [AI, "Politics", "Tech", "Work and creative", "Environment", "State and local", ASK, "Other", ONLY]
+LEANS = ["Politics: left", "Politics: right", "Politics: general"]
+HOMES_SPLIT = [AI, *LEANS, *HOMES[2:]]
+LEAN_OF = {"Partisan (left)": LEANS[0], "Ideological (left)": LEANS[0], "Ideological / labor": LEANS[0],
+           "Partisan (right)": LEANS[1], "Ideological (right)": LEANS[1]}      # every other political type: general
 TIERS = ["one-off", "occasional", "regular"]
 
 
-def home_type(category: str) -> str:
+def home_type(category: str, community_type: str = "", split: bool = False) -> str:
     if category in POLITICS:
-        return "Politics"
+        return LEAN_OF.get(community_type, LEANS[2]) if split else "Politics"
     if category == "General (comparator)":
         return ASK
     if category in HOMES:
@@ -74,14 +86,14 @@ def home_type(category: str) -> str:
     return "Other"
 
 
-def assign_homes(other: pd.DataFrame) -> pd.DataFrame:
+def assign_homes(other: pd.DataFrame, homes: list[str] | None = None) -> pd.DataFrame:
     """other: uid, quarter, sub, home (group), items, regular for activity outside the forum -> one row per
     uid-quarter: home, home2, items elsewhere, regular_types, and ai_sub (the AI subreddit they are most active in)."""
     g = other.groupby(["uid", "quarter", "home"], sort=False).agg(items=("items", "sum"),
                                                                  regular=("regular", "max")).reset_index()
     n_types = g.groupby(["uid", "quarter"])["home"].transform("size")
     g = g[~((g.home == ASK) & (n_types > 1))]                       # AskReddit only when it is the only one
-    g["rank_key"] = g.home.map({h: i for i, h in enumerate(HOMES)})
+    g["rank_key"] = g.home.map({h: i for i, h in enumerate(homes or HOMES)})
     g = g.sort_values(["uid", "quarter", "items", "rank_key"], ascending=[True, True, False, True])
     first = g.groupby(["uid", "quarter"]).nth(0)[["uid", "quarter", "home", "items"]]
     second = g.groupby(["uid", "quarter"]).nth(1)[["uid", "quarter", "home"]].rename(columns={"home": "home2"})
@@ -90,6 +102,10 @@ def assign_homes(other: pd.DataFrame) -> pd.DataFrame:
     h = (first.merge(second, on=["uid", "quarter"], how="left").merge(tot, on=["uid", "quarter"])
          .merge(regs, on=["uid", "quarter"], how="left"))
     h["home_share"] = (h["items"] / h.items_elsewhere).round(3)
+    pol = (other[other.home.str.startswith("Politics")].groupby(["uid", "quarter"])["items"].sum()
+           .rename("politics_items").reset_index())
+    h = h.merge(pol, on=["uid", "quarter"], how="left")
+    h["politics_items"] = h.politics_items.fillna(0).astype(np.int32)
     h["regular_types"] = h.regular_types.fillna(0).astype(np.int8)
     # the single AI subreddit where the user is most active outside the forum (for naming AI homes in sociograms)
     ai = other[other.home == AI]
@@ -155,7 +171,7 @@ def diversity(counts: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         h = -(np.where(p > 0, p * np.log(p), 0)).sum(axis=1)
     k = (counts > 0).sum(axis=1)
-    return np.where(k > 1, h / np.log(len(HOMES)), 0.0)
+    return np.where(k > 1, h / np.log(counts.shape[1]), 0.0)
 
 
 def main() -> None:
@@ -167,20 +183,27 @@ def main() -> None:
     ap.add_argument("--top-brokers", type=int, default=20)
     ap.add_argument("--min-cell", type=int, default=10)
     ap.add_argument("--seed", type=int, default=7847)
+    ap.add_argument("--split-politics", action="store_true",
+                    help="split the Politics home by lean (left, right, general); writes to mixing_politics/")
     ap.add_argument("--config")
     args = ap.parse_args()
+    global HOMES
+    if args.split_politics:
+        HOMES = HOMES_SPLIT
+    tag = "mixing_politics" if args.split_politics else "mixing"
 
     paths = load_paths(args.config)
     work = paths["work_root"]
     users, net = work / "users", work / "networks"
-    mix_dir = net / "mixing"
-    out = paths.get("outputs_root", REPO / "outputs") / "mixing"
+    mix_dir = net / tag
+    out = paths.get("outputs_root", REPO / "outputs") / tag
     for d in (mix_dir, out):
         d.mkdir(parents=True, exist_ok=True)
     rows = [r for r in load_subreddits() if (net / "user_quarter" / f"{norm_sub(r['subreddit'])}.parquet").exists()]
     if not rows:
         raise SystemExit("No 03 tables: run 03_networks.py first")
-    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", "")) for r in rows}
+    cat = {norm_sub(r["subreddit"]): home_type(r.get("category", ""), r.get("community_type", ""), args.split_politics)
+           for r in rows}
     name = {norm_sub(r["subreddit"]): r["subreddit"] for r in rows}
     forums = [norm_sub(f) for f in args.forums if norm_sub(f) in cat]
     rng = np.random.default_rng(args.seed)
@@ -206,12 +229,12 @@ def main() -> None:
         columns=["uid", "quarter", "sub", "home", "items", "regular"])
     del parts
 
-    mm_rows, as_rows, comp_rows, ei_rows, brk_rows, th_rows, prim_rows = [], [], [], [], [], [], []
+    mm_rows, as_rows, comp_rows, ei_rows, brk_rows, th_rows, prim_rows, pol_rows = [], [], [], [], [], [], [], []
     for s in forums:
         for old in list(mix_dir.glob(f"{s}_*_sample_*.csv.gz")) + list(mix_dir.glob(f"{s}_*_regulars_home.csv.gz")):
             old.unlink()                              # files from an earlier run, possibly for quarters now skipped
         f = fq[s]
-        h = assign_homes(allo[allo["sub"] != s])
+        h = assign_homes(allo[allo["sub"] != s], HOMES)
         f = f.merge(h, on=["uid", "quarter"], how="left")
         f["home"] = f.home.fillna(ONLY)
         f["regular_types"] = f.regular_types.fillna(0).astype(int)
@@ -227,6 +250,21 @@ def main() -> None:
         g["quarter"] = g.quarter.map(quarter_label)
         g.insert(0, "forum", name[s])
         prim_rows.append(g)
+        # users whose home is political: their activity in the forum vs in political subreddits
+        p_ = f[f.home.str.startswith("Politics")].copy()
+        if len(p_):
+            p_["politics_share"] = p_.politics_items / (p_["items"] + p_.items_elsewhere)
+            p_["forum_vs_politics"] = p_["items"] / (p_["items"] + p_.politics_items)
+            g = p_.groupby(["quarter", "home", "tier"]).agg(
+                users=("uid", "size"), items_in_forum=("items", "sum"), items_in_politics=("politics_items", "sum"),
+                median_forum_share=("forum_share", "median"), median_politics_share=("politics_share", "median"),
+                median_forum_vs_politics=("forum_vs_politics", "median"),
+                more_in_forum=("forum_vs_politics", lambda x: float((x > 0.5).mean()))).reset_index()
+            g["forum_vs_politics_items"] = (g.items_in_forum / (g.items_in_forum + g.items_in_politics)).round(4)
+            g = g.round(4)
+            g["quarter"] = g.quarter.map(quarter_label)
+            g.insert(0, "forum", name[s])
+            pol_rows.append(g)
         ut = read_with_uids(users / "user_thread" / f"{s}.parquet", ["user", "thread", "comments", "first_month"])
         ut["fm"] = month_int(ut.first_month)
         tm = ut.groupby("thread").fm.min()
@@ -368,10 +406,15 @@ def main() -> None:
         e = e[e.users >= k]
         e.to_csv(out / "ei_by_group.csv", index=False)
     pd.DataFrame(brk_rows).to_csv(out / "brokers.csv", index=False)
+    if pol_rows:
+        pa_ = pd.concat(pol_rows, ignore_index=True)
+        pa_ = pa_[pa_.users >= k]
+        pa_.to_csv(out / "politics_activity.csv", index=False)
     if th_rows:
         pd.concat(th_rows, ignore_index=True).to_csv(out / "thread_mix.csv", index=False)
     info = {"started": started.isoformat(timespec="seconds"), "finished": datetime.now().isoformat(timespec="seconds"),
-            "command": sys.argv, "forums": forums, "homes": HOMES, "sample": args.sample, "seed": args.seed,
+            "command": sys.argv, "forums": forums, "homes": HOMES, "split_politics": args.split_politics,
+            "leans": {**LEAN_OF, "(other political types)": LEANS[2]} if args.split_politics else None, "sample": args.sample, "seed": args.seed,
             "min_commenters": args.min_commenters}
     (out / "run_info.json").write_text(json.dumps(info, indent=2))
     print(f"Done: {out}")

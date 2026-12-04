@@ -5,6 +5,8 @@
 #   Rscript scripts/10_key_actors.R --forums antiai --quarters 2025Q4,2026Q3
 #   Rscript scripts/10_key_actors.R --config config/paths.yaml --max-nodes 3000
 #   Rscript scripts/10_key_actors.R --figures-only        # redraw the figures and sociograms only (after 12, say)
+#   Rscript scripts/10_key_actors.R --figures-only --home-set politics   # after 12 --split-politics: the home-community
+#                                                         sociogram with Politics split by lean (sociogram_lean_*.png)
 #   In RStudio, options go in before source():
 #     commandArgs <- function(trailingOnly = TRUE) c("--figures-only"); source("scripts/10_key_actors.R"); rm(commandArgs)
 #
@@ -173,6 +175,8 @@ if (length(profs)) write.csv(do.call(rbind, profs), file.path(out_dir, "key_acto
 ROLE_COLS <- c("broker (less EC than predicted)" = "#E07B39", "more EC than predicted" = "#4477AA", "other" = "#BBBBBB")
 source("scripts/home_groups.R")                   # home-community colours and labels, shared with 13
 soc_n <- as.integer(opt("sociogram-n", "300"))
+home_set <- opt("home-set", "")                  # "politics": homes from 12 --split-politics, lean sociogram only
+mix_sub <- if (home_set == "politics") "mixing_politics" else "mixing"
 
 draw_sociogram <- function(g, lay, colour_by, cols, title, subtitle, file, legend_title = NULL) {
   xy <- data.frame(user = V(g)$name, x = lay[, 1], y = lay[, 2], items = V(g)$items, moderator = V(g)$moderator,
@@ -229,7 +233,7 @@ for (f in unique(jobs$forum)) {
   e <- edges[edges$user_a %in% keep & edges$user_b %in% keep, ]
   vk <- k[k$user %in% keep, c("user", "items", "moderator", "type")]
   vk$role <- ifelse(is.na(vk$type) | vk$type == "", "other", vk$type)
-  hf <- file.path(work, "networks", "mixing", sprintf("%s_%s_regulars_home.csv.gz", f, q))
+  hf <- file.path(work, "networks", mix_sub, sprintf("%s_%s_regulars_home.csv.gz", f, q))
   if (file.exists(hf)) {
     hm <- read.csv(gzfile(hf), colClasses = c(user = "character"))
     m <- match(vk$user, hm$user)
@@ -241,6 +245,14 @@ for (f in unique(jobs$forum)) {
   g <- delete_vertices(g, degree(g) == 0)
   lay <- layout_with_fr(g, weights = E(g)$weight_frac / max(E(g)$weight_frac))
   n_shown <- vcount(g)
+  if (home_set == "politics") {
+    if (!is.null(vertex_attr(g, "home")))
+      draw_sociogram(g, lay, "home", hd$cols,
+                     sprintf("r/%s thread co-participation, %s: home communities, politics by lean", f, q),
+                     sprintf("Same users and layout as the role sociogram; colour = where each user is most active outside r/%s, with political subreddits split into left, right and general", f),
+                     file.path(fig_dir, sprintf("sociogram_lean_%s_%s.png", f, q)), legend_title = sprintf("Most active outside r/%s", f))
+    next
+  }
   draw_sociogram(g, lay, "role", ROLE_COLS,
                  sprintf("r/%s thread co-participation, %s: who sits where", f, q),
                  sprintf("%d regulars: the 10 strongest brokers and 10 most central-among-the-central, the 150 with most ties, and a random sample of the rest", n_shown),

@@ -456,8 +456,160 @@ def test_networks() -> None:
     assert (out / "networks" / "figures" / "key_actors_antiai_2025Q2.png").exists()
     print("10 key actors: ok (largest component, betweenness broker, moderators, profiles without IDs, figure)")
 
+    # 12 --split-politics: D is also active in r/Conservative -> home "Politics: right"
+    um("Conservative", [("D", "2025-04", 0, 4, 0, 0)])
+    run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs", "AskReddit",
+        "recruitinghell", "Conservative", "--thread-subs", "antiai", "--min-shared", "1")
+    run("scripts/12_mixing.py", "--config", cfg, "--forums", "antiai", "--min-commenters", "2", "--min-cell", "1",
+        "--split-politics")
+    mp = out / "mixing_politics"
+    mu = pd.read_parquet(tmp / "work" / "networks" / "mixing_politics" / "antiai_users.parquet")
+    mu = mu[mu.quarter == "2025Q2"].set_index(mu[mu.quarter == "2025Q2"].user.map(names))
+    assert mu.loc["D", "home"] == "Politics: right" and mu.loc["A", "home"] == "Tech", mu
+    pa_ = pd.read_csv(mp / "politics_activity.csv")
+    r_ = pa_[(pa_.quarter == "2025Q2") & (pa_.home == "Politics: right")].iloc[0]
+    assert r_.users == 1 and abs(r_.forum_vs_politics_items - 5 / 9) < 1e-3, pa_          # 5 in r/antiai, 4 in r/Conservative
+    assert (out / "mixing" / "assortativity.csv").exists()                                  # main run kept
+    rr = subprocess.run(["Rscript", "scripts/13_mixing_figures.R", "--config", str(cfg), "--split-politics"],
+                        cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 13_mixing_figures.R --split-politics")
+    figs = list((out / "figures" / "mixing_politics").glob("*/P2_forum_vs_political_subs.png"))
+    assert figs, rr.stdout
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--min-nodes", "2",
+                         "--top", "2"], cwd=REPO, capture_output=True, text=True)
+    rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--figures-only",
+                         "--home-set", "politics", "--end", "2025-12"], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 10_key_actors.R --home-set politics")
+    print("12 --split-politics + 13: ok (left/right/general homes, forum vs political subreddits, figures)")
+
+
+def test_feed_and_emotion() -> None:
+    """14 (newcomers and monthly networks around an event) and 16 (key actors and emotion) on a small archive."""
+    import hashlib
+    import hmac
+    from datetime import datetime, timezone
+    tmp = Path(tempfile.mkdtemp())
+    derived, private = tmp / "derived", tmp / "private"
+    private.mkdir()
+    key = bytes(range(32))
+    (private / "pseudonym_key.bin").write_bytes(key)
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"derived_root: '{derived.as_posix()}'\nwork_root: '{(tmp / 'work').as_posix()}'\n"
+                   f"outputs_root: '{(tmp / 'outputs').as_posix()}'\nprivate_root: '{private.as_posix()}'\n")
+    ps = lambda n: "u" + hmac.new(key, n.encode(), hashlib.sha256).hexdigest()[:16]
+    ts = lambda y, m, d, h=12: int(datetime(y, m, d, h, tzinfo=timezone.utc).timestamp())
+    subs, coms = {2025: [], 2026: []}, {2025: [], 2026: []}
+    n = [0]
+
+    def thread(y, m, d, op, commenters, texts=None):
+        n[0] += 1
+        pid = f"p{n[0]}"
+        subs[y].append({"id": pid, "author": op, "created_utc": ts(y, m, d), "link_flair_text": None,
+                        "title": "post", "selftext": "", "num_comments": 0, "score": 1})
+        prev = None
+        for k, u in enumerate(commenters):
+            cid = f"c{n[0]}_{k}"
+            body = texts[k] if texts else "ok"
+            parent = f"t1_{prev}" if (texts and k > 0 and texts[k].startswith("@")) else f"t3_{pid}"
+            coms[y].append({"id": cid, "author": u, "created_utc": ts(y, m, d) + 60 * (k + 1), "link_id": f"t3_{pid}",
+                            "parent_id": parent, "body": body, "score": 1})
+            prev = cid
+        return pid
+
+    old = [f"old{i}" for i in range(6)]
+    for y in (2025, 2026):
+        for m in (8, 9, 10):
+            for d in (3, 10, 17):
+                thread(y, m, d, old[0], old[:4] if d != 17 else old[2:])
+    for d in (5, 12, 19):                                   # November 2026: four newcomers arrive
+        thread(2026, 11, d, old[0], old[:3] + [f"new{i}" for i in range(4)])
+    thread(2025, 11, 5, old[0], old[:3])
+    thread(2026, 12, 1, old[0], old[:2])                    # a partial last day: November is complete
+    # 2026Q3 emotion threads: angry before the broker, calm after
+    angry, calm = "This is terrible, I hate it, awful and disgusting!", "I see."
+    for d in range(1, 13):
+        thread(2026, 7, d, old[5], [old[2], old[3], old[4], "brk", old[1], "x1", "x2"],
+               [angry, angry, angry, "Thanks, that is a fair point, I appreciate it.", calm, calm, "@ I see."])
+    for y in (2025, 2026):
+        for kind, rows in (("submissions", subs[y]), ("comments", coms[y])):
+            dd = derived / "antiai" / kind / f"year={y}"
+            dd.mkdir(parents=True, exist_ok=True)
+            pq.write_table(pa.Table.from_pylist(rows), dd / "part-00000.parquet")
+    # 03's user_quarter for 2026Q3: old0 also in r/technology (home Tech); newcomers nowhere
+    uq = tmp / "work" / "networks" / "user_quarter"
+    uq.mkdir(parents=True)
+    q3 = (2026 - 1970) * 4 + 2
+    sys.path.insert(0, str(REPO / "scripts"))
+    from common import uid64
+    def uqt(rows):
+        return pd.DataFrame({"uid": uid64([ps(u) for u, _ in rows]), "quarter": np.int32(q3),
+                             "items": [i for _, i in rows], "tier": "regular"})
+    uqt([(u, 9) for u in old]).to_parquet(uq / "antiai.parquet", index=False)
+    uqt([("old0", 7)]).to_parquet(uq / "technology.parquet", index=False)
+
+    run("scripts/14_feed_change.py", "--config", cfg, "--forums", "antiai", "--series-start", "2026-08-01",
+        "--active", "1", "--min-shared", "1", "--min-cell", "1")
+    out = tmp / "outputs" / "feed"
+    mo = pd.read_csv(out / "monthly.csv").set_index("month")
+    assert list(mo.index) == ["2026-08", "2026-09", "2026-10", "2026-11"], mo           # default: last four complete
+    assert mo.loc["2026-11", "users"] == 7 and abs(mo.loc["2026-11", "new_users_share"] - 4 / 7) < 1e-3, mo
+    assert mo.loc["2026-09", "new_users_share"] == 0 and mo.loc["2026-11", "period"] == "after", mo
+    dy = pd.read_csv(out / "daily.csv")
+    t_ = dy[dy.series == "this year"].set_index("date")
+    assert t_.loc["2026-11-05", "new_users"] == 4 and t_.loc["2026-11-12", "new_users"] == 0, t_
+    assert t_.loc["2026-11-12", "items_by_joined_30d"] == 4 and "2026-12-01" not in t_.index, t_
+    assert (dy.series == "a year earlier").any()
+    cp = pd.read_csv(out / "composition.csv")
+    nov = cp[cp.month == "2026-11"].set_index(["status", "home"]).users
+    assert nov[("New this month", "Not active in the sample in 2026Q3")] == 4 and nov[("Earlier", "Tech")] == 1, nov
+    ms = pd.read_csv(out / "mixing_status.csv")
+    assert ((ms.month == "2026-11") & (ms.status_a == "New this month")).any(), ms
+    nd = pd.read_csv(tmp / "work" / "networks" / "feed" / "antiai_2026-11_sample_nodes.csv.gz")
+    assert len(nd) == 7 and set(nd.status) == {"New this month", "Earlier"}, nd
+    for f in out.glob("*.csv"):
+        assert "u" + "0" * 3 not in f.read_text() and "old0" not in f.read_text() and ps("old0") not in f.read_text()
+    rr = subprocess.run(["Rscript", "scripts/15_feed_figures.R", "--config", str(cfg)], cwd=REPO, capture_output=True, text=True)
+    if rr.returncode:
+        print(rr.stdout, rr.stderr)
+        raise SystemExit("FAILED: 15_feed_figures.R")
+    fg = tmp / "outputs" / "figures" / "feed"
+    for nm in ("Y1_daily_newcomers.png", "Y2_monthly_measures.png", "Y4_sociogram_status_antiai.png",
+               "Y4b_sociogram_home_antiai.png"):
+        assert list(fg.glob(f"*/{nm}")), (nm, rr.stdout, rr.stderr)
+    print("14 feed change + 15: ok (complete months, daily newcomers, last year, status, homes, mixing, sample, "
+          "no IDs, figures)")
+
+    # 16: key actors for 2026Q3 (brk = lowest residual = broker; old1 = highest = central)
+    ka = tmp / "work" / "networks" / "key_actors"
+    ka.mkdir(parents=True)
+    regs = ["brk", "old1", "old2", "old3", "old4", "old5", "x1", "x2", "old0", "y9"]
+    pd.DataFrame({"user": [ps(u) for u in regs], "res": [-0.5, 0.5, 0.1, 0.0, 0.05, -0.1, 0.02, 0.01, 0.03, 0.0]}
+                 ).to_csv(ka / "antiai_2026Q3.csv", index=False)
+    r_ = subprocess.run([sys.executable, "-c", "import vaderSentiment"], capture_output=True)
+    if r_.returncode:
+        print("16 broker emotion: skipped (pip install vaderSentiment to test)")
+        return
+    run("scripts/16_broker_emotion.py", "--config", cfg, "--forums", "antiai", "--window", "2", "--min-cell", "1",
+        "--min-thread", "3")
+    be = tmp / "outputs" / "broker_emotion"
+    ent = pd.read_csv(be / "entry_change.csv").set_index("group")
+    assert ent.loc["Broker", "entries"] == 12 and ent.loc["Broker", "intensity_change"] < -0.5, ent
+    own = pd.read_csv(be / "own_expression.csv").set_index("group")
+    assert own.loc["Broker", "mean_valence"] > 0.5 and own.loc["Broker", "users"] == 1, own
+    rp = pd.read_csv(be / "replies.csv").set_index("group")
+    assert rp.loc["Other regulars", "replies"] >= 12, rp
+    assert list((tmp / "outputs" / "figures" / "broker_emotion").glob("*/E2_entry_change.png"))
+    for f in be.glob("*.csv"):
+        assert ps("brk") not in f.read_text() and "hate" not in f.read_text()
+    print("16 broker emotion: ok (groups from residuals, entry change, own expression, replies, no IDs or text)")
+
 
 if __name__ == "__main__":
     main()
     test_networks()
+    test_feed_and_emotion()
     print("\nAll tests passed.")
