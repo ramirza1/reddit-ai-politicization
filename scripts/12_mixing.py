@@ -47,6 +47,13 @@ meeting in the same threads, not just being very active.
    Written to <outputs_root>/mixing_politics/ and <work_root>/networks/mixing_politics/, so the main run is kept.
    Also writes politics_activity.csv: for users whose home is political, by forum, quarter, lean and tier, how
    their posting and commenting splits between the forum and political subreddits (medians and shares).
+
+Both runs also write political_profile.csv: for users of each home community (Politics and State and local are the
+ones to read), by forum, quarter and tier, whether they also post or comment in partisan subreddits that quarter:
+   Partisan left and right   r/democrats, r/Liberal, r/progressive and r/Conservative, r/Republican
+   Partisan left only, Partisan right only
+   Other political only      general, ideological, debate, labour and cross-partisan Q&A subreddits, no partisan ones
+   No political subreddits
 """
 from __future__ import annotations
 
@@ -74,6 +81,9 @@ HOMES_SPLIT = [AI, *LEANS, *HOMES[2:]]
 LEAN_OF = {"Partisan (left)": LEANS[0], "Ideological (left)": LEANS[0], "Ideological / labor": LEANS[0],
            "Partisan (right)": LEANS[1], "Ideological (right)": LEANS[1]}      # every other political type: general
 TIERS = ["one-off", "occasional", "regular"]
+PARTISAN = {"Partisan (left)": "left", "Partisan (right)": "right"}
+PROFILE = ["Partisan left and right", "Partisan left only", "Partisan right only", "Other political only",
+           "No political subreddits"]
 
 
 def home_type(category: str, community_type: str = "", split: bool = False) -> str:
@@ -229,6 +239,13 @@ def main() -> None:
         columns=["uid", "quarter", "sub", "home", "items", "regular"])
     del parts
 
+    # political subreddits by type: partisan left / partisan right / other political
+    ptype = {norm_sub(r["subreddit"]): PARTISAN.get(r.get("community_type", ""), "other")
+             for r in rows if r.get("category", "") in POLITICS}
+    pol_all = allo[allo["sub"].isin(list(ptype))].assign(pt=lambda x: x["sub"].map(ptype))
+    pol_all = (pol_all.pivot_table(index=["uid", "quarter"], columns="pt", values="items", aggfunc="sum", fill_value=0)
+               .reindex(columns=["left", "right", "other"], fill_value=0).reset_index()) if len(pol_all) else None
+    prof_rows = []
     mm_rows, as_rows, comp_rows, ei_rows, brk_rows, th_rows, prim_rows, pol_rows = [], [], [], [], [], [], [], []
     for s in forums:
         for old in list(mix_dir.glob(f"{s}_*_sample_*.csv.gz")) + list(mix_dir.glob(f"{s}_*_regulars_home.csv.gz")):
@@ -265,6 +282,21 @@ def main() -> None:
             g["quarter"] = g.quarter.map(quarter_label)
             g.insert(0, "forum", name[s])
             pol_rows.append(g)
+        # do users of each home community also post or comment in partisan subreddits?
+        pf = f[["uid", "quarter", "home", "tier"]]
+        pf = pf.merge(pol_all, on=["uid", "quarter"], how="left") if pol_all is not None else pf.assign(
+            left=0, right=0, other=0)
+        lf, rt, ot = (pf[c].fillna(0).to_numpy() > 0 for c in ("left", "right", "other"))
+        pf = pf.assign(profile=np.select([lf & rt, lf, rt, ot], PROFILE[:4], PROFILE[4]))
+        for tier_, x in [("all", pf), *pf.groupby("tier")]:
+            g = x.groupby(["quarter", "home"]).profile.value_counts().unstack(fill_value=0).reindex(
+                columns=PROFILE, fill_value=0)
+            g.insert(0, "users", g.sum(axis=1))
+            g = g.reset_index()
+            g.insert(2, "tier", tier_)
+            g["quarter"] = g.quarter.map(quarter_label)
+            g.insert(0, "forum", name[s])
+            prof_rows.append(g)
         ut = read_with_uids(users / "user_thread" / f"{s}.parquet", ["user", "thread", "comments", "first_month"])
         ut["fm"] = month_int(ut.first_month)
         tm = ut.groupby("thread").fm.min()
@@ -410,6 +442,13 @@ def main() -> None:
         pa_ = pd.concat(pol_rows, ignore_index=True)
         pa_ = pa_[pa_.users >= k]
         pa_.to_csv(out / "politics_activity.csv", index=False)
+    if prof_rows:
+        pr = pd.concat(prof_rows, ignore_index=True)
+        pr = pr[pr.users >= k].copy()
+        for c_ in PROFILE:                                         # counts under the cell minimum blanked
+            pr[c_ + " (share)"] = (pr[c_] / pr.users).round(4)
+            pr[c_] = pr[c_].astype(float).where(pr[c_] >= k)
+        pr.to_csv(out / "political_profile.csv", index=False)
     if th_rows:
         pd.concat(th_rows, ignore_index=True).to_csv(out / "thread_mix.csv", index=False)
     info = {"started": started.isoformat(timespec="seconds"), "finished": datetime.now().isoformat(timespec="seconds"),

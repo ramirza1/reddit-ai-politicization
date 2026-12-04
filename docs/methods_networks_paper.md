@@ -251,43 +251,35 @@ same thread.
   not identity; E-I depends on group size (small groups have mostly external ties), so it is compared with its
   value under random mixing.
 
-## 7c. `14_feed_change.py` and `15_feed_figures.R`: the For You feed
+## 7c. `14_feed_change.py` and `15_feed_figures.R`: the For You feed, and 2026 against 2025 (tentative)
 
-Reddit announced a split of its home feed into For You (posts from joined communities plus recommendations from
-communities the user has not joined) and Following on 28 October 2026, rolling it out globally over the following
-weeks; earlier, in April 2026, r/all had been retired and redirected to the personalized home feed. A recommendation
-feed should bring people into forums they did not follow, so the question is whether r/antiai and r/accelerate (and
-r/technology for comparison) saw more first-time participants after the launch, and whether the newcomers joined the
-established core or stayed at its edge.
+Reddit announced a split of its home feed into For You (joined communities plus recommendations) and Following on
+28 October 2026, rolled out over the following weeks; users reported the tabs from 6 September 2026, so September
+and October may overlap with a test. Earlier, in April 2026, r/all had been retired and redirected to the
+personalized home feed. This is an incidental, descriptive analysis: the platform's rollout is not known in
+detail, other things changed at the same time, and we do not speculate on the platform's dynamics. The main
+contrast is **year on year**: July-October 2026 against July-October 2025, asking whether the forums have
+consolidated (more of their participants mainly or only there, a denser core) or draw more people from elsewhere.
 
-- **Data:** the window of the other scripts ends in October 2026, four days after the announcement. 14 therefore reads
-  each forum's posts and comments directly from the Parquet (id, time, author, thread), so the forums can be extended
-  to November and later without rebuilding 01-03 for all 150 subreddits. Authors are pseudonymized in memory with
-  02's key, so users join 03's tables; bots, [deleted] authors and 01b's templates are left out. To add November:
-  ```powershell
-  # reddit-data-pipeline: small forums through the API now; r/technology from the November monthly dump when released
-  python scripts\02_download_arcticshift_api.py antiai --start 2026-11 --end 2026-11
-  python scripts\02_download_arcticshift_api.py accelerate --start 2026-11 --end 2026-11
-  python scripts\05_convert_to_parquet.py antiai accelerate --years 2026
-  # this repo
-  python scripts\14_feed_change.py --forums antiai accelerate technology
-  Rscript scripts\15_feed_figures.R      # or source() in RStudio
-  ```
-  14 uses only complete months in each forum's data and says which months it skipped.
-- **Daily series** from 1 August: people posting or commenting, first-timers (first post or comment ever in the
-  forum, over its whole history), and the share of activity by people who joined in the last 30 days; the same days a
-  year earlier (shifted 364 days, same weekdays) as a seasonal comparison.
-- **Monthly networks** (default the last four complete months): each user-month is *new this month*, *joined in the
-  previous 3 months* or *earlier*. Network measures on users with 3+ items that month, linked by 2+ shared threads as
-  in 03: mean degree, density, largest component share, clustering, concentration (Gini, top 1%). Mixing by status
-  and by home community over all commenters, with 12's method. Home communities are fixed at one quarter
-  (`--home-quarter`, default 2026Q3) so that months are comparable; newcomers who were nowhere in the sample that
-  quarter are "not active in the sample in 2026Q3", itself a measure of how many arrive from outside the 150 subreddits.
+- **Data:** runs on the data as it is (to October 2026). 14 reads each forum's posts and comments directly from the
+  Parquet, pseudonymizing authors in memory with 02's key, so later months can be added for the forums alone (API
+  download of November for r/antiai and r/accelerate; r/technology from the monthly dump) without rebuilding 01-03.
+  It uses only complete months and says which it skipped.
+- **Daily series** from 1 July: people posting or commenting, first-timers (first post or comment ever in the forum),
+  and the share of activity by people who joined in the last 30 days, with the same days a year earlier (shifted 364
+  days, same weekdays); both dates marked.
+- **Monthly measures** for the last four complete months and the same months a year earlier. Each user-month is
+  *new this month*, *joined in the previous 3 months* or *earlier*. Measures: share new and their share of
+  activity; **consolidation**: share of users for whom the forum is over half (mainly here) or all (only here) of
+  their posts and comments in the sample over the three months up to the month, and the home-community composition;
+  concentration (Gini, top 1%); network shape among users with 3+ items, linked by 2+ shared threads as in 03 (mean
+  degree, density, largest component, clustering); mixing by status and by home (12's method). Home communities and
+  the main-community share come from 02's user_month tables over the three months up to each month, the same rule in
+  both years.
 - **Sociograms** use the same rule every month (the 150 active users with most ties plus a random sample, 300 in
-  all), coloured by status and by home community.
-- **Caveats:** one month after a gradual rollout is a short post period, and other things changed at the same time
-  (news, model releases), so this is descriptive; the year-earlier series and r/technology are the comparisons.
-  Readers who never comment are invisible, and a For You feed may mostly add readers.
+  all), 2025 above 2026, coloured by status, home community and main community.
+- **Caveats:** readers who never comment are invisible, and a recommendation feed may mostly add readers; a month or
+  two of possible overlap with a test is short.
 
 ## 7d. `12_mixing.py --split-politics`: partisans in r/technology
 
@@ -300,6 +292,13 @@ their posts and comments split between the forum and political subreddits. 13 wi
 (partisans' share of each forum's commenters by quarter), P2 (forum vs political subreddits) and P3 (left-right ties
 observed vs expected: do partisans of different sides meet in the same threads?). 10 with
 `--figures-only --home-set politics` redraws the key-actor sociogram with the split.
+
+Both runs of 12 also write `political_profile.csv`, the direct answer to "do people whose home is political or
+state and local post in partisan subreddits?": for each forum, quarter, home community and tier, how many users
+also posted or commented that quarter in partisan left subreddits (r/democrats, r/Liberal, r/progressive), partisan
+right (r/Conservative, r/Republican), both, only other political subreddits (general, ideological, debate, labour,
+cross-partisan Q&A), or none. 13 draws it as P4 for the latest full quarter and the same quarter a year earlier, for
+the Politics and State and local homes, with Tech for comparison.
 
 ## 7e. `16_broker_emotion.py`: do brokers calm or heat up threads?
 

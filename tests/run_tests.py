@@ -470,6 +470,11 @@ def test_networks() -> None:
     r_ = pa_[(pa_.quarter == "2025Q2") & (pa_.home == "Politics: right")].iloc[0]
     assert r_.users == 1 and abs(r_.forum_vs_politics_items - 5 / 9) < 1e-3, pa_          # 5 in r/antiai, 4 in r/Conservative
     assert (out / "mixing" / "assortativity.csv").exists()                                  # main run kept
+    pp = pd.read_csv(mp / "political_profile.csv")
+    r_ = pp[(pp.quarter == "2025Q2") & (pp.tier == "all") & (pp.home == "Politics: right")].iloc[0]
+    assert r_["Partisan right only (share)"] == 1.0 and r_.users == 1, pp
+    r_ = pp[(pp.quarter == "2025Q2") & (pp.tier == "all") & (pp.home == "Tech")].iloc[0]
+    assert r_["No political subreddits (share)"] == 1.0, pp
     rr = subprocess.run(["Rscript", "scripts/13_mixing_figures.R", "--config", str(cfg), "--split-politics"],
                         cwd=REPO, capture_output=True, text=True)
     if rr.returncode:
@@ -539,25 +544,30 @@ def test_feed_and_emotion() -> None:
             dd = derived / "antiai" / kind / f"year={y}"
             dd.mkdir(parents=True, exist_ok=True)
             pq.write_table(pa.Table.from_pylist(rows), dd / "part-00000.parquet")
-    # 03's user_quarter for 2026Q3: old0 also in r/technology (home Tech); newcomers nowhere
-    uq = tmp / "work" / "networks" / "user_quarter"
-    uq.mkdir(parents=True)
-    q3 = (2026 - 1970) * 4 + 2
+    # 02's user_month tables: everyone in r/antiai; old0 also very active in r/technology (home Tech); newcomers nowhere
+    um_dir = tmp / "work" / "users" / "user_month"
+    um_dir.mkdir(parents=True)
     sys.path.insert(0, str(REPO / "scripts"))
-    from common import uid64
-    def uqt(rows):
-        return pd.DataFrame({"uid": uid64([ps(u) for u, _ in rows]), "quarter": np.int32(q3),
-                             "items": [i for _, i in rows], "tier": "regular"})
-    uqt([(u, 9) for u in old]).to_parquet(uq / "antiai.parquet", index=False)
-    uqt([("old0", 7)]).to_parquet(uq / "technology.parquet", index=False)
+    months = [f"{y}-{m:02d}" for y in (2025, 2026) for m in range(5, 13)]
+    def umt(users, n):
+        return pd.DataFrame([{"user": ps(u), "subreddit": "x", "month": mo, "posts": 0, "comments": n, "ai_posts": 0,
+                              "ai_comments": 0, "comments_in_ai_threads": 0, "mod_posts": 0, "mod_comments": 0}
+                             for u in users for mo in months])
+    umt(old, 3).to_parquet(um_dir / "antiai.parquet", index=False)
+    umt(["old0"], 50).to_parquet(um_dir / "technology.parquet", index=False)
 
     run("scripts/14_feed_change.py", "--config", cfg, "--forums", "antiai", "--series-start", "2026-08-01",
         "--active", "1", "--min-shared", "1", "--min-cell", "1")
     out = tmp / "outputs" / "feed"
     mo = pd.read_csv(out / "monthly.csv").set_index("month")
-    assert list(mo.index) == ["2026-08", "2026-09", "2026-10", "2026-11"], mo           # default: last four complete
+    assert list(mo.index) == ["2025-08", "2025-09", "2025-10", "2025-11", "2026-08", "2026-09", "2026-10",
+                              "2026-11"], mo                        # last four complete months and a year earlier
     assert mo.loc["2026-11", "users"] == 7 and abs(mo.loc["2026-11", "new_users_share"] - 4 / 7) < 1e-3, mo
-    assert mo.loc["2026-09", "new_users_share"] == 0 and mo.loc["2026-11", "period"] == "after", mo
+    assert mo.loc["2026-09", "new_users_share"] == 0, mo
+    assert mo.loc["2026-08", "period"] == "before" and mo.loc["2026-09", "period"] == "First reports of For You tabs"
+    assert mo.loc["2026-11", "period"] == "For You announced" and mo.loc["2025-10", "period"] == "a year earlier", mo
+    assert abs(mo.loc["2026-11", "only_here_share"] - 6 / 7) < 1e-3, mo           # old0 is mostly in r/technology
+    assert abs(mo.loc["2026-11", "mainly_here_share"] - 6 / 7) < 1e-3, mo
     dy = pd.read_csv(out / "daily.csv")
     t_ = dy[dy.series == "this year"].set_index("date")
     assert t_.loc["2026-11-05", "new_users"] == 4 and t_.loc["2026-11-12", "new_users"] == 0, t_
@@ -565,7 +575,7 @@ def test_feed_and_emotion() -> None:
     assert (dy.series == "a year earlier").any()
     cp = pd.read_csv(out / "composition.csv")
     nov = cp[cp.month == "2026-11"].set_index(["status", "home"]).users
-    assert nov[("New this month", "Not active in the sample in 2026Q3")] == 4 and nov[("Earlier", "Tech")] == 1, nov
+    assert nov[("New this month", "No other activity in the sample")] == 4 and nov[("Earlier", "Tech")] == 1, nov
     ms = pd.read_csv(out / "mixing_status.csv")
     assert ((ms.month == "2026-11") & (ms.status_a == "New this month")).any(), ms
     nd = pd.read_csv(tmp / "work" / "networks" / "feed" / "antiai_2026-11_sample_nodes.csv.gz")
@@ -578,7 +588,7 @@ def test_feed_and_emotion() -> None:
         raise SystemExit("FAILED: 15_feed_figures.R")
     fg = tmp / "outputs" / "figures" / "feed"
     for nm in ("Y1_daily_newcomers.png", "Y2_monthly_measures.png", "Y4_sociogram_status_antiai.png",
-               "Y4b_sociogram_home_antiai.png"):
+               "Y4b_sociogram_home_antiai.png", "Y4c_sociogram_share_antiai.png", "Y5_home_composition.png"):
         assert list(fg.glob(f"*/{nm}")), (nm, rr.stdout, rr.stderr)
     print("14 feed change + 15: ok (complete months, daily newcomers, last year, status, homes, mixing, sample, "
           "no IDs, figures)")
