@@ -35,11 +35,16 @@ home_display <- function(home, ai_sub, forum, k = 3) {
 }
 
 # How much of each user's posting and commenting in the sample is in this forum
+# Users with no share: they commented on the quarter's threads (threads belong to the quarter of their post) but have
+# no posts or comments counted in the forum that quarter, e.g. they only commented after it ended.
+SHARE_NA <- "No posts or comments counted that quarter"
 SHARE_COLS <- c("Only here (no other activity in the sample)" = "#08306B", "Mostly here (over half)" = "#2171B5",
-                "Partly here (a quarter to half)" = "#9ECAE1", "Mostly elsewhere (under a quarter)" = "#E3E3E3")
-share_band <- function(x, n = length(x)) {
+                "Partly here (a quarter to half)" = "#9ECAE1", "Mostly elsewhere (under a quarter)" = "#E3E3E3",
+                setNames("#D9C3A0", SHARE_NA))
+share_band <- function(x, n = length(x), na_label = SHARE_NA) {
   x <- if (is.null(x)) rep(NA_real_, n) else suppressWarnings(as.numeric(x))
-  b <- cut(x, breaks = c(-Inf, 0.25, 0.5, 0.9999, Inf), right = TRUE,
-           labels = rev(names(SHARE_COLS)))
-  factor(as.character(b), levels = names(SHARE_COLS))
+  b <- as.character(cut(x, breaks = c(-Inf, 0.25, 0.5, 0.9999, Inf), right = TRUE,
+                        labels = rev(names(SHARE_COLS)[1:4])))
+  b[is.na(b)] <- na_label
+  factor(b, levels = unique(c(names(SHARE_COLS), na_label)))
 }

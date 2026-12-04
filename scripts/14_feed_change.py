@@ -2,6 +2,7 @@
 
     python scripts/14_feed_change.py                                  # r/antiai, r/accelerate, r/technology
     python scripts/14_feed_change.py --forums antiai accelerate --months 2026-07 2026-08 2026-09 2026-10
+    python scripts/14_feed_change.py --from-month 2025-06 --quarter-forums antiai accelerate     # the defaults
 
 Reddit announced the For You and Following feeds on 28 Oct 2026, rolled out over the following weeks; users reported
 the tabs from 6 Sep 2026, so September and October may overlap with a test. This is an incidental, descriptive look,
@@ -16,8 +17,11 @@ communities come from 02's user_month tables over the three months up to each mo
 1. Daily series from --series-start to the last full day (and the same days a year earlier, shifted 364 days so
    weekdays match): people posting or commenting, first-timers (first post or comment ever in the forum), items
    by first-timers, and the share of items by people who joined in the last 30 days. Both dates in --events marked.
-2. Monthly measures for --months (default: the last four complete months and the same months a year earlier).
-   A thread belongs to its post's month (or first comment's), as in 03. Each user-month is
+2. Monthly measures for every complete month from --from-month (default 2025-06), or for --months. The same months
+   of both years are compared in the figures. A month counts as complete when the data reaches its last day and that
+   day has at least --last-day-share (0.8) of the median items of the 14 days before it (archives end on a month's
+   last day, so a full last day is the norm; a cut-off day is not). A thread belongs to its post's month (or first
+   comment's), as in 03. Each user-month is
      New this month / Joined in the previous 3 months / Earlier
    - who: users, share new, share of activity by new users, concentration (Gini, top 1% share);
    - consolidation: share of users for whom the forum is over half (mainly here) or all (only here) of their posts
@@ -28,10 +32,13 @@ communities come from 02's user_month tables over the three months up to each mo
      between statuses.
 3. Sociogram samples per forum and month: the 150 active users with most ties plus a random sample, up to
    --sociogram-n (300), for 15_feed_figures.R.
+4. For --quarter-forums (default r/antiai and r/accelerate): the same measures and samples for each complete quarter
+   from --from-month's quarter on (New this quarter / Joined in the previous 3 months / Earlier; homes over the
+   quarter), written to quarterly.csv and <forum>_<YYYYQn>_sample_*.csv.gz.
 
-Outputs (aggregates, no IDs; <outputs_root>/feed/): daily.csv, monthly.csv, mixing_status.csv, composition.csv
+Outputs (aggregates, no IDs; <outputs_root>/feed/): daily.csv, monthly.csv, quarterly.csv, mixing_status.csv, composition.csv
 (status x home community; counts under --min-cell users blanked), run_info.json.
-Pseudonymous (<work_root>/networks/feed/): <forum>_<YYYY-MM>_sample_edges.csv.gz, _sample_nodes.csv.gz.
+Pseudonymous (<work_root>/networks/feed/): <forum>_<YYYY-MM or YYYYQn>_sample_edges.csv.gz, _sample_nodes.csv.gz.
 """
 from __future__ import annotations
 
@@ -59,6 +66,7 @@ mx = importlib.import_module("12_mixing")            # home communities and mixi
 FORUMS = ["antiai", "accelerate", "technology"]
 EVENTS = ["2026-09-06:First reports of For You tabs", "2026-10-28:For You announced"]
 STATUS = ["New this month", "Joined in the previous 3 months", "Earlier"]
+STATUS_Q = ["New this quarter", "Joined in the previous 3 months", "Earlier"]
 DAY = 86_400
 DELETED = {"[deleted]", "[removed]", ""}
 
@@ -75,6 +83,10 @@ def month_idx(label: str) -> int:
 
 def month_lab(i: int) -> str:
     return f"{1970 + i // 12}-{i % 12 + 1:02d}"
+
+
+def q_label(i: int) -> str:
+    return f"{1970 + i // 12}Q{i % 12 // 3 + 1}"
 
 
 def month_start(i: int) -> int:
@@ -195,8 +207,12 @@ def main() -> None:
     ap.add_argument("--events", nargs="+", default=EVENTS, help="DATE:label, marked on the figures")
     ap.add_argument("--series-start", default="2026-07-01")
     ap.add_argument("--no-last-year", action="store_true", help="skip the same days a year earlier")
-    ap.add_argument("--months", nargs="+",
-                    help="YYYY-MM; default: the last four complete months and the same months a year earlier")
+    ap.add_argument("--from-month", default="2025-06", help="first month analysed (default 2025-06)")
+    ap.add_argument("--months", nargs="+", help="YYYY-MM: only these months (default: every complete month from --from-month)")
+    ap.add_argument("--quarter-forums", nargs="*", default=["antiai", "accelerate"],
+                    help="forums also analysed by quarter, for the full-year sociograms (none: skip)")
+    ap.add_argument("--last-day-share", type=float, default=0.8,
+                    help="the data's last day counts as complete with at least this share of the median day before it")
     ap.add_argument("--active", type=int, default=3, help="items in the month to count in the network measures")
     ap.add_argument("--min-shared", type=int, default=2)
     ap.add_argument("--max-nodes", type=int, default=3000)
@@ -226,11 +242,12 @@ def main() -> None:
 
     series_lo = int(datetime.fromisoformat(args.series_start).replace(tzinfo=timezone.utc).timestamp())
     want_months = [month_idx(m) for m in args.months] if args.months else None
-    keep_from = series_lo - 366 * DAY - 120 * DAY             # the year-earlier months and their 3-month windows
-    if want_months:
-        keep_from = min(keep_from, month_start(min(want_months) - 3))
+    from_m = month_idx(args.from_month)
+    keep_from = series_lo - 366 * DAY - 120 * DAY             # the year-earlier days, and the 3 months before each period
+    keep_from = min(keep_from, month_start(min(want_months or [from_m]) - 3), month_start(from_m - from_m % 3 - 3))
+    q_forums = {norm_sub(f) for f in (args.quarter_forums or [])}
 
-    day_rows, mon_rows, mix_rows, comp_rows, info_forums = [], [], [], [], {}
+    day_rows, mon_rows, q_rows, mix_rows, comp_rows, info_forums = [], [], [], [], [], {}
     # A. read each forum; find its complete months
     data = {}
     for s in forums:
@@ -239,24 +256,34 @@ def main() -> None:
         if not len(d):
             tqdm.write(f"  r/{s}: no data from {month_lab(month_of(np.array([keep_from]))[0])}; skipped")
             continue
-        hi = int(d.ts.max() // DAY) * DAY                  # the last day is usually partial: stop before it
-        last_full = int(month_of(np.array([hi], dtype="int64"))[0]) - 1     # month containing hi is not complete...
-        if month_of(np.array([hi], dtype="int64"))[0] != month_of(np.array([hi + DAY - 1], dtype="int64"))[0]:
-            last_full += 1                                                     # ...unless hi is its last day
+        last_day = int(d.ts.max() // DAY) * DAY
+        per_day = d.ts // DAY
+        prev = per_day[(per_day >= last_day // DAY - 14) & (per_day < last_day // DAY)].value_counts()
+        last_n = int((per_day == last_day // DAY).sum())
+        last_complete = len(prev) > 0 and last_n >= args.last_day_share * float(prev.median())
+        hi = last_day + DAY if last_complete else last_day      # a cut-off last day is left out
+        last_full = int(month_of(np.array([hi - 1], dtype="int64"))[0])
+        if month_of(np.array([hi], dtype="int64"))[0] == last_full:
+            last_full -= 1                                       # the data stops inside its last month
         months = ([m for m in want_months if m <= last_full] if want_months
-                  else [m for m in [*range(last_full - 15, last_full - 11), *range(last_full - 3, last_full + 1)]
-                        if m >= month_of(np.array([keep_from]))[0]])
+                  else list(range(from_m, last_full + 1)))
         skipped = [month_lab(m) for m in (want_months or []) if m > last_full]
         end_txt = str(datetime.fromtimestamp(hi - 1, timezone.utc).date())
         if skipped:
             tqdm.write(f"  r/{s}: data end {end_txt}; months not complete in the data, skipped: {', '.join(skipped)}")
+        quarters = []
+        if s in q_forums:
+            q0 = from_m - from_m % 3
+            quarters = [(q, q + 2) for q in range(q0, last_full - 1, 3) if q + 2 <= last_full]
         d["month"] = month_of(d.ts.to_numpy())
-        data[s] = (first_ts, d, hi, months)
-        info_forums[s] = {"data_end": end_txt, "months": [month_lab(m) for m in months], "skipped": skipped}
+        data[s] = (first_ts, d, hi, months, quarters)
+        info_forums[s] = {"data_end": end_txt, "last_day_items": last_n, "last_day_counted": bool(last_complete),
+                          "months": [month_lab(m) for m in months], "skipped": skipped,
+                          "quarters": [q_label(a) for a, _ in quarters]}
 
     # B. activity in the sample over the 3 months up to each month analysed (02's user_month tables)
-    win = sorted({w for *_, ms in data.values() for m in ms for w in range(m - 2, m + 1)})
-    uids = np.unique(np.concatenate([d.loc[d.month.isin(ms), "uid"].unique() for _, d, _, ms in data.values()]
+    win = sorted({w for *_, ms, _ in data.values() for m in ms for w in range(m - 2, m + 1)})
+    uids = np.unique(np.concatenate([d.loc[d.month.isin(ms), "uid"].unique() for _, d, _, ms, _ in data.values()]
                                     or [np.array([], dtype=np.uint64)]))
     um_dir = work / "users" / "user_month"
     parts = []
@@ -274,7 +301,7 @@ def main() -> None:
     homes = mx.HOMES + [no_tables]
 
     # C. each forum
-    for s, (first_ts, d, hi, months) in data.items():
+    for s, (first_ts, d, hi, months, quarters) in data.items():
         F = name.get(s, s)
         # 1. daily series
         dd = daily(d, first_ts, series_lo, hi, 0)
@@ -310,45 +337,48 @@ def main() -> None:
         tm.update(d[d.kind == 0].drop_duplicates("thread").set_index("thread").month)
         first_m = pd.Series(month_of(first_ts.to_numpy()), index=first_ts.index)
 
-        def status_of(uids, m):
+        def status_of(uids, m0, m1):
             fm = first_m.reindex(uids).to_numpy()
-            return np.where(fm == m, STATUS[0], np.where(fm >= m - 3, STATUS[1], STATUS[2]))
+            new = (fm >= m0) & (fm <= m1)
+            return np.where(new, 0, np.where((fm >= m0 - 3) & (fm < m0), 1, 2))
 
-        for m in tqdm(months, desc=f"r/{s}", unit="month", dynamic_ncols=True, leave=False):
-            ml = month_lab(m)
-            items = d[d.month == m].groupby("uid").size()
-            status = pd.Series(status_of(items.index, m), index=items.index)
+        def analyse(m0: int, m1: int, label: str, sts: list[str]):
+            """One period (a month, m0 == m1, or a quarter): measures, mixing, composition, sociogram sample."""
+            items = d[d.month.between(m0, m1)].groupby("uid").size()
+            if not len(items):
+                return
+            status =pd.Series(np.array(sts, dtype=object)[status_of(items.index, m0, m1)], index=items.index)
             top_n = max(1, len(items) // 100)
-            month_end = str(datetime.fromtimestamp(month_start(m + 1) - 1, timezone.utc).date())
-            yr = 1970 + m // 12
+            month_end = str(datetime.fromtimestamp(month_start(m1 + 1) - 1, timezone.utc).date())
+            yr = 1970 + m1 // 12
             period = "before"
             for e_date, e_lab in events:
                 if e_date <= month_end:
                     period = e_lab
             if yr < int(events[-1][0][:4]):
                 period = "a year earlier" if month_end < events[0][0] else period
-            thr_users = d.loc[(d.kind == 1) & d.thread.isin(tm[tm == m].index), "uid"].unique()
-            home, fshare, ai_sub = homes_for(m, np.union1d(items.index.to_numpy(), thr_users))
+            th = tm[tm.between(m0, m1)].index
+            thr_users = d.loc[(d.kind == 1) & d.thread.isin(th), "uid"].unique()
+            home, fshare, ai_sub = homes_for(m1, np.union1d(items.index.to_numpy(), thr_users))
             fs_ = fshare.reindex(items.index)
-            row = {"forum": F, "month": ml, "year": yr, "month_of_year": m % 12 + 1, "period": period,
-                   "users": len(items), "items": int(items.sum()),
+            row = {"forum": F, ("month" if m0 == m1 else "quarter"): label, "year": yr, "month_of_year": m1 % 12 + 1,
+                   "period": period, "users": len(items), "items": int(items.sum()),
                    "mainly_here_share": round(float((fs_ > 0.5).mean()), 4) if fs_.notna().any() else None,
                    "only_here_share": round(float((fs_ >= 1).mean()), 4) if fs_.notna().any() else None,
                    "median_forum_share": round(float(fs_.median()), 4) if fs_.notna().any() else None,
-                   "new_users_share": round(float((status == STATUS[0]).mean()), 4),
-                   "items_by_new_share": round(float(items[status == STATUS[0]].sum() / items.sum()), 4),
-                   "joined_3m_users_share": round(float((status == STATUS[1]).mean()), 4),
+                   "new_users_share": round(float((status == sts[0]).mean()), 4),
+                   "items_by_new_share": round(float(items[status == sts[0]].sum() / items.sum()), 4),
+                   "joined_3m_users_share": round(float((status == sts[1]).mean()), 4),
                    "gini_items": round(gini(items.to_numpy()), 4),
                    "top1pct_items_share": round(float(np.sort(items.to_numpy())[::-1][:top_n].sum() / items.sum()), 4)}
-            # this month's threads (with their comments up to the data end)
-            th = tm[tm == m].index
+            # this period's threads (with their comments up to the data end)
             t = d[(d.kind == 1) & d.thread.isin(th)][["uid", "thread"]]
             st, u_ix, shared, frac, deg = network(t, items, args.active, args.min_shared, args.max_nodes)
             row.update(st)
             # mixing by status and by home community, over everyone commenting in these threads
             tt = t.drop_duplicates(["uid", "thread"]).copy()
             tt["n_all"] = tt.thread.map(tt.groupby("thread").size())
-            groups = {"status": (status_of(tt.uid.to_numpy(), m), STATUS),
+            groups = {"status": (np.array(sts, dtype=object)[status_of(tt.uid.to_numpy(), m0, m1)], sts),
                       "home": (home.reindex(tt.uid.to_numpy()).fillna(no_tables).to_numpy(), homes)}
             for var, (lab, cats) in groups.items():
                 if tt.uid.nunique() < 2:
@@ -356,7 +386,7 @@ def main() -> None:
                 mm, _ = mx.mixing_from_threads(tt.assign(home=lab)[["uid", "thread", "home", "n_all"]], cats)
                 r_, e, a = mx.assortativity(mm)
                 row[f"assortativity_{var}"] = round(r_, 4) if r_ == r_ else None
-                if var != "status":
+                if var != "status" or m0 != m1:
                     continue
                 for i, gi in enumerate(cats):
                     for j, gj in enumerate(cats):
@@ -364,17 +394,17 @@ def main() -> None:
                             continue
                         obs = e[i, j] if i == j else 2 * e[i, j]
                         exp = a[i] * a[j] if i == j else 2 * a[i] * a[j]
-                        mix_rows.append({"forum": F, "month": ml, "status_a": gi, "status_b": gj,
+                        mix_rows.append({"forum": F, "month": label, "status_a": gi, "status_b": gj,
                                          "tie_share": round(float(obs), 5), "expected_share": round(float(exp), 5),
                                          "ratio": round(float(obs / exp), 3)})
-            mon_rows.append(row)
-            # composition: status x home community
-            c = pd.DataFrame({"status": status, "home": home.reindex(items.index).fillna(no_tables), "items": items})
-            c = c.groupby(["status", "home"]).agg(users=("items", "size"), items=("items", "sum")).reset_index()
-            c["share_of_users"] = (c.users / c.users.sum()).round(4)
-            c.insert(0, "month", ml)
-            c.insert(0, "forum", F)
-            comp_rows.append(c)
+            (mon_rows if m0 == m1 else q_rows).append(row)
+            if m0 == m1:                                    # composition: status x home community, by month
+                c = pd.DataFrame({"status": status, "home": home.reindex(items.index).fillna(no_tables), "items": items})
+                c = c.groupby(["status", "home"]).agg(users=("items", "size"), items=("items", "sum")).reset_index()
+                c["share_of_users"] = (c.users / c.users.sum()).round(4)
+                c.insert(0, "month", label)
+                c.insert(0, "forum", F)
+                comp_rows.append(c)
             # sociogram sample: the 150 active users with most ties, then a random sample of the rest
             if len(u_ix) > 1:
                 order = np.argsort(-deg, kind="stable")
@@ -388,19 +418,27 @@ def main() -> None:
                 ids = u_ix.to_numpy()[keep]
                 pd.DataFrame({"user_a": uid_str(ids[co.row]), "user_b": uid_str(ids[co.col]),
                               "shared_threads": co.data.astype(int), "weight_frac": fr.data.round(6)}
-                             ).to_csv(feed_dir / f"{s}_{ml}_sample_edges.csv.gz", index=False)
+                             ).to_csv(feed_dir / f"{s}_{label}_sample_edges.csv.gz", index=False)
                 pd.DataFrame({"user": uid_str(ids), "items": items.reindex(ids).to_numpy(),
                               "status": status.reindex(ids).to_numpy(),
                               "home": home.reindex(ids).fillna(no_tables).to_numpy(),
                               "forum_share": fshare.reindex(ids).round(3).to_numpy(),
                               "ai_sub": ai_sub.reindex(ids).fillna("").to_numpy(), "degree": deg[keep].astype(int),
                               "first_month": [month_lab(int(v)) for v in first_m.reindex(ids).to_numpy()]}
-                             ).to_csv(feed_dir / f"{s}_{ml}_sample_nodes.csv.gz", index=False)
+                             ).to_csv(feed_dir / f"{s}_{label}_sample_nodes.csv.gz", index=False)
+
+        for old in feed_dir.glob(f"{s}_*_sample_*.csv.gz"):
+            old.unlink()                                    # samples from an earlier run
+        for m in tqdm(months, desc=f"r/{s} months", unit="month", dynamic_ncols=True, leave=False):
+            analyse(m, m, month_lab(m), STATUS)
+        for q0, q1 in tqdm(quarters, desc=f"r/{s} quarters", unit="quarter", dynamic_ncols=True, leave=False):
+            analyse(q0, q1, q_label(q0), STATUS_Q)
         tqdm.write(f"  r/{s}: data to {info_forums[s]['data_end']}; months {', '.join(month_lab(m) for m in months)}")
 
     if day_rows:
         pd.concat(day_rows, ignore_index=True).to_csv(out / "daily.csv", index=False)
     pd.DataFrame(mon_rows).to_csv(out / "monthly.csv", index=False)
+    pd.DataFrame(q_rows).to_csv(out / "quarterly.csv", index=False)
     pd.DataFrame(mix_rows).to_csv(out / "mixing_status.csv", index=False)
     if comp_rows:
         c = pd.concat(comp_rows, ignore_index=True)
@@ -408,7 +446,7 @@ def main() -> None:
         c["items"] = c["items"].astype(float).where(c.users.notna())
         c.to_csv(out / "composition.csv", index=False)
     info = {"started": started.isoformat(timespec="seconds"), "finished": datetime.now().isoformat(timespec="seconds"),
-            "command": sys.argv, "events": dict(events), "series_start": args.series_start,
+            "command": sys.argv, "events": dict(events), "series_start": args.series_start, "from_month": args.from_month,
             "homes": "02 user_month, the 3 months up to each month", "active": args.active,
             "min_shared": args.min_shared,
             "forums": info_forums, "seed": args.seed}

@@ -475,13 +475,16 @@ def test_networks() -> None:
     assert r_["Partisan right only (share)"] == 1.0 and r_.users == 1, pp
     r_ = pp[(pp.quarter == "2025Q2") & (pp.tier == "all") & (pp.home == "Tech")].iloc[0]
     assert r_["No political subreddits (share)"] == 1.0, pp
-    rr = subprocess.run(["Rscript", "scripts/13_mixing_figures.R", "--config", str(cfg), "--split-politics"],
-                        cwd=REPO, capture_output=True, text=True)
+    psub = pd.read_csv(mp / "political_subreddits.csv")
+    r_ = psub[(psub.quarter == "2025Q2") & (psub.home == "Politics: right")].iloc[0]
+    assert r_.subreddit == "Conservative" and r_.share == 1.0 and r_.partisan == "right", psub
+    rr = subprocess.run(["Rscript", "scripts/13_mixing_figures.R", "--config", str(cfg), "--split-politics",
+                         "--p4-forum", "antiai"], cwd=REPO, capture_output=True, text=True)
     if rr.returncode:
         print(rr.stdout, rr.stderr)
         raise SystemExit("FAILED: 13_mixing_figures.R --split-politics")
-    figs = list((out / "figures" / "mixing_politics").glob("*/P2_forum_vs_political_subs.png"))
-    assert figs, rr.stdout
+    for nm in ("P2_forum_vs_political_subs.png", "P4_political_profile_antiai.png", "P4b_political_subreddits_antiai.png"):
+        assert list((out / "figures" / "mixing_politics").glob(f"*/{nm}")), (nm, rr.stdout, rr.stderr)
     rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--min-nodes", "2",
                          "--top", "2"], cwd=REPO, capture_output=True, text=True)
     rr = subprocess.run(["Rscript", "scripts/10_key_actors.R", "--config", str(cfg), "--forums", "antiai", "--figures-only",
@@ -560,8 +563,13 @@ def test_feed_and_emotion() -> None:
         "--active", "1", "--min-shared", "1", "--min-cell", "1")
     out = tmp / "outputs" / "feed"
     mo = pd.read_csv(out / "monthly.csv").set_index("month")
-    assert list(mo.index) == ["2025-08", "2025-09", "2025-10", "2025-11", "2026-08", "2026-09", "2026-10",
-                              "2026-11"], mo                        # last four complete months and a year earlier
+    assert list(mo.index) == ["2025-08", "2025-09", "2025-10", "2025-11", "2026-07", "2026-08", "2026-09", "2026-10",
+                              "2026-11"], mo                        # every month with data from June 2025
+    ri = json.loads((out / "run_info.json").read_text())["forums"]["antiai"]
+    assert ri["last_day_counted"] is False and ri["data_end"] == "2026-11-30", ri   # 1 Dec is cut off
+    qu = pd.read_csv(out / "quarterly.csv").set_index("quarter")
+    assert list(qu.index) == ["2025Q3", "2025Q4", "2026Q3"] and qu.loc["2025Q3", "new_users_share"] > 0, qu
+    assert (tmp / "work" / "networks" / "feed" / "antiai_2026Q3_sample_nodes.csv.gz").exists()
     assert mo.loc["2026-11", "users"] == 7 and abs(mo.loc["2026-11", "new_users_share"] - 4 / 7) < 1e-3, mo
     assert mo.loc["2026-09", "new_users_share"] == 0, mo
     assert mo.loc["2026-08", "period"] == "before" and mo.loc["2026-09", "period"] == "First reports of For You tabs"
@@ -587,8 +595,9 @@ def test_feed_and_emotion() -> None:
         print(rr.stdout, rr.stderr)
         raise SystemExit("FAILED: 15_feed_figures.R")
     fg = tmp / "outputs" / "figures" / "feed"
-    for nm in ("Y1_daily_newcomers.png", "Y2_monthly_measures.png", "Y4_sociogram_status_antiai.png",
-               "Y4b_sociogram_home_antiai.png", "Y4c_sociogram_share_antiai.png", "Y5_home_composition.png"):
+    for nm in ("Y1a_daily_newcomers.png", "Y1b_daily_users.png", "Y1c_daily_joined_30d.png", "Y2_monthly_table.csv",
+               "Y4_quarterly_antiai.png", "Y4_monthly_antiai.png", "Y4c_sociogram_share_antiai.png",
+               "Y5_home_composition.png"):
         assert list(fg.glob(f"*/{nm}")), (nm, rr.stdout, rr.stderr)
     print("14 feed change + 15: ok (complete months, daily newcomers, last year, status, homes, mixing, sample, "
           "no IDs, figures)")
@@ -612,7 +621,16 @@ def test_feed_and_emotion() -> None:
     assert own.loc["Broker", "mean_valence"] > 0.5 and own.loc["Broker", "users"] == 1, own
     rp = pd.read_csv(be / "replies.csv").set_index("group")
     assert rp.loc["Other regulars", "replies"] >= 12, rp
-    assert list((tmp / "outputs" / "figures" / "broker_emotion").glob("*/E2_entry_change.png"))
+    fb = tmp / "outputs" / "figures" / "broker_emotion"
+    for nm in ("E1_own_valence.png", "E1b_own_shares.png", "E3_replies_valence.png", "E4_sociogram_valence.png",
+               "E4b_sociogram_intensity.png", "E2_entry_change_table.csv"):
+        assert list(fb.glob(f"*/{nm}")), nm
+    et = pd.read_csv(next(fb.glob("*/E2_entry_change_table.csv"))).set_index("group")
+    assert et.loc["Broker", "intensity_change_vs_others"] < -0.3, et        # calmer after brk than after others
+    en = pd.read_csv(be / "emotion_network.csv").set_index("score")
+    assert en.loc["valence", "users"] >= 5 and en.loc["valence", "chance_lo"] <= en.loc["valence", "chance_hi"], en
+    sp_ = pd.read_csv(be / "neighbour_spread.csv")
+    assert {"neighbour_spread", "neighbour_spread_lo", "neighbour_mean"} <= set(sp_.columns), sp_
     for f in be.glob("*.csv"):
         assert ps("brk") not in f.read_text() and "hate" not in f.read_text()
     print("16 broker emotion: ok (groups from residuals, entry change, own expression, replies, no IDs or text)")
