@@ -11,3 +11,4 @@ networkx>=3.2        # user x subreddit networks, community detection
 scipy>=1.11          # used by networkx layouts and statistics
 statsmodels>=0.14    # time series (Granger-style timing tests, later)
 openpyxl>=3.1        # read/write Excel versions of review lists if wanted
+vaderSentiment>=3.3  # placeholder valence for 16_broker_emotion.py
