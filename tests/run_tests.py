@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -456,7 +457,14 @@ def test_networks() -> None:
     assert (out / "networks" / "figures" / "key_actors_antiai_2025Q2.png").exists()
     print("10 key actors: ok (largest component, betweenness broker, moderators, profiles without IDs, figure)")
 
-    # 12 --split-politics: D is also active in r/Conservative -> home "Politics: right"
+    # 12 --split-politics: only partisan subreddits count as left or right
+    sys.path.insert(0, str(REPO / "scripts"))
+    m12 = importlib.import_module("12_mixing")
+    assert m12.home_type("Politics: partisan", "Partisan (left)", True) == "Politics: left"
+    assert m12.home_type("Politics: partisan", "Partisan (right)", True) == "Politics: right"
+    for ct in ("Ideological / labor", "Ideological (left)", "Ideological (right)", "General political"):
+        assert m12.home_type("Politics: ideological", ct, True) == "Politics: non-partisan", ct
+    # D is also active in r/Conservative -> home "Politics: right"
     um("Conservative", [("D", "2025-04", 0, 4, 0, 0)])
     run("scripts/03_networks.py", "--config", cfg, "--subreddits", "antiai", "technology", "jobs", "AskReddit",
         "recruitinghell", "Conservative", "--thread-subs", "antiai", "--min-shared", "1")
@@ -492,7 +500,7 @@ def test_networks() -> None:
     if rr.returncode:
         print(rr.stdout, rr.stderr)
         raise SystemExit("FAILED: 10_key_actors.R --home-set politics")
-    print("12 --split-politics + 13: ok (left/right/general homes, forum vs political subreddits, figures)")
+    print("12 --split-politics + 13: ok (partisan left/right and non-partisan homes, forum vs political subreddits, figures)")
 
 
 def test_feed_and_emotion() -> None:
