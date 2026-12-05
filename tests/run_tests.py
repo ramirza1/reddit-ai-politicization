@@ -197,7 +197,6 @@ def main() -> None:
     c = im[im.subreddit == "Conservative"].set_index("issue").comments
     assert c["(all AI matches)"] == 3 and c["labor_automation"] == 1 and c["data_centers"] == 1, c
     assert c["ai_companies_models"] == 1 and c.get("(no issue)", 0) == 0, c                    # "OpenAI lobbying"
-    assert c["(no issue except ai_companies_models)"] == 1, c                             # ... but only that issue
     a = im[im.subreddit == "antiai"].groupby("issue").comments.sum()
     assert a["using_ai"] == 1, a                                                          # "ChatGPT wrote a poem"
     smp = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_sample.csv")
@@ -880,9 +879,7 @@ def test_figures_07() -> None:
                            ai_comments_outside_ai_threads=ai_c // 3, data_centre_submissions=1, data_centre_comments=3,
                            authors=c // 3, ai_authors=ai_c // 2, bot_comments=c // 50, bot_ai_comments=1, bot_ai_posts=0))
             im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(all AI matches)", posts=ai_p, comments=ai_c),
-                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no issue)", posts=ai_p // 2, comments=ai_c // 2),
-                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no issue except ai_companies_models)",
-                        posts=ai_p // 2, comments=ai_c // 2 + 5)]
+                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no issue)", posts=ai_p // 2, comments=ai_c // 2)]
             im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue=i, posts=0, comments=int(rng.integers(0, ai_c // 10 + 1)))
                    for i in issues]
     pd.DataFrame(mc).to_csv(out / "ai_filter" / "latest" / "monthly_counts.csv", index=False)
@@ -896,19 +893,18 @@ def test_figures_07() -> None:
     assert r_.returncode == 0, r_.stderr[-2000:]
     assert "issues not in ISSUES" not in r_.stdout, "an issue in issues.csv has no label in 07's ISSUES table"
     latest = out / "figures" / "latest"
-    for f in ("F7_issues_by_type", "F7c_issues_four_groups", "F7_issues_politics", "F8a_issue_content_by_type"):
+    for f in ("F7_issues_by_type", "F7c_issues_four_groups", "F7_issues_politics"):
         assert (latest / f"{f}.png").exists() and (latest / f"{f}_excl_ai_companies.png").exists(), f
+    assert (latest / "F8a_issue_content_by_type.png").exists()
     hd = pd.read_csv(latest / "F7d_issues_heatmap_by_type_data.csv")
     assert set(hd.issue) == set(issues), set(hd.issue) ^ set(issues)
     d7 = pd.read_csv(latest / "F7c_issues_four_groups_data.csv")
     assert d7.issue.nunique() == 11 and "Other issues" in set(d7.issue), set(d7.issue)              # top 10 + other
     x7 = pd.read_csv(latest / "F7c_issues_four_groups_excl_ai_companies_data.csv")
     assert "AI companies and models" not in set(x7.issue), set(x7.issue)
-    f8 = pd.read_csv(latest / "F8a_issue_content_by_type_excl_ai_companies_data.csv")
-    f8a = pd.read_csv(latest / "F8a_issue_content_by_type_data.csv")
-    none = lambda t: t[t.part == "No clear issue content"].set_index("group").n
-    assert (none(f8) > none(f8a)).all(), (none(f8), none(f8a))                       # more 'no issue' without it
-    print("07 figures: ok (every figure made, with and without AI companies; every issue labelled; top 10 + other)")
+    k = ["category", "period"]
+    assert (x7.drop_duplicates(k).set_index(k).no_issue == d7.drop_duplicates(k).set_index(k).no_issue).all()   # same 'no issue'
+    print("07 figures: ok (every figure made, F7 with and without AI companies; every issue labelled; top 10 + other)")
 
 
 if __name__ == "__main__":

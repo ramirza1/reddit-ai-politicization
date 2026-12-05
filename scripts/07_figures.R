@@ -34,7 +34,7 @@
 #        own (F7_issues_<group>, including F7_issues_politics); F7d every issue by community type, Jan-Oct 2026
 #   F8   issue content in AI discussions, Jan-Oct 2026: (a) share naming at least one issue vs no clear issue
 #        content, by community type
-#   F7 and F8 also come without AI companies and models (file names ending _excl_ai_companies).
+#   F7 also comes without AI companies and models (file names ending _excl_ai_companies).
 #   The v2.1 version of this script (15 issues) is in deprecated_scripts/.
 #   F9   bot accounts and templates (filter version 2): (a) share of comments by bot accounts, by subreddit;
 #        (b) AI-matched template texts removed, by subreddit
@@ -113,8 +113,9 @@ ISSUES <- tribble(
   "anti_ai_slurs",            "Anti-AI slurs"
 )
 issue_label <- function(id) ifelse(id %in% ISSUES$issue, ISSUES$label[match(id, ISSUES$issue)], gsub("_", " ", id))
-# F7 and F8 come in two versions: all issues, and without this broad one ("_excl_ai_companies"), which can crowd out
-# the rest. 06_issue_counts.py writes "(no issue except ai_companies_models)" for the second version's no-issue share.
+# F7 comes in two versions: all issues, and without this broad one ("_excl_ai_companies"), which can crowd out the rest.
+# It is taken out of the bars only: "no issue" above each bar is the same in both (texts naming none of the issues),
+# since which texts name only this issue is not in the monthly counts.
 BROAD_ISSUE <- "ai_companies_models"
 TOP_N <- 10                                # F7: the 10 most mentioned issues get their own color, the rest are "Other issues"
 POLITICS <- c("Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A")
@@ -586,18 +587,14 @@ if (file.exists(is_path)) {
   f7c_cats <- c("Politics", "Work and creative", "Environment", "State and local")  # F7c: one row; Politics = all four political types
   f7_all_cats <- union(f7_cats, f7b_cats)
   f7_levels <- union(f7_all_cats, f7c_cats)
-  NONE_EXCL <- paste0("(no issue except ", BROAD_ISSUE, ")")
   iss_raw <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
     filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss_raw$period[iss_raw$month >= PERIODS$from[i] & iss_raw$month <= PERIODS$to[i]] <- PERIODS$period[i]
-  specials <- c("(all AI matches)", "(no issue)", NONE_EXCL)
+  specials <- c("(all AI matches)", "(no issue)")
   unknown <- setdiff(unique(iss_raw$issue), c(ISSUES$issue, specials))
   if (length(unknown)) cat("  note: issues not in ISSUES (shown by their id):", paste(unknown, collapse = ", "),
                            "\n  (counts from an older issue list? rerun 06_issue_counts.py)\n")
-  has_excl <- NONE_EXCL %in% iss_raw$issue
-  if (!has_excl) cat("  note: no", NONE_EXCL, "rows (rerun 06_issue_counts.py): the _excl_ai_companies versions",
-                     "leave the no-issue shares out\n")
   iss <- iss_raw |> filter(category %in% c(f7_all_cats, POLITICS), !is.na(period)) |>
     group_by(category, period, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
   iss <- bind_rows(iss, iss |> filter(category %in% POLITICS) |> group_by(period, issue) |>
@@ -617,8 +614,7 @@ if (file.exists(is_path)) {
 
   f7_version <- function(excl, suffix, version_note) {
     mentions <- iss |> filter(!issue %in% c(specials, excl))
-    none_lab <- if (length(excl)) NONE_EXCL else "(no issue)"
-    none <- iss |> filter(issue == none_lab) |> select(category, period, no_issue = n)
+    none <- iss |> filter(issue == "(no issue)") |> select(category, period, no_issue = n)
     # The highlighted issue in each group: its most mentioned issue in 2026 (bottom of each bar)
     highlight <- mentions |> filter(period == now_lab) |> group_by(category) |> slice_max(n, n = 1, with_ties = FALSE) |>
       select(category, highlight = issue)
@@ -708,7 +704,8 @@ if (file.exists(is_path)) {
     }
   }
   f7_version(character(), "", "")
-  f7_version(BROAD_ISSUE, "_excl_ai_companies", "AI companies and models left out: a text naming only them counts as mentioning no issue.")
+  f7_version(BROAD_ISSUE, "_excl_ai_companies",
+             "AI companies and models left out of the bars; 'no issue' above each bar is as in the version with them.")
 
   # F7d: every issue by community type, Jan-Oct 2026: share of AI-matched posts and comments mentioning it
   grp_levels <- c("AI communities", "Tech", "Work and creative", "Environment", "Politics", "State and local", "AskReddit")
@@ -785,11 +782,8 @@ if (file.exists(is_path)) {
              data = f8a |> transmute(group, part, n, pct = round(pct, 1), ai_matches))
   }
   n_all <- length(setdiff(unique(read_csv(is_path, show_col_types = FALSE, col_select = "issue")$issue),
-                          c("(all AI matches)", "(no issue)", paste0("(no issue except ", BROAD_ISSUE, ")"))))
+                          c("(all AI matches)", "(no issue)")))
   f8_version("(no issue)", "", n_all, "jobs, data centers, politicians", "")
-  f8_version(paste0("(no issue except ", BROAD_ISSUE, ")"), "_excl_ai_companies", n_all - 1,
-             "jobs, data centers, politicians",
-             " AI companies and models not counted as an issue: a text naming only them counts as no clear issue content.")
 
   # F8b (no issue content by subreddit) dropped 24 Nov 2026: too dense to read; F8a carries the point.
 } else {
