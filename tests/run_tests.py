@@ -195,12 +195,12 @@ def main() -> None:
     out = run("scripts/06_issue_counts.py", "--config", cfg)
     im = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
     c = im[im.subreddit == "Conservative"].set_index("issue").comments
-    assert c["(all AI matches)"] == 3 and c["Jobs and work"] == 1 and c["Data centres, energy and water"] == 1, c
-    assert c["(no issue)"] == 1, c                                                        # "OpenAI lobbying"
+    assert c["(all AI matches)"] == 3 and c["labor_automation"] == 1 and c["data_centers"] == 1, c
+    assert c["ai_companies_models"] == 1 and c.get("(no issue)", 0) == 0, c                    # "OpenAI lobbying"
     a = im[im.subreddit == "antiai"].groupby("issue").comments.sum()
-    assert a["Using AI as a tool or source"] == 1, a                                      # "ChatGPT wrote a poem"
+    assert a["using_ai"] == 1, a                                                          # "ChatGPT wrote a poem"
     smp = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_sample.csv")
-    assert "relevant" in smp.columns and set(smp.issue) >= {"Jobs and work", "Using AI as a tool or source"}
+    assert "relevant" in smp.columns and set(smp.issue) >= {"labor_automation", "using_ai"}
     assert (tmp / "outputs" / "issue_counts" / "latest" / "issue_monthly.csv").exists()
     # 01b: bot texts found by wording and by repetition, counts adjusted, 06 skips them
     tx_path = tmp / "work" / "ai_texts" / "conservative_comments.parquet"
@@ -853,9 +853,64 @@ def test_sample_allocation() -> None:
           "--keyword-only, series start)")
 
 
+def test_figures_07() -> None:
+    """07 on synthetic count tables with every subreddit and every issue in config/issues.csv: all figures made,
+    every issue has a label and a theme in 07's ISSUES table (none falls to 'Other')."""
+    import csv
+    import shutil
+    if not shutil.which("Rscript"):
+        print("07 figures: skipped (no Rscript)")
+        return
+    tmp = Path(tempfile.mkdtemp())
+    out = tmp / "outputs"
+    (out / "ai_filter" / "latest").mkdir(parents=True)
+    (out / "issue_counts" / "latest").mkdir(parents=True)
+    rng = np.random.default_rng(9)
+    subs = [r for r in csv.DictReader(open(REPO / "config" / "subreddits.csv", encoding="utf-8-sig")) if r["include"] == "yes"]
+    issues = sorted({r["issue"] for r in csv.DictReader(open(REPO / "config" / "issues.csv", encoding="utf-8-sig"))
+                     if r["include"].lower() == "yes"})
+    months = pd.period_range("2021-11", "2026-10", freq="M").astype(str)
+    mc, im = [], []
+    for r in subs:
+        for m in months:
+            c = int(rng.integers(500, 5000)); p_ = c // 10; ai_c, ai_p = c // 10, p_ // 10
+            mc.append(dict(subreddit=r["subreddit"], category=r["category"], community_type=r["community_type"], month=m,
+                           submissions=p_, comments=c, ai_submissions=ai_p, ai_comments=ai_c,
+                           ai_comments_outside_ai_threads=ai_c // 3, data_centre_submissions=1, data_centre_comments=3,
+                           authors=c // 3, ai_authors=ai_c // 2, bot_comments=c // 50, bot_ai_comments=1, bot_ai_posts=0))
+            im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(all AI matches)", posts=ai_p, comments=ai_c),
+                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no issue)", posts=ai_p // 2, comments=ai_c // 2)]
+            im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue=i, posts=0, comments=int(rng.integers(0, ai_c // 10 + 1)))
+                   for i in issues]
+    pd.DataFrame(mc).to_csv(out / "ai_filter" / "latest" / "monthly_counts.csv", index=False)
+    pd.DataFrame(im).to_csv(out / "issue_counts" / "latest" / "issue_monthly.csv", index=False)
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"outputs_root: '{out.as_posix()}'\n")
+    r_ = subprocess.run(["Rscript", "scripts/07_figures.R", "--config", str(cfg)], cwd=REPO, capture_output=True, text=True)
+    if r_.returncode and "there is no package" in r_.stderr:
+        print("07 figures: skipped (R packages missing)")
+        return
+    assert r_.returncode == 0, r_.stderr[-2000:]
+    assert "issues not in ISSUES" not in r_.stdout, "an issue in issues.csv has no label in 07's ISSUES table"
+    latest = out / "figures" / "latest"
+    for f in ("F7_issues_by_type", "F7c_issues_four_groups", "F7_issues_politics"):
+        assert (latest / f"{f}.png").exists() and (latest / f"{f}_excl_ai_companies.png").exists(), f
+    assert (latest / "F8a_issue_content_by_type.png").exists()
+    hd = pd.read_csv(latest / "F7d_issues_heatmap_by_type_data.csv")
+    assert set(hd.issue) == set(issues), set(hd.issue) ^ set(issues)
+    d7 = pd.read_csv(latest / "F7c_issues_four_groups_data.csv")
+    assert d7.issue.nunique() == 11 and "Other issues" in set(d7.issue), set(d7.issue)              # top 10 + other
+    x7 = pd.read_csv(latest / "F7c_issues_four_groups_excl_ai_companies_data.csv")
+    assert "AI companies and models" not in set(x7.issue), set(x7.issue)
+    k = ["category", "period"]
+    assert (x7.drop_duplicates(k).set_index(k).no_issue == d7.drop_duplicates(k).set_index(k).no_issue).all()   # same 'no issue'
+    print("07 figures: ok (every figure made, F7 with and without AI companies; every issue labelled; top 10 + other)")
+
+
 if __name__ == "__main__":
     main()
     test_networks()
     test_feed_and_emotion()
     test_sample_allocation()
+    test_figures_07()
     print("\nAll tests passed.")
