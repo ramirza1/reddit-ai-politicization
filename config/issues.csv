@@ -1,77 +1,122 @@
-issue,term,pattern,case_sensitive,include,notes
-Jobs and work,jobs,\b(?:jobs|job\s+(?:loss|losses|market|cuts?|security|search|seekers?|hunting|applications?|interviews?|openings?|offers?)|(?:lose|lost|losing|took|take|taking|steal|stole|stealing)\s+(?:my|your|their|our|his|her|people\'s|the)\s+jobs?)\b,no,yes,v2: plural 'jobs' or job phrases; singular 'job' alone was mostly 'a better job' or 'right for the job'
-Jobs and work,layoffs,\b(?:lay[\s-]?offs?|laid[\s-]+off)\b,no,yes,
-Jobs and work,unemployment,\bunemploy\w*,no,yes,
-Jobs and work,hiring,\bhiring\b,no,yes,
-Jobs and work,replacing workers,\breplac\w*\s+(?:workers|jobs|people|humans|employees|us|staff)\b,no,yes,
-Jobs and work,workers,\b(?:workers?|employees?|workforce)\b,no,yes,
-Jobs and work,careers and wages,\b(?:careers?|wages?|salar(?:y|ies)|paychecks?)\b,no,yes,
-Jobs and work,labour market,\b(?:job|labou?r)\s+market\b,no,yes,
-Jobs and work,automation,\bautomat(?:e|ed|es|ing|ion)\b,no,yes,
-"Art, creativity and copyright",artists,\b(?:artists?|artwork|illustrators?)\b,no,yes,v2: dropped illustrat* (illustrate)
-"Art, creativity and copyright",AI art,\bAI[\s-]+art\b,no,yes,Also an AI keyword; counted here as the art issue
-"Art, creativity and copyright",copyright,\b(?:copyright\w*|plagiar\w*)\b,no,yes,
-"Art, creativity and copyright",theft,\b(?:art\s+theft|stolen\s+(?:art|artwork|work|data|content|images?)|steal(?:s|ing)?\s+(?:art|artwork|from\s+artists|(?:our|their|my)\s+(?:art|work|style))|plagiarism\s+machine)\b,no,yes,v2: theft of art or work only; 'steal our jobs' belongs to jobs
-"Art, creativity and copyright",training data,\btraining\s+data\b,no,yes,
-"Art, creativity and copyright",creative work,\b(?:creatives|writers?|musicians?|voice\s+actors?|illustrators?|authors\s+(?:and|whose)|novelists?)\b,no,yes,v2: dropped 'creative' (adjective) and 'actors' and bare 'authors'
-Slop and low-quality content,slop,\bslop\b,no,yes,
-Slop and low-quality content,spam and bots,\b(?:spam\w*|bot\s+accounts?|bots)\b,no,yes,
-Slop and low-quality content,dead internet,\bdead\s+internet\b,no,yes,
-Slop and low-quality content,low effort,\b(?:low[\s-]+effort|enshittif\w*)\b,no,yes,
-Deepfakes and misinformation,deepfakes,\bdeep[\s-]?fakes?\b,no,yes,
-Deepfakes and misinformation,misinformation,\b(?:misinformation|disinformation|propaganda)\b,no,yes,
-Deepfakes and misinformation,fake media,\bfake\s+(?:videos?|images?|photos?|pictures?|news|audio|accounts?)\b,no,yes,
-Deepfakes and misinformation,scams,\bscam\w*,no,yes,
-Deepfakes and misinformation,election interference,\b(?:election|voter)\s+(?:interference|manipulation|fraud)\b,no,yes,
-"Data centres, energy and water",data centres,\bdata[\s-]?cent(?:er|re)s?\b,no,yes,
-"Data centres, energy and water",electricity,\b(?:electricity|electric\s+bills?|power\s+bills?|utility\s+(?:bills?|rates?))\b,no,yes,
-"Data centres, energy and water",energy and grid,\b(?:energy\s+(?:use|usage|consumption|demand|costs?|prices?|bills?|needs)|power\s+grid|electric(?:al)?\s+grid|the\s+grid|power\s+plants?|power\s+(?:use|usage|consumption|demand))\b,no,yes,"v2: energy use, grid and plants only; bare 'energy' and 'grid' (image grids) dropped"
-"Data centres, energy and water",water,\b(?:water\s+(?:use|usage|consumption|supply|supplies|shortages?|bills?|rights|table)|(?:drinking|fresh|clean)\s+water|gallons\s+of\s+water|(?:uses?|using|consumes?|drinks?|wastes?)\s+(?:so\s+much\s+|a\s+lot\s+of\s+|more\s+)?water)\b,no,yes,v2: water use only; bare 'water' was idioms
-"Data centres, energy and water",nuclear,\bnuclear\b,no,yes,
-"Data centres, energy and water",climate,\b(?:climate\s+change|climate\s+impact|carbon|emissions|environmental\s+(?:impact|cost|damage)|environment(?:al)?ly\s+(?:damaging|destructive))\b,no,yes,v2: dropped bare 'climate' ('tech climate') and 'environment' (code environments)
-Education,students,\b(?:students?|pupils?)\b,no,yes,
-Education,teachers,\b(?:teachers?|professors?)\b,no,yes,
-Education,schools,\b(?:schools?|universit(?:y|ies)|colleges?|classroom)\b,no,yes,
-Education,homework and cheating,\b(?:homework|cheat(?:ing)?\s+(?:on|in|at|with)|cheating|plagiar\w*|assignments?)\b,no,yes,v2: dropped 'essay' (prompts and writing style)
-Mental health and companionship,mental health,\b(?:mental\s+health|depress\w*|anxiety)\b,no,yes,
-Mental health and companionship,therapy,\btherap(?:y|ist|ists)\b,no,yes,
-Mental health and companionship,loneliness,\blonel(?:y|iness)\b,no,yes,
-Mental health and companionship,AI companions,\b(?:AI|chatbot|virtual|digital|robot)\s+(?:girlfriend|boyfriend|partner|companion|wife|husband)s?\b|\bcompanion\s+(?:app|bot|AI|chatbot)s?\b|\brelationships?\s+with\s+(?:an?\s+)?(?:AI|chatbot|bot|ChatGPT|Replika|Claude)\b,no,yes,v2: AI companions specifically; bare partner/relationship/boyfriend were code relationships and image prompts. v2.1: bare 'Replika' dropped (in r/replika it is the subreddit's own subject and inflated AI communities before ChatGPT)
-Mental health and companionship,psychosis and delusion,\b(?:AI\s+psychosis|psychosis|sycophan\w*|delusions?\s+(?:about|that|from))\b,no,yes,v2: dropped 'delusional' (an insult)
-Mental health and companionship,suicide,\bsuicid\w*,no,yes,
-Mental health and companionship,addiction,\baddict\w*,no,yes,
-Safety and existential risk,existential risk,\b(?:existential\s+(?:risk|threat)|extinction|x-risk|p\(doom\))\b,no,yes,v2: existential risk or threat only
-Safety and existential risk,alignment,\b(?:AI\s+alignment|alignment\s+(?:problem|research|team|tax)|misaligned|aligned\s+AI)\b,no,yes,v2: AI alignment only; 'prompt alignment' and 'developer alignment' dropped
-Safety and existential risk,doom,\bdoom\w*,no,yes,
-Safety and existential risk,takeover,\b(?:skynet|terminator|rogue\s+AI|kill\s+(?:us|everyone|humanity))\b,no,yes,
-Safety and existential risk,superintelligence,\bsuperintelligen\w*,no,yes,Also an AI keyword
-Regulation and law,regulation,\b(?:regulat\w*|deregulat\w*)\b,no,yes,
-Regulation and law,legislation,\b(?:legislat\w*|bills?\s+(?:to|that|would)|executive\s+order|moratorium|preempt\w*)\b,no,yes,
-Regulation and law,courts and lawsuits,\b(?:lawsuits?|sued|sues|suing|court\s+(?:case|ruling|order)|judges?\s+(?:ruled|rules|blocked)|antitrust|class\s+action)\b,no,yes,"v2: dropped 'sue me', bare 'court', 'judge' and 'liability'"
-Regulation and law,bans,\bban(?:s|ned|ning)?\b,no,yes,
-Regulation and law,AI Act,\bAI\s+Act\b,no,yes,
-Politicians and parties,Trump,\bTrump\w*,no,yes,
-Politicians and parties,Biden and Harris,\b(?:Biden|Kamala|Harris)\b,no,yes,
-Politicians and parties,other politicians,\b(?:Vance|Newsom|DeSantis|Sanders|AOC|Ocasio|Schumer|Pelosi|McConnell|Hochul|Youngkin|Shapiro)\b,no,yes,
-Politicians and parties,parties,\b(?:Democrats?|Republicans?|GOP|MAGA|Dems?|Libs?|liberals?|conservatives?|left[\s-]?wing|right[\s-]?wing)\b,no,yes,
-Politicians and parties,Congress,\b(?:Congress\w*|Senate|senators?|lawmakers?|politicians?)\b,no,yes,
-Politicians and parties,Musk and DOGE,\b(?:Musk|Elon|DOGE)\b,no,yes,Not AI keywords; counted here only within AI matches
-Military and geopolitics,military,\b(?:military|Pentagon|Department\s+of\s+(?:Defense|War)|DoD|armed\s+forces)\b,no,yes,
-Military and geopolitics,weapons and war,\b(?:weapons?|drones?|warfare|arms\s+race|wars?\s+(?:in|on|with|against)\s+(?:Ukraine|Russia|Iran|Israel|Gaza|China|Taiwan|Venezuela|terror))\b,no,yes,v2: dropped bare 'war' ('at war with the model'); kept wars with named places
-Military and geopolitics,China,\b(?:China|Chinese|CCP|Beijing)\b,no,yes,
-Military and geopolitics,national security,\bnational\s+security\b,no,yes,
-"Economy, investment and bubble",bubble,\bbubble\b,no,yes,
-"Economy, investment and bubble",markets,\b(?:stock\s+market|stocks|share\s+prices?|investors?|investments?|valuations?|capex|market\s+(?:cap|crash|bubble|share)|wall\s+street|S&P)\b,no,yes,"v2: dropped bare 'market(s)', 'stock' (stock photos) and 'crash' (crash out)"
-"Economy, investment and bubble",Nvidia,\bNvidia\b,no,yes,
-"Economy, investment and bubble",billionaires and CEOs,\b(?:billionaires?|CEOs?|shareholders?|tech\s+bros?|oligarch\w*)\b,no,yes,"v2: dropped 'executive(s)' (executive orders, executive branch)"
-"Economy, investment and bubble",profits and prices,\b(?:profits?|profitab\w*|revenue|prices?|inflation|tariffs?)\b,no,yes,
-Privacy and surveillance,privacy,\bprivacy\b,no,yes,
-Privacy and surveillance,surveillance,\b(?:surveillance|surveil\w*|Palantir|facial\s+recognition|spying|mass\s+tracking|location\s+tracking)\b,no,yes,v2: dropped bare 'tracking'
-Privacy and surveillance,personal data,\b(?:personal\s+data|users?'?\s+data|data\s+privacy|data\s+collection|your\s+data)\b,no,yes,v2: added data privacy and data collection
-Health and medicine,doctors and patients,\b(?:doctors?|nurses?|patients|physicians?|clinicians?)\b,no,yes,v2: plural 'patients' only (singular is usually the adjective)
-Health and medicine,healthcare,\b(?:health\s*care|medical|medicine|diagnos\w*|hospitals?)\b,no,yes,
-Health and medicine,insurance,\b(?:health\s+insurance|insurers?|insurance\s+(?:companies|company|claims?|denials?))\b,no,yes,v2: health insurance and insurers; car insurance dropped
-Using AI as a tool or source,asked AI,\b(?:asked|ask|asking|used|use|using|tried)\s+(?:ChatGPT|chat\s?gpt|Claude|Gemini|Grok|Copilot|Perplexity|AI|an\s+AI|the\s+AI|Google\s+AI)\b,no,yes,Tool use rather than AI as a topic: the incidental-ubiquity test
-Using AI as a tool or source,AI says,\b(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI)\s+(?:says|said|told\s+me|tells\s+me|wrote|gave\s+me|suggested|recommended)\b,no,yes,
-Using AI as a tool or source,according to AI,\baccording\s+to\s+(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI|the\s+AI)\b,no,yes,
-Using AI as a tool or source,AI summaries,\bAI\s+(?:summary|summaries|overview|overviews|answer|search)\b,no,yes,
+﻿issue,llm_topics,term,pattern,case_sensitive,include,status,notes
+job_hunt,job_hunt,job search,\b(?:job[\s-]+(?:search\w*|hunt\w*|seekers?|seeking|applications?|offers?|openings?|postings?|listings?|boards?)|job[\s-]?hunting|(?:looking|searching)\s+for\s+(?:a\s+)?(?:new\s+)?(?:job|work|role)|appl(?:y|ying|ied)\s+(?:for|to)\s+(?:\d+\s+)?(?:jobs|roles|positions)|cover\s+letters?)\b,no,yes,yours,Covers your 'looking for work' and 'applications'; job phrases moved here from the old 'jobs' term. Bare 'applications' dropped (software applications)
+job_hunt,job_hunt,resume,\b(?:r[eé]sum[eé]s|résumé|(?:my|your|a|the|his|her|their)\s+resume)\b,no,yes,yours,Verb 'resume' (resume training) excluded by requiring a determiner or the plural
+job_hunt,job_hunt,CV,\b(?i:my|your|a|the|their|his|her)\s+CVs?\b,yes,yes,yours,Case-sensitive CV after a determiner: bare 'CV' is usually computer vision in AI communities
+job_hunt,job_hunt,interviews,\b(?:(?:job|technical|phone|coding|behaviou?ral|final|first|second|virtual|AI|video)[\s-]+interviews?|interview(?:ing|ed)\s+(?:for|with|at)|interview\s+process)\b,no,yes,yours,Bare 'interview' left out: podcast and press interviews with AI figures are common
+job_hunt,job_hunt,application screening,\b(?:(?-i:ATS)|applicant\s+tracking|screen(?:s|ed|ing)?\s+(?:out\s+)?(?:resumes|r[eé]sum[eé]s|applicants|candidates|applications)|auto[\s-]?reject\w*)\b,no,yes,yours,ATS case-sensitive
+job_hunt,job_hunt,recruiting,\b(?:recruit(?:er|ers|ing|ment)|hiring\s+(?:managers?|process|teams?)|LinkedIn)\b,no,yes,suggested,Replaces bare 'hiring' (below)
+job_hunt,job_hunt,hiring,\bhiring\b,no,no,changed,"Recommend dropping: bare 'hiring' splits between job seeking (hiring process) and labor commentary (stopped hiring, hiring freeze), now covered by 'recruiting' and 'hiring freeze'"
+job_hunt,job_hunt,opportunities,,no,no,yours,Recommend dropping: too broad on its own; 'job opportunities' is covered under career terms
+labor_automation,labor_automation,jobs,\b(?:jobs|job\s+(?:loss|losses|cuts?|security|market|displacement)|(?:lose|lost|losing|took|take|taking|steal|stole|stealing|replac\w*|kill\w*|eliminat\w*)\s+(?:my|your|their|our|his|her|people'?s|the|all\s+the|all\s+our)\s+jobs?)\b,no,yes,moved,From the old 'Job hunting' term: job loss and 'jobs' (plural) are labor commentary under the new codebook. 'Steve Jobs' still matches: rare
+labor_automation,labor_automation,unemployment,\bunemploy\w*,no,yes,kept,
+labor_automation,labor_automation,replacing workers,\breplac\w*\s+(?:workers|jobs|people|humans|employees|us|staff)\b,no,yes,kept,
+labor_automation,labor_automation,automation,\bautomat(?:e|ed|es|ing|ion)\b,no,yes,kept,
+labor_automation,labor_automation,labour market,\b(?:job|labou?r)\s+market\b,no,yes,kept,
+labor_automation,labor_automation,layoffs,\b(?:lay[\s-]?offs?|laid[\s-]+off)\b,no,yes,kept,
+labor_automation,labor_automation,workers,\b(?:workers?|employees?|workforce)\b,no,yes,kept,
+labor_automation,labor_automation,careers and wages,\b(?:careers?|wages?|salar(?:y|ies)|paychecks?)\b,no,yes,kept,
+labor_automation,labor_automation,hiring freeze,\b(?:hiring\s+freezes?|(?:stop(?:ped)?|not|aren'?t|isn'?t|no\s+longer)\s+hiring)\b,no,yes,suggested,
+labor_automation,labor_automation,entry-level and juniors,\b(?:entry[\s-]level|junior\s+(?:roles?|devs?|developers?|positions?|engineers?|jobs?)|white[\s-]collar|blue[\s-]collar)\b,no,yes,suggested,
+labor_automation,labor_automation,outsourcing,\b(?:outsourc\w*|offshor\w*)\b,no,yes,suggested,Not AI-specific: usable only because every text in the working set is about AI
+labor_automation,labor_automation,unions,\b(?:unions?|unioniz\w*|strikes?\s+(?:over|against)|SAG[\s-]AFTRA)\b,no,yes,suggested,'union' also matches 'European Union' and set unions in code: check the sample
+economy_capitalism,economy_capitalism,bubble,\bbubble\b,no,yes,kept,
+economy_capitalism,economy_capitalism,markets,\b(?:stock\s+market|stocks|share\s+prices?|investors?|investments?|valuations?|capex|market\s+(?:cap|crash|bubble|share)|wall\s+street|S&P)\b,no,yes,kept,
+economy_capitalism,economy_capitalism,Nvidia,\bNvidia\b,no,yes,kept,
+economy_capitalism,economy_capitalism,billionaires and CEOs,\b(?:billionaires?|CEOs?|shareholders?|tech\s+bros?|oligarch\w*)\b,no,yes,kept,
+economy_capitalism,economy_capitalism,profits and prices,\b(?:profits?|profitab\w*|revenue|prices?|inflation|tariffs?)\b,no,yes,kept,
+economy_capitalism,economy_capitalism,taxes,\btax(?:es|ed|ing|ation|payers?)?\b,no,yes,yours,
+economy_capitalism,economy_capitalism,income,\b(?:incomes?|UBI|universal\s+basic\s+income)\b,no,yes,yours,
+economy_capitalism,economy_capitalism,inequality,\b(?:inequalit\w*|wealth\s+(?:gap|inequality|concentration|transfer)|the\s+(?:rich|wealthy|1\s?%)|working\s+class|ruling\s+class)\b,no,yes,yours,
+economy_capitalism,economy_capitalism,competition between countries,\b(?:(?:AI|tech|chip)\s+(?:race|war)|(?:race|compet\w*)\s+(?:with|against)\s+China|(?:beat|beating|outcompet\w*)\s+China)\b,no,yes,yours,Country competition only; bare 'competition' is mostly companies or models competing. China itself stays under military_security
+economy_capitalism,economy_capitalism,capitalism and the economy,\b(?:capitalis\w*|late[\s-]stage|socialis\w*|communis\w*|economy|economic\w*|recession|GDP)\b,no,yes,suggested,
+education,education,students,\b(?:students?|pupils?)\b,no,yes,kept,
+education,education,teachers,\b(?:teachers?|professors?)\b,no,yes,kept,
+education,education,schools,\b(?:schools?|universit(?:y|ies)|colleges?|classroom)\b,no,yes,kept,'old school' and 'school of thought' are false positives: rare
+education,education,homework and cheating,\b(?:homework|cheat(?:ing)?\s+(?:on|in|at|with)|cheating|plagiar\w*|assignments?)\b,no,yes,kept,
+education,education,exams and grades,\b(?:exams?|grades|grading|lectures?|curriculum|syllab\w*|(?:college|university|CS|bachelor'?s|master'?s)\s+degrees?|Turnitin|GPTZero|AI\s+detect(?:ors?|ion)|academic\s+integrity)\b,no,yes,suggested,
+using_ai,using_chatbots|working_with_ai,asked AI,\b(?:asked|ask|asking|used|use|using|tried)\s+(?:ChatGPT|chat\s?gpt|Claude|Gemini|Grok|Copilot|Perplexity|AI|an\s+AI|the\s+AI|Google\s+AI)\b,no,yes,kept,Keyword tagging can't separate personal use (using_chatbots) from work use (working_with_ai): compare with the union of the two
+using_ai,using_chatbots|working_with_ai,AI says,\b(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI)\s+(?:says|said|told\s+me|tells\s+me|wrote|gave\s+me|suggested|recommended)\b,no,yes,kept,Keyword tagging can't separate personal use (using_chatbots) from work use (working_with_ai): compare with the union of the two
+using_ai,using_chatbots|working_with_ai,according to AI,\baccording\s+to\s+(?:ChatGPT|Claude|Gemini|Grok|Copilot|Google\s+AI|AI|the\s+AI)\b,no,yes,kept,Keyword tagging can't separate personal use (using_chatbots) from work use (working_with_ai): compare with the union of the two
+using_ai,using_chatbots|working_with_ai,AI summaries,\bAI\s+(?:summary|summaries|overview|overviews|answer|search)\b,no,yes,kept,Keyword tagging can't separate personal use (using_chatbots) from work use (working_with_ai): compare with the union of the two
+using_ai,using_chatbots|working_with_ai,prompting,\b(?:prompts?|prompting|prompt\s+engineer\w*)\b,no,yes,yours,'prompted' (= caused) left out
+using_ai,using_chatbots|working_with_ai,quality of answers,,no,no,yours,Moved to ai_capabilities as 'hallucinations' (commentary on what AI gets wrong)
+claude_coding,claude_coding,coding tools,\b(?:Claude\s+Code|Cursor|Codex|Windsurf|GitHub|VS\s?Code|IDEs?|PRs?)\b,yes,yes,suggested,"Case-sensitive (cursor, prs). 'Copilot' left out: also Microsoft's general assistant"
+claude_coding,claude_coding,coding,\b(?:coding|vibe[\s-]?cod\w*|(?:my|the|your|our|write|writing|lines\s+of)\s+code|codebases?|code\s+review\w*|pull\s+requests?|refactor\w*|debugg\w*|software\s+(?:engineer\w*|develop\w*)|programm(?:er|ers|ing))\b,no,yes,suggested,"Overlaps labor_automation when the text is about programmers' jobs: both are tagged, as the LLM may do"
+companion_chatbots,companion_chatbots,AI companions,\b(?:AI|chatbot|virtual|digital|robot)\s+(?:girlfriend|boyfriend|partner|companion|wife|husband)s?\b|\bcompanion\s+(?:app|bot|AI|chatbot)s?\b|\brelationships?\s+with\s+(?:an?\s+)?(?:AI|chatbot|bot|ChatGPT|Replika|Claude)\b,no,yes,kept,
+companion_chatbots,companion_chatbots,companion apps,\b(?:Character\.?\s?AI|c\.ai|Replika|Nomi|Kindroid|parasocial\w*|in\s+love\s+with\s+(?:an?\s+|my\s+)?(?:AI|chatbot|bot)|emotional(?:ly)?\s+(?:attach\w*|dependen\w*|bond\w*))\b,no,yes,suggested,"Brings back 'Replika': v2.1 dropped it because it inflated r/replika's issue share before ChatGPT, but for topics, r/replika's subject is companion chatbots"
+companion_chatbots,companion_chatbots,AI psychosis and sycophancy,\b(?:AI\s+psychosis|psychosis|sycophan\w*|delusions?\s+(?:about|that|from))\b,no,yes,moved,From Mental health and companionship
+companion_chatbots,companion_chatbots,loneliness,\blonel(?:y|iness)\b,no,yes,moved,From Mental health and companionship
+companion_chatbots,companion_chatbots,suicide,\bsuicid\w*,no,yes,moved,From Mental health and companionship (chatbot suicide cases and lawsuits)
+companion_chatbots,companion_chatbots,addiction,\baddict\w*,no,yes,moved,From Mental health and companionship; 'addicted to this game' is a false positive
+health_medicine,health_medicine,mental health and therapy,\b(?:mental\s+health|depression|therap(?:y|ist|ists)|anxiety\s+(?:disorder|attacks?))\b,no,yes,changed,"Mental health has no topic in codebook v1 (decision needed). Bare 'anxiety' and 'depress*' dropped: they mostly express the writer's own feelings ('this gives me anxiety'), which is emotion, not topic"
+ai_images_slop,ai_images_slop,slop,\bslop\b,no,yes,moved,From Slop and low-quality content
+ai_images_slop,ai_images_slop,low effort,\blow[\s-]+effort\b,no,yes,changed,'enshittification' moved to bots_social_media
+ai_images_slop,ai_images_slop,deepfakes,\bdeep[\s-]?fakes?\b,no,yes,moved,From Deepfakes and misinformation
+ai_images_slop,ai_images_slop,fake media,\bfake\s+(?:videos?|images?|photos?|pictures?|news|audio|accounts?)\b,no,yes,moved,From Deepfakes and misinformation
+ai_images_slop,ai_images_slop,misinformation,\b(?:misinformation|disinformation|propaganda)\b,no,yes,moved,From Deepfakes and misinformation: deceptive content
+ai_images_slop,ai_images_slop,scams,\bscam\w*,no,yes,moved,From Deepfakes and misinformation. No exact codebook home: closest is deceptive content
+ai_images_slop,ai_images_slop,AI images and video,\b(?:AI[\s-]generated\s+(?:images?|videos?|photos?|pictures?|content|art)|image\s+generat\w*|Sora|Veo|Midjourney|DALL[\s-]?E|Stable\s+Diffusion|Nano\s+Banana)\b,no,yes,suggested,Generator names are neutral between slop and AI art: check whether they should tag ai_art instead
+ai_images_slop,ai_images_slop,AI porn,\b(?:AI\s+porn|deepnude\w*|nudif\w*|undress(?:ing)?\s+(?:app|bot|AI)s?|non[\s-]?consensual\s+(?:images?|imagery|porn|deepfakes?))\b,no,yes,suggested,
+ai_art_entertainment,ai_art|video_music_games,artists,\b(?:artists?|artwork|illustrators?)\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,AI art,\bAI[\s-]+art\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,copyright,\b(?:copyright\w*|plagiar\w*)\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,theft,\b(?:art\s+theft|stolen\s+(?:art|artwork|work|data|content|images?)|steal(?:s|ing)?\s+(?:art|artwork|from\s+artists|(?:our|their|my)\s+(?:art|work|style))|plagiarism\s+machine)\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,training data,\btraining\s+data\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,creative work,\b(?:creatives|writers?|musicians?|voice\s+actors?|illustrators?|authors\s+(?:and|whose)|novelists?)\b,no,yes,kept,
+ai_art_entertainment,ai_art|video_music_games,drawing and style,\b(?:drawing|draw\s+(?:it|this|that)|paint(?:ing|ings|er|ers)|fan\s?art|commissions?|in\s+the\s+style\s+of|Ghibli|creativity)\b,no,yes,suggested,
+ai_art_entertainment,ai_art|video_music_games,music,\b(?:music|songs?|albums?|Suno|Udio|Spotify)\b,no,yes,suggested,
+ai_art_entertainment,ai_art|video_music_games,games,\b(?:video\s+games?|gaming|gamers?|game\s+(?:dev\w*|studios?|industry|assets?)|indie\s+games?|Steam)\b,no,yes,suggested,Bare 'game' left out ('game changer')
+ai_art_entertainment,ai_art|video_music_games,film and TV,\b(?:movies?|films?|Hollywood|animation|anime|TV\s+shows?|Netflix|(?:film|movie|Hollywood)\s+actors?)\b,no,yes,suggested,Bare 'actors' left out ('bad actors')
+bots_social_media,bots_social_media,spam and bots,\b(?:spam\w*|bot\s+accounts?|bots)\b,no,yes,moved,From Slop and low-quality content
+bots_social_media,bots_social_media,dead internet,\bdead\s+internet\b,no,yes,moved,From Slop and low-quality content
+bots_social_media,bots_social_media,enshittification,\benshittif\w*,no,yes,moved,Split from 'low effort'
+bots_social_media,bots_social_media,platforms and AI posts,\b(?:AI[\s-]generated\s+(?:posts?|comments?|replies)|karma[\s-]farm\w*|bot\s+farms?|social\s+media|Facebook|Instagram|TikTok|YouTube|Twitter|influencers?|engagement\s+bait)\b,no,yes,suggested,Bare 'Reddit' left out: very common in passing
+ai_companies_models,ai_companies_models,AI companies and labs,\b(?:AI\s+(?:labs?|companies|firms|startups?)|frontier\s+(?:labs?|models?)|big\s+tech|model\s+releases?|new\s+(?:model|version)s?|open[\s-]?(?:source|weights?)|funding\s+rounds?|IPO|(?:GPT|Claude|Gemini|Grok|Llama)[\s-]?\d[\w.]*)\b,no,yes,suggested,Replaces the 50 rows copied from the AI keyword dictionary (decision needed: see notes in chat)
+ai_companies_models,ai_companies_models,company names,\b(?:OpenAI|Anthropic|DeepMind|xAI|Meta\s+AI|Microsoft|Mistral|DeepSeek|Perplexity|Hugging\s?Face|Stability\s+AI)\b,no,yes,suggested,"Most are also AI filter keywords, so outside the AI communities this is close to circular: included for the first run; drop if the topic fires on nearly everything"
+ai_companies_models,ai_companies_models,company leaders,\b(?:Sam(?:uel)?[\s-]+Altman|Altman|Dario[\s-]+Amodei|Amodei|Demis[\s-]+Hassabis|Jensen[\s-]+Huang|Satya[\s-]+Nadella|Mark[\s-]+Zuckerberg|Zuckerberg|Ilya[\s-]+Sutskever|Mustafa[\s-]+Suleyman|Greg[\s-]+Brockman)\b,no,yes,suggested,Musk stays under national_politics
+ai_capabilities,ai_capabilities,capabilities and limits,\b(?:capabilit\w*|hallucinat\w*|confidently\s+wrong|benchmarks?|reasoning\s+models?|context\s+windows?|stochastic\s+parrots?|(?:fancy\s+)?autocomplete|next[\s-]token|trained\s+on|training\s+(?:runs?|compute)|scaling\s+laws?)\b,no,yes,suggested,"Includes your 'quality of answers' (hallucinations, confidently wrong)"
+agi_existential_risk,agi|humans_vs_machines,AGI and superintelligence,\b(?:(?-i:AGI|ASI)|artificial\s+general\s+intelligence|superintelligen\w*|singularity|intelligence\s+explosion|recursive\s+self[\s-]improvement)\b,no,yes,suggested,Superintelligence moved here from Safety. AGI and ASI case-sensitive (adjusted gross income in tax talk is lower-case or spelled out)
+agi_existential_risk,agi|humans_vs_machines,existential risk,\b(?:existential\s+(?:risk|threat)|extinction|x-risk|p\(doom\))\b,no,yes,moved,From Safety and existential risk
+agi_existential_risk,agi|humans_vs_machines,alignment,\b(?:AI\s+alignment|alignment\s+(?:problem|research|team|tax)|misaligned|aligned\s+AI)\b,no,yes,moved,From Safety and existential risk
+agi_existential_risk,agi|humans_vs_machines,doom,\bdoom\w*,no,yes,moved,From Safety and existential risk; 'doomscrolling' is a false positive
+agi_existential_risk,agi|humans_vs_machines,takeover,\b(?:skynet|terminator|rogue\s+AI|kill\s+(?:us|everyone|humanity))\b,no,yes,moved,From Safety and existential risk
+agi_existential_risk,agi|humans_vs_machines,humanity and robots,\b(?:humanity|human\s+race|mankind|robots?|robotics|humanoids?|AI\s+safety|control\s+problem|pause\s+AI)\b,no,yes,suggested,
+ai_consciousness,ai_consciousness,AI consciousness,\b(?:conscious(?:ness)?|sentien\w*|sentient|self[\s-]aware\w*|anthropomorphi\w*|qualia|(?:has|have)\s+(?:feelings|emotions|a\s+mind)|(?:is|it'?s)\s+alive|AI\s+rights|moral\s+(?:status|patienthood)|model\s+welfare)\b,no,yes,yours,'self-conscious' and 'environmentally conscious' are false positives; 'soul' left out (common in art debates: 'no soul')
+national_politics,national_politics,Trump,\bTrump\w*,no,yes,kept,
+national_politics,national_politics,Biden and Harris,\b(?:Biden|Kamala|Harris)\b,no,yes,kept,
+national_politics,national_politics,other politicians,\b(?:Vance|Newsom|DeSantis|Sanders|AOC|Ocasio|Schumer|Pelosi|McConnell|Hochul|Youngkin|Shapiro)\b,no,yes,kept,
+national_politics,national_politics,Congress,\b(?:Congress\w*|Senate|senators?|lawmakers?|politicians?)\b,no,yes,kept,
+national_politics,national_politics,parties,\b(?:Democrats?|Republicans?|GOP|MAGA|Dems?|liberals?|conservatives?|left[\s-]?wing|right[\s-]?wing)\b,no,yes,changed,'Libs' dropped: in coding communities 'libs' means software libraries
+national_politics,national_politics,Musk and DOGE,\b(?:Musk|Elon|DOGE)\b,no,yes,kept,In AI communities many Musk mentions are about xAI and Grok
+national_politics,national_politics,election interference,\b(?:election|voter)\s+(?:interference|manipulation|fraud)\b,no,yes,moved,From Deepfakes and misinformation
+national_politics,national_politics,elections and government,\b(?:elections?|vot(?:e|es|ed|ing|ers?)|political\s+campaigns?|campaign\s+(?:ads?|trail)|presiden(?:t|ts|tial)|White\s+House|administration|governors?|midterms?|politics|political)\b,no,yes,suggested,'upvote' and 'downvote' don't match
+law_regulation,law_regulation,regulation,\b(?:regulat\w*|deregulat\w*)\b,no,yes,kept,
+law_regulation,law_regulation,legislation,\b(?:legislat\w*|bills?\s+(?:to|that|would)|executive\s+order|moratorium|preempt\w*)\b,no,yes,kept,
+law_regulation,law_regulation,courts and lawsuits,\b(?:lawsuits?|sued|sues|suing|court\s+(?:case|ruling|order)|judges?\s+(?:ruled|rules|blocked)|antitrust|class\s+action)\b,no,yes,kept,
+law_regulation,law_regulation,AI Act,\bAI\s+Act\b,no,yes,kept,
+law_regulation,law_regulation,bans,\b(?:ban(?:s|ned|ning)?\s+(?:on\s+)?(?:AI|ChatGPT|deepfakes?|data\s+cent(?:er|re)s?|chatbots?|generative|it)|(?:AI|chatbot|deepfake|state|federal)\s+bans?)\b,no,yes,changed,Bare 'ban' dropped: 'banned from r/...' is common on Reddit
+law_regulation,law_regulation,laws and legality,\b(?:laws?|illegal\w*|legally|legality|lawyers?|attorneys?|FTC|Supreme\s+Court)\b,no,yes,suggested,'Moore's law' is a false positive
+data_centers,data_centers,data centres,\bdata[\s-]?cent(?:er|re)s?\b,no,yes,kept,
+data_centers,data_centers,electricity,\b(?:electricity|electric\s+bills?|power\s+bills?|utility\s+(?:bills?|rates?))\b,no,yes,kept,
+data_centers,data_centers,energy and grid,\b(?:energy\s+(?:use|usage|consumption|demand|costs?|prices?|bills?|needs)|power\s+grid|electric(?:al)?\s+grid|the\s+grid|power\s+plants?|power\s+(?:use|usage|consumption|demand))\b,no,yes,kept,
+data_centers,data_centers,water,\b(?:water\s+(?:use|usage|consumption|supply|supplies|shortages?|bills?|rights|table)|(?:drinking|fresh|clean)\s+water|gallons\s+of\s+water|(?:uses?|using|consumes?|drinks?|wastes?)\s+(?:so\s+much\s+|a\s+lot\s+of\s+|more\s+)?water)\b,no,yes,kept,
+data_centers,data_centers,nuclear,\bnuclear\b,no,yes,kept,
+data_centers,data_centers,climate,\b(?:climate\s+change|climate\s+impact|carbon|emissions|environmental\s+(?:impact|cost|damage)|environment(?:al)?ly\s+(?:damaging|destructive))\b,no,yes,kept,
+data_centers,data_centers,siting and power,\b(?:hyperscale\w*|gigawatts?|megawatts?|ratepayers?|rezon\w*|zoning|substations?|transmission\s+lines?|Stargate)\b,no,yes,suggested,
+privacy_surveillance,privacy_surveillance,privacy,\bprivacy\b,no,yes,kept,
+privacy_surveillance,privacy_surveillance,surveillance,\b(?:surveillance|surveil\w*|Palantir|facial\s+recognition|spying|mass\s+tracking|location\s+tracking)\b,no,yes,kept,
+privacy_surveillance,privacy_surveillance,personal data,\b(?:personal\s+data|users?'?\s+data|data\s+privacy|data\s+collection|your\s+data)\b,no,yes,kept,
+privacy_surveillance,privacy_surveillance,data use and tracking,\b(?:GDPR|data\s+(?:breach|leak)\w*|biometric\w*|license\s+plate\s+readers?|Flock\s+(?:cameras?|Safety)|train(?:s|ing|ed)?\s+on\s+(?:our|your|my|users?'?)\s+(?:data|chats|conversations))\b,no,yes,suggested,
+health_medicine,health_medicine,doctors and patients,\b(?:doctors?|nurses?|patients|physicians?|clinicians?)\b,no,yes,kept,
+health_medicine,health_medicine,healthcare,\b(?:health\s*care|medical|medicine|diagnos\w*|hospitals?)\b,no,yes,kept,
+health_medicine,health_medicine,insurance,\b(?:health\s+insurance|insurers?|insurance\s+(?:companies|company|claims?|denials?))\b,no,yes,kept,
+health_medicine,health_medicine,self-diagnosis and discovery,\b(?:self[\s-]diagnos\w*|symptoms|WebMD|drug\s+discovery|AlphaFold|protein\s+folding|cancer|radiolog\w*|MRIs?|X[\s-]rays?|FDA|clinical\s+trials?)\b,no,yes,yours,
+disability_accessibility,disability_accessibility,"AI for accessibility, disability",\b(?:disab\w*|accessib\w*|ableis\w*|ADHD|autis\w*|dyslexi\w*|neurodivergen\w*|chronic(?:ally)?\s+ill\w*|screen\s+readers?|wheelchair\w*|(?:blind|deaf)\s+(?:people|users?|person)|visually\s+impaired|hard\s+of\s+hearing)\b,no,yes,yours,"Moved from Health and medicine: separate topic in the codebook. 'accessible' also matches 'AI makes art accessible', which is part of the accessibility debate"
+military_security,military_security,military,\b(?:military|Pentagon|Department\s+of\s+(?:Defense|War)|DoD|armed\s+forces)\b,no,yes,kept,
+military_security,military_security,weapons and war,\b(?:weapons?|drones?|warfare|arms\s+race|wars?\s+(?:in|on|with|against)\s+(?:Ukraine|Russia|Iran|Israel|Gaza|China|Taiwan|Venezuela|terror))\b,no,yes,kept,
+military_security,military_security,China,\b(?:China|Chinese|CCP|Beijing)\b,no,yes,kept,
+military_security,military_security,national security,\bnational\s+security\b,no,yes,kept,
+military_security,military_security,cybersecurity,\b(?:cyber\w*|hackers?|hacking|malware|ransomware|zero[\s-]days?|espionage)\b,no,yes,yours,'exploit' left out (exploiting workers)
+military_security,military_security,AI weapons and geopolitics,\b(?:autonomous\s+weapons?|killer\s+robots?|defen[cs]e\s+(?:contractors?|industry|tech)|Anduril|export\s+controls?|chip\s+(?:bans?|exports?|smuggling)|Taiwan|Russia\w*|Iran\w*|Israel\w*|Gaza|Ukrain\w*)\b,no,yes,yours,Includes your AI drones (drones are already under 'weapons and war')
+pro_anti_debate,pro_anti_debate,pro- and anti-AI,\b(?:antis|anti[\s-]?AI(?:\s+(?:people|crowd|folks|mob))?|pro[\s-]?AI|AI\s+(?:haters?|defenders?|supporters?|critics?|evangelists?)|luddites?|neo[\s-]?luddites?|aiwars|r/antiai|r/aiwars|r/defendingaiart)\b,no,yes,suggested,"'anti-AI' alone is also an AI filter term (antiai), so check the share it contributes"
+anti_ai_slurs,clanker_slurs|flag:anti_ai_insult,AI slurs,\b(?:clankers?|AI\s+bros?|aibros?|prompt(?:ers|\s+monkeys?)|prompter)\b,no,yes,changed,"Own keyword category (was 'clanker(s)' under Slop, not included). Compare with the LLM's anti_ai_insult flag (use of a slur) and its clanker_slurs topic (discussion of slurs). 'tech bros' stays under economy (not AI-specific)"
