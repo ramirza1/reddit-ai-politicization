@@ -695,8 +695,13 @@ def test_sample_allocation() -> None:
     assert info["population"]["bot_texts_dropped"] == 3 and info["population"]["short_dropped"] == 3, info["population"]         # one per file
     for f in (tmp / "outputs" / "sampling").iterdir():
         assert "jobsc1" not in f.read_text() and "AI note" not in f.read_text()           # no ids or text
+    make("mentalhealth", "comments", {"2025-03": 50})
+    run("scripts/17_sample_allocation.py", "--config", cfg, "--set", "all")             # every included subreddit
+    a2 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
+    assert set(a2.subreddit) == {"jobs", "antiai"}, set(a2.subreddit)                    # mental health left out
+    assert json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())["set"] == "all"
     print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
-          "margins, no ids or text)")
+          "margins, no ids or text, --set all)")
 
 
 if __name__ == "__main__":

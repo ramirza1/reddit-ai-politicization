@@ -3,6 +3,7 @@
     python scripts/17_sample_allocation.py                              # study set + r/accelerate, caps 400 and 1,000
     python scripts/17_sample_allocation.py --take-all 1000              # take whole every cell up to the cap
     python scripts/17_sample_allocation.py --subreddits antiai jobs     # small test first
+    python scripts/17_sample_allocation.py --set all                    # every included subreddit (150)
 
 Counts only: it streams the AI working set (05_ai_texts.py) in chunks, reading the month, the AI flag and the word
 count of each text (computed in C++, the text is never held), so it takes a minute or two and little memory.
@@ -10,7 +11,9 @@ The population follows 09_topics.py's rules as closely as counting allows: AI-ma
 Nov 2021 to Oct 2026, bot and template texts left out (01b's list and the bot-text pattern), at least --min-words
 words (09's default, 20; counted on the raw text, so a little more generous than 09's count after cleaning).
 Exact duplicates are not removed (09 drops them), so N runs slightly above 09's. Default subreddits: 09's study set
-plus the forums of the networks paper (r/accelerate is not in the study set).
+plus the forums of the networks paper (r/accelerate is not in the study set). --set all: every subreddit with
+include = yes in config/subreddits.csv, except --exclude (default r/mentalhealth, whose rules ban AI talk, as on
+the dashboard).
 
 Cells: subreddit x period x kind (posts and comments apart). Periods are 09's years: the year before ChatGPT
 (Nov 2021-Nov 2022), Dec 2022-2023, 2024, 2025, 2026 (Jan-Oct). The --quarter-forums (default r/antiai,
@@ -113,7 +116,9 @@ def margin(N: int, n: int) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subreddits", nargs="+", help="default: 09's study set plus the --quarter-forums")
-    ap.add_argument("--set", default="study", help="09's subreddit set when --subreddits is not given")
+    ap.add_argument("--set", default="study",
+                    help="when --subreddits is not given: 'all' (every included subreddit) or a 09 set (study, memo12)")
+    ap.add_argument("--exclude", nargs="*", default=["mentalhealth"], help="left out with --set all")
     ap.add_argument("--quarter-forums", nargs="*", default=["antiai", "accelerate", "technology"],
                     help="cut by quarter instead of year (none: every subreddit by year)")
     ap.add_argument("--caps", nargs="+", type=int, default=[400, 1000], help="items per cell at most, one scenario each")
@@ -127,17 +132,18 @@ def main() -> None:
     cfg = load_paths(args.config)
     m09 = importlib.import_module("09_topics")
     qf = {norm_sub(f) for f in (args.quarter_forums or [])}
-    wanted = args.subreddits or (m09.SUB_SETS[args.set] + [f for f in (args.quarter_forums or [])])
-    seen, names = set(), []
-    for w in wanted:
-        if norm_sub(w) not in seen:
-            seen.add(norm_sub(w))
-            names.append(w)
-    rows = load_subreddits(only=names)
-    missing = sorted(seen - {norm_sub(r["subreddit"]) for r in rows})
-    if missing:
-        print(f"Not in config/subreddits.csv (skipped): {', '.join(missing)}")
-
+    if not args.subreddits and args.set == "all":
+        ex = {norm_sub(x) for x in (args.exclude or [])}
+        rows = [r for r in load_subreddits() if norm_sub(r["subreddit"]) not in ex]
+    else:
+        wanted = args.subreddits or (m09.SUB_SETS[args.set] + [f for f in (args.quarter_forums or [])])
+        seen, names = set(), []
+        for w in wanted:
+            if norm_sub(w) not in seen:
+                seen.add(norm_sub(w))
+                names.append(w)
+        rows = load_subreddits(only=names)
+    print(f"{len(rows)} subreddits")
     texts = cfg["work_root"] / "ai_texts"
     bots = load_bot_ids(cfg["work_root"])
     bot_ids = pa.array(sorted(bots), type=pa.string()) if bots else None
@@ -204,7 +210,7 @@ def main() -> None:
     cells.to_csv(out / "allocation.csv", index=False)
     summ.to_csv(out / "allocation_summary.csv", index=False)
     (out / "run_info.json").write_text(json.dumps({
-        "started": started.isoformat(timespec="seconds"), "command": sys.argv, "subreddits": [r["subreddit"] for r in rows],
+        "started": started.isoformat(timespec="seconds"), "command": sys.argv, "set": args.set, "subreddits": [r["subreddit"] for r in rows],
         "quarter_forums": sorted(qf), "caps": args.caps, "take_all": args.take_all, "min_words": args.min_words,
         "pool_kinds": args.pool_kinds, "periods": m09.PERIOD_SETS["years"], "population": stats,
         "small_cell": SMALL_CELL, "tokens_per_word": TOKENS_PER_WORD}, indent=2, default=str))
