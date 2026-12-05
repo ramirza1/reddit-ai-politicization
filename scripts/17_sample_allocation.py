@@ -1,4 +1,4 @@
-"""How many AI-matched posts and comments to send for LLM classification, cell by cell (Paper 1, Analyses 2-3).
+"""How many posts and comments about AI to send for LLM classification, cell by cell (Paper 1, Analyses 2-3).
 
     python scripts/17_sample_allocation.py                              # two tiers (default), caps 400 and 1,000
     python scripts/17_sample_allocation.py --quarter-forums             # focal tier by year for every subreddit
@@ -17,11 +17,13 @@ Two tiers (--design two-tier, decided 4 Dec):
 
 Counts only: it streams the AI working set (05_ai_texts.py) in chunks, reading the month, the AI flag and the word
 count of each text (computed in C++, the text is never held), so it takes a minute or two and little memory.
-The population follows 09_topics.py's rules as closely as counting allows: AI-matched posts and comments,
-Nov 2021 to Oct 2026, bot and template texts left out (01b's list and the bot-text pattern), at least --min-words
+The population follows 09_topics.py's rules as closely as counting allows: --scope whole (default) counts every post
+and comment of the AI communities that 05_ai_texts.py extracted whole (--whole-communities) and the keyword matches
+everywhere else; --scope keywords counts keyword matches only (--keyword-only names AI communities to keep at their
+matches). Nov 2021 to Oct 2026, bot and template texts left out (01b's list and the bot-text pattern), at least --min-words
 words (09's default, 20; counted on the raw text, so a little more generous than 09's count after cleaning).
 Exact duplicates are not removed (09 drops them), so N runs slightly above 09's. Default subreddits: 09's study set
-plus the forums of the networks paper (r/accelerate is not in the study set). --set all: every subreddit with
+(which includes r/accelerate) plus the forums of the networks paper. --set all: every subreddit with
 include = yes in config/subreddits.csv, except --exclude (default r/mentalhealth, whose rules ban AI talk, as on
 the dashboard).
 
@@ -64,7 +66,7 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BOT_TEXT_RE, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub  # noqa: E402
+from common import BOT_TEXT_RE, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub, text_scope  # noqa: E402
 
 TOKENS_PER_WORD = 1.33          # rough, English text; only for pricing
 SMALL_CELL = 100                # flagged: too few items to say much about that cell on its own
@@ -76,15 +78,20 @@ def quarter_of(month: pd.Series) -> pd.Series:
     return y + "Q" + q.astype(str)
 
 
-def count_file(path: Path, bot_ids: pa.Array | None, min_words: int, stats: dict) -> pd.DataFrame:
-    """Month and word count of each eligible AI-matched item in one working-set file, read in chunks."""
+def count_file(path: Path, bot_ids: pa.Array | None, min_words: int, stats: dict, whole: bool = False) -> pd.DataFrame:
+    """Month and word count of each eligible item in one working-set file (keyword matches, or every item when
+    whole), read in chunks."""
     pf = pq.ParquetFile(path)
     cols = [c for c in ("id", "month", "ai", "text") if c in pf.schema_arrow.names]
     out = []
     for b in pf.iter_batches(columns=cols, batch_size=200_000):
         t = pa.Table.from_batches([b])
-        t = t.filter(pc.fill_null(t["ai"], False))
-        stats["ai_matches"] += len(t)
+        ai = pc.fill_null(t["ai"], False)
+        stats["ai_matches"] += pc.sum(ai).as_py() or 0
+        if not whole:
+            t = t.filter(ai)
+        else:
+            stats["not_matched_counted"] += len(t) - (pc.sum(ai).as_py() or 0)
         if bot_ids is not None and len(t):
             t = t.filter(pc.invert(pc.is_in(t["id"], value_set=bot_ids)))
         if "text" in t.column_names and len(t):
@@ -168,6 +175,9 @@ def main() -> None:
     ap.add_argument("--min-words", type=int, default=20, help="as 09_topics.py (0 keeps short comments)")
     ap.add_argument("--pool-kinds", action="store_true", help="focal tier (or --design subreddit): posts and "
                                                               "comments in one cell")
+    ap.add_argument("--scope", choices=["whole", "keywords"], default="whole",
+                    help="whole: every post and comment of the AI communities extracted whole by 05; keywords: matches only")
+    ap.add_argument("--keyword-only", nargs="*", default=[], help="AI communities kept at keyword matches (as in 09)")
     ap.add_argument("--config")
     args = ap.parse_args()
 
@@ -198,20 +208,25 @@ def main() -> None:
     texts = cfg["work_root"] / "ai_texts"
     bots = load_bot_ids(cfg["work_root"])
     bot_ids = pa.array(sorted(bots), type=pa.string()) if bots else None
-    stats = {"ai_matches": 0, "bot_texts_dropped": 0, "short_dropped": 0}
+    stats = {"ai_matches": 0, "not_matched_counted": 0, "bot_texts_dropped": 0, "short_dropped": 0}
+    kw_only = {norm_sub(x) for x in args.keyword_only}
+    scopes = {}
     frames = []
     for row in tqdm(rows, desc="Counting", unit="subreddit"):
         s_ = norm_sub(row["subreddit"])
+        scopes[row["subreddit"]] = text_scope(texts, row, args.scope, kw_only)
         for kind in ("submissions", "comments"):
             f = texts / f"{s_}_{kind}.parquet"
             if not f.exists():
                 tqdm.write(f"  r/{row['subreddit']} {kind}: no AI working set (run 05_ai_texts.py); skipping")
                 continue
-            x = count_file(f, bot_ids, args.min_words, stats)
+            x = count_file(f, bot_ids, args.min_words, stats, scopes[row["subreddit"]] == "whole")
             x["subreddit"], x["category"], x["kind"] = row["subreddit"], row.get("category", ""), kind
             frames.append(x)
     if not frames:
         raise SystemExit("No texts found. Run 05_ai_texts.py first.")
+    wh = sorted(k for k, v in scopes.items() if v == "whole")
+    print(f"Whole community: {', '.join('r/' + x for x in wh) if wh else 'none'}; keyword matches: the rest")
     df = pd.concat(frames, ignore_index=True)
     df["month"] = df["month"].astype(str)
     df["period"] = period_of(df["month"], m09.PERIOD_SETS["years"])
@@ -281,7 +296,8 @@ def main() -> None:
         "subreddits_counted": [r["subreddit"] for r in rows], "focal": sorted(focal), "quarter_forums": sorted(qf),
         "caps": args.caps, "category_cap": args.category_cap, "category_split_kinds": args.category_split_kinds,
         "take_all": args.take_all, "min_words": args.min_words, "pool_kinds": args.pool_kinds,
-        "periods": m09.PERIOD_SETS["years"], "population": stats, "small_cell": SMALL_CELL,
+        "periods": m09.PERIOD_SETS["years"], "scope": args.scope, "keyword_only": sorted(kw_only),
+        "whole_communities": sorted(k for k, v in scopes.items() if v == "whole"), "population": stats, "small_cell": SMALL_CELL,
         "tokens_per_word": TOKENS_PER_WORD}, indent=2, default=str))
 
     print(f"\n{len(cells):,} cells; {int(df.shape[0]):,} items counted")

@@ -1,4 +1,4 @@
-"""Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
+"""Topics in the AI talk: embedding-based topic discovery on posts and comments about AI.
 
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
     python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 17 study subreddits, pooled
@@ -8,6 +8,8 @@
     python scripts/09_topics.py --subset no_issue           # only AI talk that mentions no dictionary issue
     python scripts/09_topics.py --k-pooled 12 --k-sub 8     # rerun with chosen k (embeddings are cached)
     python scripts/09_topics.py --periods years             # topics by year: cells and shares per calendar year
+    python scripts/09_topics.py --scope keywords            # keyword matches only, in AI communities too (sensitivity)
+    python scripts/09_topics.py --keyword-only accelerate   # r/accelerate back to its keyword matches
 
 Discovery step of a discover-then-measure design (Egami et al. 2022): the topics found here become
 a draft codebook (codebook_draft.csv) for the classifier that measures them later, on the other half
@@ -15,10 +17,14 @@ of the texts. Every text is put in one half or the other by a hash of its id; th
 reads the discovery half, so the measurement half stays untouched.
 
 Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 5000 map_the_field.py):
-  1. Texts: AI-matched posts (title + body) and comments from the AI working set (05_ai_texts.py),
-     Nov 2021 to Oct 2026. Quoted lines, links and markup removed; at least --min-words words; exact
-     duplicates (copypasta, bots) dropped. Each text is flagged has_issue (any issue in
-     config/issues.csv) and general_only (matched only general AI terms such as "AI").
+  1. Texts: posts (title + body) and comments from the AI working set (05_ai_texts.py), Nov 2021 to
+     Oct 2026. --scope whole (default): every post and comment of the AI communities (category
+     "AI communities", where 05 was run with --whole-communities) and the keyword matches of every
+     other subreddit; --scope keywords: keyword matches everywhere. Quoted lines, links and markup
+     removed; at least --min-words words; exact duplicates (copypasta, bots) dropped. Each text is
+     flagged ai (keyword match), has_issue (any issue in config/issues.csv) and general_only (matched
+     only general AI terms such as "AI"). Read in batches, with only the drawn texts' text held, so
+     millions of texts fit in memory.
   2. Samples, drawn at random within each subreddit x period cell (--periods phases: before ChatGPT,
      Dec 2022-2024, 2025, Jan-Oct 2026; --periods years: before ChatGPT, Dec 2022-2023, 2024, 2025, 2026):
        per subreddit: up to --per-cell texts per period, one model per subreddit;
@@ -32,7 +38,7 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
      words), topic diversity and stability across seeds; HDBSCAN as a check (it may leave texts
      unassigned, k-means never does).
   6. Labels: class-based TF-IDF (c-TF-IDF; see ctfidf() below). The word "AI" is a stopword, since
-     every text matched an AI term; product and company names (ChatGPT, OpenAI, ...) are kept.
+     every text is about AI; product and company names (ChatGPT, OpenAI, ...) are kept.
 
 Output, one folder per run (never overwritten): <work_root>/topics/runs/<id>/ and latest/, copied to
 <repo>/outputs/topics/ (OneDrive, outside Git) except doc_topics.parquet, which stays on the laptop:
@@ -71,10 +77,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
-from common import BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_paths, load_subreddits, match, norm_sub
+from common import (BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_paths, load_subreddits, match,
+                    norm_sub, text_scope)
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -215,44 +223,95 @@ def half(ids: pd.Series) -> np.ndarray:
     return np.array([int(hashlib.md5(i.encode()).hexdigest()[:8], 16) % 2 for i in ids], dtype=np.int8)
 
 
-def load_texts(texts_dir: Path, subs: list[dict], min_words: int) -> tuple[pd.DataFrame, dict]:
+def _texts(f: Path, cols: list[str], size: int = 200_000):
+    pf = pq.ParquetFile(f)
+    for b in pf.iter_batches(columns=[c for c in cols if c in pf.schema_arrow.names], batch_size=size):
+        yield pa.Table.from_batches([b])
+
+
+def load_texts(texts_dir: Path, subs: list[dict], min_words: int, scope: str = "whole",
+               keyword_only: set[str] | frozenset = frozenset()) -> tuple[pd.DataFrame, dict]:
+    """One row per eligible text, without the text itself (memory stays small for millions of texts).
+
+    Read in batches: the subreddit's scope (whole AI community, or keyword matches), the window, bot texts out,
+    at least min_words words after cleaning, exact duplicates out (by a hash of the cleaned text). The cleaned text
+    of the texts drawn is read again afterwards by add_clean()."""
     d = load_dictionary()
     kind_of = {t.term: t.kind for t in d.alone + d.context_terms + d.separate}
     issues_re = "|".join(f"(?:{p})" for p in _issues.load_issues(CONFIG / "issues.csv").values())
-    frames, stats = [], {}
+    bot_ids = load_bot_ids(texts_dir.parent)
+    bot_arr = pa.array(sorted(bot_ids), type=pa.string()) if bot_ids else None
+    lo, hi = PERIODS[0][1], PERIODS[-1][2]
+    frames, scopes = [], {}
+    stats = dict(texts_read=0, ai_matches=0, not_matched_kept=0, outside_window=0, bot_boilerplate_dropped=0,
+                 too_short=0)
     for row in tqdm(subs, desc="Loading texts", unit="subreddit"):
         sub, s = row["subreddit"], norm_sub(row["subreddit"])
+        sc = text_scope(texts_dir, row, scope, set(keyword_only))
+        scopes[sub] = sc
         for kind in ("submissions", "comments"):
             f = texts_dir / f"{s}_{kind}.parquet"
             if not f.exists():
                 tqdm.write(f"  r/{sub} {kind}: no AI working set (run 05_ai_texts.py); skipping")
                 continue
-            t = pq.read_table(f, columns=["id", "month", "ai", "terms", "text"])
-            t = t.filter(t["ai"])
-            has_issue = match(t["text"].combine_chunks(), issues_re)
-            df = t.to_pandas()
-            df["has_issue"] = has_issue
-            df["subreddit"], df["category"], df["kind"] = sub, row.get("category", ""), kind
-            frames.append(df)
+            for t in _texts(f, ["id", "month", "ai", "terms", "text"]):
+                ai = pc.fill_null(t["ai"], False)
+                if sc == "keywords":
+                    t = t.filter(ai)
+                    ai = pc.fill_null(t["ai"], False)
+                stats["texts_read"] += len(t)
+                stats["ai_matches"] += pc.sum(ai).as_py() or 0
+                inw = pc.and_(pc.greater_equal(t["month"], lo), pc.less_equal(t["month"], hi))
+                n0 = len(t); t = t.filter(inw); stats["outside_window"] += n0 - len(t)
+                bot = pc.fill_null(pc.match_substring_regex(t["text"], BOT_RE.pattern), False)
+                if bot_arr is not None:
+                    bot = pc.or_(bot, pc.is_in(t["id"], value_set=bot_arr))
+                n0 = len(t); t = t.filter(pc.invert(bot)); stats["bot_boilerplate_dropped"] += n0 - len(t)
+                # cleaning only shortens a text, so texts already too short before it are dropped unread
+                raw_words = pc.fill_null(pc.list_value_length(pc.utf8_split_whitespace(t["text"])), 0)
+                n0 = len(t); t = t.filter(pc.greater_equal(raw_words, min_words))
+                if len(t) == 0:
+                    stats["too_short"] += n0
+                    continue
+                has_issue = match(t["text"].combine_chunks(), issues_re)
+                df = t.select(["id", "month", "ai", "terms"]).to_pandas()
+                cl = pd.Series([clean(x) for x in t["text"].to_pylist()], index=df.index)
+                df["words"] = cl.str.split().str.len()
+                df["h"] = pd.util.hash_pandas_object(cl, index=False).to_numpy()
+                df["has_issue"] = has_issue
+                keep = df["words"] >= min_words
+                stats["too_short"] += n0 - int(keep.sum())
+                df = df[keep]
+                df["general_only"] = df["terms"].fillna("").map(
+                    lambda x: bool(x) and all(kind_of.get(y, "") in ("general", "infrastructure") for y in x.split("|")))
+                df["subreddit"], df["category"], df["kind"] = sub, row.get("category", ""), kind
+                df["ai"] = df["ai"].fillna(False).astype(bool)
+                stats["not_matched_kept"] += int((~df["ai"]).sum())
+                frames.append(df.drop(columns=["terms"]))
     if not frames:
         raise SystemExit("No texts found. Run 05_ai_texts.py first.")
     df = pd.concat(frames, ignore_index=True)
-    n0 = len(df)
+    for c in ("subreddit", "category", "kind"):
+        df[c] = df[c].astype("category")
     df["period"] = period_of(df["month"])
-    df = df[df["period"].notna()].copy()
-    df["general_only"] = df["terms"].fillna("").map(
-        lambda s: bool(s) and all(kind_of.get(x, "") in ("general", "infrastructure") for x in s.split("|")))
-    bot = df["text"].fillna("").str.contains(BOT_RE) | df["id"].isin(load_bot_ids(texts_dir.parent))
-    df = df[~bot].copy()
-    df["clean"] = df["text"].map(clean)
-    df["words"] = df["clean"].str.split().str.len()
-    df = df[df["words"] >= min_words]
     n1 = len(df)
-    df = df.drop_duplicates("clean")
-    stats.update(ai_matches=n0, bot_boilerplate_dropped=int(bot.sum()), in_period_and_long_enough=n1,
-                 after_dedup=len(df))
+    df = df.drop_duplicates("h").drop(columns="h")
+    stats.update(in_period_and_long_enough=n1, after_dedup=len(df), scope_by_subreddit=scopes)
     df["half"] = half(df["id"])
-    return df.drop(columns=["text", "terms", "ai"]).reset_index(drop=True), stats
+    return df.reset_index(drop=True), stats
+
+
+def add_clean(texts_dir: Path, sample: pd.DataFrame) -> pd.DataFrame:
+    """The cleaned text of the texts drawn (read again from the working set, only those ids)."""
+    got = []
+    for (sub, kind), g in sample.groupby(["subreddit", "kind"], observed=True):
+        ids = pa.array(g["id"].tolist(), type=pa.string())
+        for t in _texts(texts_dir / f"{norm_sub(sub)}_{kind}.parquet", ["id", "text"]):
+            t = t.filter(pc.is_in(t["id"], value_set=ids))
+            if len(t):
+                got.append(pd.DataFrame({"id": t["id"].to_pylist(), "clean": [clean(x) for x in t["text"].to_pylist()]}))
+    cl = pd.concat(got).drop_duplicates("id") if got else pd.DataFrame({"id": [], "clean": []})
+    return sample.merge(cl, on="id", how="left")
 
 
 def draw_samples(df: pd.DataFrame, per_cell: int, balanced: int, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -684,6 +743,12 @@ def main() -> None:
     ap.add_argument("--set", choices=list(SUB_SETS), default="study",
                     help="study: the 17 study subreddits (default); memo12: the 12 of the November runs")
     ap.add_argument("--mode", choices=["both", "pooled", "per-subreddit"], default="both")
+    ap.add_argument("--scope", choices=["whole", "keywords"], default="whole",
+                    help="whole: every post and comment of the AI communities (where 05 extracted them whole), keyword "
+                         "matches elsewhere; keywords: keyword matches everywhere (the November runs)")
+    ap.add_argument("--keyword-only", nargs="*", default=[],
+                    help="AI communities to keep at keyword matches under --scope whole (e.g. accelerate if its "
+                         "science and space talk swamps it)")
     ap.add_argument("--subset", choices=["all", "no_issue", "general_only"], default="all",
                     help="no_issue: only AI matches mentioning no issue; general_only: only those matching general AI terms")
     ap.add_argument("--per-cell", type=int, default=2000, help="per-subreddit models: texts per subreddit x period")
@@ -734,6 +799,10 @@ def main() -> None:
         label += f"_{args.subset}"
     if args.periods != "phases" and not args.label:
         label += f"_{args.periods}"
+    if args.scope == "keywords" and not args.label:
+        label += "_keywords"
+    elif args.keyword_only and not args.label:
+        label += "_kw_" + "_".join(norm_sub(x) for x in args.keyword_only)
 
     started = datetime.now()
     cfg = load_paths(args.config)
@@ -741,21 +810,31 @@ def main() -> None:
     args.subreddits = args.subreddits or SUB_SETS[args.set]
     subs = load_subreddits(only=args.subreddits)
     print(f"Loading AI texts for {len(subs)} subreddits ...")
-    df, stats = load_texts(work / "ai_texts", subs, args.min_words)
+    df, stats = load_texts(work / "ai_texts", subs, args.min_words, args.scope, {norm_sub(x) for x in args.keyword_only})
+    whole = [k for k, v in stats["scope_by_subreddit"].items() if v == "whole"]
+    print(f"  whole community: {', '.join('r/' + x for x in whole) if whole else 'none'}; keyword matches: the rest"
+          + ("" if whole or args.scope == "keywords" else
+             " (run 05_ai_texts.py --whole-communities for the AI communities' whole content)"))
     if args.subset == "no_issue":
         df = df[~df["has_issue"]]
     elif args.subset == "general_only":
         df = df[df["general_only"]]
     per_sub, pooled = draw_samples(df, args.per_cell, args.balanced, args.seed)
+    for d_ in (per_sub, pooled):
+        for c in ("subreddit", "category", "kind"):
+            d_[c] = d_[c].astype(str)
     stats.update(subset=args.subset, after_subset=len(df), discovery_half=int((df["half"] == 0).sum()),
                  per_subreddit_sample=len(per_sub), pooled_sample=len(pooled))
     cells = per_sub.groupby(["subreddit", "period"]).size().unstack(fill_value=0)
-    print(f"  {stats['ai_matches']:,} AI matches; {stats['after_dedup']:,} long enough and unique; "
+    print(f"  {stats['texts_read']:,} texts read ({stats['ai_matches']:,} keyword matches); "
+          f"{stats['after_dedup']:,} long enough and unique; "
           f"{len(df):,} in subset '{args.subset}'; discovery half {stats['discovery_half']:,}")
     print("  texts per subreddit and period (per-subreddit samples):")
     print(cells.reindex(columns=[p for p, _, _ in PERIODS], fill_value=0).to_string())
 
-    union = pd.concat([per_sub, pooled]).drop_duplicates("id")
+    union = add_clean(work / "ai_texts", pd.concat([per_sub, pooled]).drop_duplicates("id"))
+    per_sub = per_sub.merge(union[["id", "clean"]], on="id", how="left")
+    pooled = pooled.merge(union[["id", "clean"]], on="id", how="left")
     vecs = embed(union, args.model, work / "topics" / "embeddings", args.batch, args.max_len)
     vec_of = dict(zip(union["id"], range(len(union))))
 
@@ -790,7 +869,7 @@ def main() -> None:
         pd.DataFrame([c for c in checks if c]).to_csv(run_dir / "hdbscan_check.csv", index=False)
     docs = pd.concat(assigned)
     topic_cols = sorted([c for c in docs.columns if c.startswith("topic_k")], key=lambda c: int(c[7:]))
-    docs[["model", "id", "subreddit", "category", "kind", "month", "period", "has_issue", "general_only", "words",
+    docs[["model", "id", "subreddit", "category", "kind", "month", "period", "ai", "has_issue", "general_only", "words",
           "topic", *topic_cols, "x", "y"]].to_parquet(run_dir / "doc_topics.parquet", index=False)
     (run_dir / "run_info.json").write_text(json.dumps({
         "run_id": run_dir.name, "label": label, "started": started.isoformat(timespec="seconds"),
