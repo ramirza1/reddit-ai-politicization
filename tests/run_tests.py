@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -644,8 +645,63 @@ def test_feed_and_emotion() -> None:
     print("16 broker emotion: ok (groups from residuals, entry change, own expression, replies, no IDs or text)")
 
 
+def test_sample_allocation() -> None:
+    """17: cell sizes known in advance; the allocation rule for two caps; quarters for the forums; no ids out."""
+    tmp = Path(tempfile.mkdtemp())
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
+    (tmp / "work" / "ai_texts").mkdir(parents=True)
+    words = "data center jobs artists chatgpt layoffs copyright grid workers prompt code email theft".split()
+    rng = np.random.default_rng(5)
+
+    def make(sub, kind, per_month):
+        rows, k = [], 0
+        for month, n in per_month.items():
+            for _ in range(n):
+                txt = " ".join(rng.choice(words, size=24)) + f" AI note {sub} {kind} {k}"    # unique, 25+ words
+                rows.append(dict(id=f"{sub}{kind[0]}{k}", subreddit=sub, kind=kind, month=month, created_utc=0,
+                                 score=1, link_id=None, parent_id=None, num_comments=None, ai=True,
+                                 data_centre=False, in_ai_thread=True, terms="AI", text=txt))
+                k += 1
+        rows.append(dict(rows[-1], id=f"{sub}{kind[0]}bot", text="I am a bot, this action was performed automatically"))
+        rows.append(dict(rows[-1], id=f"{sub}{kind[0]}short", text="AI ok"))
+        pd.DataFrame(rows).to_parquet(tmp / "work" / "ai_texts" / f"{sub}_{kind}.parquet", index=False)
+
+    make("jobs", "comments", {"2025-03": 3000, "2026-02": 150})        # big 2025 cell, small 2026 cell
+    make("jobs", "submissions", {"2025-05": 600})                      # mid-sized cell
+    make("antiai", "comments", {"2026-01": 1200, "2026-08": 90})       # a quarter forum: 2026Q1 and 2026Q3
+    out = run("scripts/17_sample_allocation.py", "--config", cfg, "--subreddits", "jobs", "antiai",
+              "--quarter-forums", "antiai")
+    a = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
+    c = a.set_index(["subreddit", "kind", "cell"])
+    assert c.loc[("jobs", "comments", "2025"), "N"] == 3000 and c.loc[("jobs", "comments", "2026 (Jan-Oct)"), "N"] == 150
+    sys.path.insert(0, str(REPO / "scripts"))
+    m17 = importlib.import_module("17_sample_allocation")
+    assert m17.items_for(150, 400, 200) == 150 and m17.items_for(3000, 400, 200) == 354    # 400*3000/3399
+    assert m17.items_for(300, 400, 200) == 200 and m17.items_for(600, 400, 200) == 241     # floor, then FPC
+    assert m17.items_for(3000, 1000, 200) == 751 and m17.items_for(5000, 400, 1000) == 400  # T = min(take-all, cap)
+    assert c.loc[("jobs", "comments", "2025"), "n_cap400"] == 354 and c.loc[("jobs", "comments", "2025"), "n_cap1000"] == 751
+    assert c.loc[("jobs", "comments", "2026 (Jan-Oct)"), "whole_cap400"]                 # small cell taken whole
+    assert c.loc[("jobs", "comments", "2026 (Jan-Oct)"), "moe_cap400"] == 0
+    assert c.loc[("jobs", "posts", "2025"), "n_cap400"] == 241
+    assert c.loc[("antiai", "comments", "2026Q1"), "cell_unit"] == "quarter"
+    assert c.loc[("antiai", "comments", "2026Q3"), "small_cell"]
+    w = c.loc[("jobs", "comments", "2025")]
+    assert abs(w.weight_cap400 - 3000 / 354) < 1e-3 and 0.04 < w.moe_cap400 < 0.05, w
+    sm = pd.read_csv(tmp / "outputs" / "sampling" / "allocation_summary.csv")
+    tot = sm[(sm.cap == 400) & (sm.subreddit == "(all)")].iloc[0]
+    assert tot.N == 3000 + 150 + 600 + 1200 + 90 and tot.n == 354 + 150 + 241 + math.ceil(400 * 1200 / 1599) + 90, tot
+    info = json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())
+    assert info["population"]["bot_boilerplate_dropped"] == 3, info["population"]         # one per file
+    for f in (tmp / "outputs" / "sampling").iterdir():
+        assert "jobsc1" not in f.read_text() and "AI note" not in f.read_text()           # no ids or text
+    print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
+          "margins, no ids or text)")
+
+
 if __name__ == "__main__":
     main()
     test_networks()
     test_feed_and_emotion()
+    test_sample_allocation()
     print("\nAll tests passed.")
