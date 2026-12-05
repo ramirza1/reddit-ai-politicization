@@ -48,7 +48,10 @@ def norm_sub(name: str) -> str:
 
 
 def load_subreddits(path: Path | None = None, only: list[str] | None = None) -> list[dict]:
-    rows = [r for r in read_csv_rows(path or CONFIG / "subreddits.csv") if r.get("include", "").lower() == "yes"]
+    # REDDIT_AI_SUBREDDITS_CSV: another list (the tests use a copy whose fixtures predate some series starts)
+    import os
+    path = path or Path(os.environ.get("REDDIT_AI_SUBREDDITS_CSV") or CONFIG / "subreddits.csv")
+    rows = [r for r in read_csv_rows(path) if r.get("include", "").lower() == "yes"]
     if only:
         want = {norm_sub(s) for s in only}
         rows = [r for r in rows if norm_sub(r["subreddit"]) in want]
@@ -215,6 +218,13 @@ def load_bot_ids(work_root: Path) -> set[str]:
 # be extracted (05_ai_texts.py --whole-communities); elsewhere only the keyword matches are. The `ai` flag is kept
 # on every text, so the keyword-matched subset can always be taken again.
 WHOLE_CATEGORY = "AI communities"
+
+
+def series_start(row: dict) -> str:
+    """First month (YYYY-MM) of a subreddit's series, from config/subreddits.csv, or "" for the whole window.
+    01 and 02 leave earlier months out when they build; 09 and 17 also drop them from the working set, in case
+    it was built before the start was set."""
+    return (row.get("series_start") or "").strip()
 
 
 def whole_extracted(texts_dir: Path, sub: str) -> bool:

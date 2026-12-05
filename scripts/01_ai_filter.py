@@ -295,6 +295,8 @@ def process_subreddit(row: dict, d, derived: Path, out: Path, years: set[int] | 
         if writer is not None:
             writer.close()
             tmp.replace(dest)
+        elif dest.exists():          # nothing kept this time (e.g. all before a new series start): no stale flags
+            dest.unlink()
 
     # monthly table for this subreddit
     if counts:
@@ -440,6 +442,9 @@ def main() -> None:
                 print(f"  built with filter version {info.get('filter_version', 1)}, now {FILTER_VERSION}: rebuilding")
             elif info.get("dictionary") != d.fingerprint:
                 print(f"  built with dictionary {info.get('dictionary', 'unknown')}, now {d.fingerprint}: rebuilding")
+            elif info.get("series_start", "") != (row.get("series_start") or "").strip():
+                print(f"  built from series start '{info.get('series_start', '')}', now "
+                      f"'{(row.get('series_start') or '').strip()}': rebuilding")
             elif info.get("years") != "all":
                 print(f"  built for test years only ({info.get('years')}): rebuilding for all years")
             else:
@@ -455,6 +460,7 @@ def main() -> None:
         (out / "monthly").mkdir(parents=True, exist_ok=True)
         (out / "monthly" / f"{s}.json").write_text(json.dumps({
             "dictionary": d.fingerprint, "filter_version": FILTER_VERSION,
+            "series_start": (row.get("series_start") or "").strip(),
             "years": sorted(years) if years else "all", "run_id": run_id,
             "built": datetime.now().isoformat(timespec="seconds"), "rows": stats}, indent=2))
         new = not log_path.exists()

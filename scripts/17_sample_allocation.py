@@ -8,11 +8,17 @@ Two tiers (--design two-tier, decided 4 Dec):
   focal     the pooled communities of the topic model (09's study set) plus r/accelerate: subreddit x period x
             posts or comments, the three forums of the networks paper by quarter (--quarter-forums). Its cap is the
             scenario (--caps, default 400 and 1,000).
-  category  every included subreddit (r/mentalhealth left out), grouped by community category (AI communities,
-            Tech, Work and creative, ...): category x period, posts and comments together, up to --category-cap
-            (default 1,000) per cell, drawn from all the category's subreddits. A random draw within the category,
-            so each subreddit appears in proportion to its share of the category's AI talk.
-  An item can fall in both tiers (a study subreddit is also in its category); the drawing step classifies it once.
+  category  the rest of each community category (AI communities, Tech, Work and creative, ...): its included
+            subreddits outside the focal tier (r/mentalhealth left out), keyword matches only (as everywhere outside
+            the AI communities, so the draw is the same kind of text across a category). Category x period, posts and
+            comments together, up to --category-cap (default 1,000) per cell. A random draw within the rest of the
+            category, so each subreddit appears in proportion to its share of that AI talk. The tiers do not overlap
+            (decided 4 Dec): estimates for a whole category combine the two with their weights, using the focal
+            tier's keyword matches (the `ai` flag) for a like-for-like comparison. A category with no subreddits
+            outside the focal tier (General: r/AskReddit) has no category cells. --category-with-focal restores the
+            earlier draw from every subreddit in the category.
+  Series start: months before a subreddit's series_start in config/subreddits.csv are left out (r/antiai from
+  2025-03, r/accelerate from 2025-01: earlier items are strays from before the community began).
 --design subreddit is the earlier layout: one cell per subreddit x period for --set (study or all).
 
 Counts only: it streams the AI working set (05_ai_texts.py) in chunks, reading the month, the AI flag and the word
@@ -44,7 +50,7 @@ Outputs (counts only, no ids or text; <outputs_root>/sampling/):
                             scenario the items (n_c), whether the cell is taken whole, the weight N/n, and the 95%
                             margin of error for a 50% share (0 if whole)
     allocation_summary.csv  for each scenario: items and cells by tier and group, each tier's total and the grand
-                            total (an upper bound: items drawn in both tiers are classified once), with a rough count
+                            total, with a rough count
                             of text tokens (words x 1.33) to price the run
     run_info.json           settings and the population counts at each step
 Drawing the sample itself (ids, with a fixed seed) is a later step, once a cap is chosen.
@@ -66,7 +72,8 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BOT_TEXT_RE, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub, text_scope  # noqa: E402
+from common import (BOT_TEXT_RE, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub,  # noqa: E402
+                    series_start, text_scope)
 
 TOKENS_PER_WORD = 1.33          # rough, English text; only for pricing
 SMALL_CELL = 100                # flagged: too few items to say much about that cell on its own
@@ -104,10 +111,12 @@ def count_file(path: Path, bot_ids: pa.Array | None, min_words: int, stats: dict
             n1 = len(t)
             t = t.filter(pc.greater_equal(t["words"], min_words))
             stats["short_dropped"] += n1 - len(t)
-            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": t["words"].to_pandas()}))
+            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": t["words"].to_pandas(),
+                                     "ai": pc.fill_null(t["ai"], False).to_pandas()}))
         else:
-            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": float("nan")}))
-    return pd.concat(out, ignore_index=True) if out else pd.DataFrame({"month": [], "words": []})
+            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": float("nan"),
+                                     "ai": pc.fill_null(t["ai"], False).to_pandas()}))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame({"month": [], "words": [], "ai": []})
 
 
 def period_of(month: pd.Series, periods: list) -> pd.Series:
@@ -170,6 +179,8 @@ def main() -> None:
     ap.add_argument("--caps", nargs="+", type=int, default=[400, 1000],
                     help="items per cell at most, one scenario each (the focal tier in the two-tier design)")
     ap.add_argument("--category-cap", type=int, default=1000, help="category tier: items per category x period")
+    ap.add_argument("--category-with-focal", action="store_true",
+                    help="category tier: draw from every subreddit in the category, focal ones too (before 4 Dec)")
     ap.add_argument("--category-split-kinds", action="store_true", help="category tier: posts and comments apart")
     ap.add_argument("--take-all", type=int, default=200, help="cells up to this size (or the cap) are taken whole")
     ap.add_argument("--min-words", type=int, default=20, help="as 09_topics.py (0 keeps short comments)")
@@ -208,7 +219,8 @@ def main() -> None:
     texts = cfg["work_root"] / "ai_texts"
     bots = load_bot_ids(cfg["work_root"])
     bot_ids = pa.array(sorted(bots), type=pa.string()) if bots else None
-    stats = {"ai_matches": 0, "not_matched_counted": 0, "bot_texts_dropped": 0, "short_dropped": 0}
+    stats = {"ai_matches": 0, "not_matched_counted": 0, "bot_texts_dropped": 0, "short_dropped": 0,
+             "before_series_start": 0}
     kw_only = {norm_sub(x) for x in args.keyword_only}
     scopes = {}
     frames = []
@@ -221,6 +233,11 @@ def main() -> None:
                 tqdm.write(f"  r/{row['subreddit']} {kind}: no AI working set (run 05_ai_texts.py); skipping")
                 continue
             x = count_file(f, bot_ids, args.min_words, stats, scopes[row["subreddit"]] == "whole")
+            start = series_start(row)
+            if start:                                  # months before the community started (config series_start)
+                early = x["month"].astype(str) < start
+                stats["before_series_start"] += int(early.sum())
+                x = x[~early]
             x["subreddit"], x["category"], x["kind"] = row["subreddit"], row.get("category", ""), kind
             frames.append(x)
     if not frames:
@@ -249,8 +266,12 @@ def main() -> None:
     ft.insert(1, "group", ft["subreddit"])
     ft = allocate(ft, scen, args.take_all)
     tables = [ft]
-    if args.design == "two-tier":                     # category tier: category x period, all subreddits
-        cd = df.copy()
+    if args.design == "two-tier":
+        # category tier: category x period, from the rest of each category (its subreddits outside the focal tier,
+        # unless --category-with-focal), keyword matches only, so the draw is the same kind of text everywhere
+        cd = df[df["ai"].astype(bool)].copy()
+        if not args.category_with_focal:
+            cd = cd[~cd["subreddit"].map(norm_sub).isin(focal)]
         if args.categories:
             cd = cd[cd["category"].str.lower().isin({c.lower() for c in args.categories})]
         if not args.category_split_kinds:
@@ -261,7 +282,7 @@ def main() -> None:
                                     .reset_index(), on=["category", "kind", "cell"], how="left")["k"].to_numpy()
         ct.insert(0, "tier", "category")
         ct.insert(1, "group", ct["category"])
-        ct.insert(2, "subreddit", "(all in the category)")
+        ct.insert(2, "subreddit", "(all in the category)" if args.category_with_focal else "(rest of the category)")
         ct = allocate(ct, {name: args.category_cap for name in scen}, args.take_all)
         tables.append(ct)
     cells = pd.concat(tables, ignore_index=True).sort_values(["tier", "group", "kind", "cell"],
@@ -276,7 +297,7 @@ def main() -> None:
         tiers = x.groupby("tier").agg(N=("N", "sum"), n=("n", "sum"), cells=("N", "size"),
                                       cells_whole=("whole", "sum"), words=("words", "sum")).reset_index()
         tiers["group"], tiers["kind"] = "(tier total)", "(all)"
-        tot = pd.DataFrame([{"tier": "(all)", "group": "(grand total, upper bound)", "kind": "(all)",
+        tot = pd.DataFrame([{"tier": "(all)", "group": "(grand total)", "kind": "(all)",
                              "N": float("nan"), "n": x["n"].sum(), "cells": len(x), "cells_whole": int(x["whole"].sum()),
                              "words": x["words"].sum()}])
         g = pd.concat([g, tiers, tot], ignore_index=True)
@@ -294,7 +315,8 @@ def main() -> None:
     (out / "run_info.json").write_text(json.dumps({
         "started": started.isoformat(timespec="seconds"), "command": sys.argv, "design": args.design, "set": args.set,
         "subreddits_counted": [r["subreddit"] for r in rows], "focal": sorted(focal), "quarter_forums": sorted(qf),
-        "caps": args.caps, "category_cap": args.category_cap, "category_split_kinds": args.category_split_kinds,
+        "caps": args.caps, "category_cap": args.category_cap, "category_with_focal": args.category_with_focal,
+        "series_starts": {r["subreddit"]: series_start(r) for r in rows if series_start(r)}, "category_split_kinds": args.category_split_kinds,
         "take_all": args.take_all, "min_words": args.min_words, "pool_kinds": args.pool_kinds,
         "periods": m09.PERIOD_SETS["years"], "scope": args.scope, "keyword_only": sorted(kw_only),
         "whole_communities": sorted(k for k, v in scopes.items() if v == "whole"), "population": stats, "small_cell": SMALL_CELL,

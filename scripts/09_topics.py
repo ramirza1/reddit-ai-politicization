@@ -82,7 +82,7 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 from common import (BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_paths, load_subreddits, match,
-                    norm_sub, text_scope)
+                    norm_sub, series_start, text_scope)
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -99,7 +99,7 @@ MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "L
 # community's baseline tone), not assumed.
 ADDED_SUBS = ["AskReddit", "environment", "climate", "recruitinghell",
               # added 4 Dec 2026: the pro-AI counterpart to r/antiai and the third forum of the networks paper
-              # (an AI community only from 2024, its series start in config/subreddits.csv)
+              # (from 2025-01, its series start in config/subreddits.csv; r/antiai from 2025-03)
               "accelerate"]
 STUDY_SUBS = MEMO_SUBS + ADDED_SUBS
 SUB_SETS = {"study": STUDY_SUBS, "memo12": MEMO_SUBS}
@@ -261,7 +261,8 @@ def load_texts(texts_dir: Path, subs: list[dict], min_words: int, scope: str = "
                     ai = pc.fill_null(t["ai"], False)
                 stats["texts_read"] += len(t)
                 stats["ai_matches"] += pc.sum(ai).as_py() or 0
-                inw = pc.and_(pc.greater_equal(t["month"], lo), pc.less_equal(t["month"], hi))
+                inw = pc.and_(pc.greater_equal(t["month"], max(lo, series_start(row) or lo)),
+                              pc.less_equal(t["month"], hi))           # window, and not before the series start
                 n0 = len(t); t = t.filter(inw); stats["outside_window"] += n0 - len(t)
                 bot = pc.fill_null(pc.match_substring_regex(t["text"], BOT_RE.pattern), False)
                 if bot_arr is not None:
