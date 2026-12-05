@@ -203,6 +203,24 @@ def main() -> None:
     assert c2["(all AI matches)"] == 3, c2                                              # bots skipped
     print("01b bot texts: ok (wording and template rules, adjusted counts, 06 skips them)")
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
+    # 05 --whole-communities: every post and comment of an AI community (r/antiai); keyword matches elsewhere
+    kw_ids = set(s_.index)
+    before = im[im.subreddit == "antiai"].groupby("issue")[["posts", "comments"]].sum()
+    out = run("scripts/05_ai_texts.py", "--whole-communities", "--config", cfg)
+    tdir = tmp / "work" / "ai_texts"
+    w_ = pd.read_parquet(tdir / "antiai_submissions.parquet").set_index("id")
+    assert "p2" in w_.index and not w_.loc["p2", "ai"] and not w_.loc["p2", "data_centre"], w_   # unmatched, kept
+    assert set(w_[w_.ai | w_.data_centre].index) == kw_ids, w_                                  # flags unchanged
+    assert json.loads((tdir / "antiai.json").read_text())["scope"] == "whole"
+    assert json.loads((tdir / "conservative.json").read_text()).get("scope", "keywords") == "keywords"
+    assert "author" not in w_.columns
+    out = run("scripts/05_ai_texts.py", "--subreddits", "antiai", "--config", cfg)                  # no flag:
+    assert "up to date" in out, out                                                                # whole stays whole
+    run("scripts/06_issue_counts.py", "--config", cfg)
+    im3 = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
+    after = im3[im3.subreddit == "antiai"].groupby("issue")[["posts", "comments"]].sum()
+    assert after.equals(before), (before, after)                                          # 06 reads matches only
+    print("05 --whole-communities: ok (AI communities whole, flags kept, others unchanged, stays whole, 06 unchanged)")
 
     # 02: pseudonymous user tables
     xpost = dict(post(30, "technology", FEB, "AI is coming for us", author="erin"), crosspost_parent="t3_p1",
@@ -280,9 +298,11 @@ def main() -> None:
                 txt = " ".join(rng.choice(words, size=25)) + " AI is everywhere honestly, using it felt better"
                 if i % 9 == 0:
                     txt = "> a quoted parent line\n" + txt + " https://example.com"
+                unmatched = i % 7 == 3                                      # no keyword: kept only in r/antiai
                 rows.append(dict(id=f"{sub}{i}", subreddit=sub, kind=kind, month=months[i % 4], created_utc=0, score=1,
-                                 link_id=None, parent_id=None, num_comments=None, ai=True, data_centre=False,
-                                 in_ai_thread=True, terms="AI", text=txt if i % 50 else "AI ok"))
+                                 link_id=None, parent_id=None, num_comments=None, ai=not unmatched, data_centre=False,
+                                 in_ai_thread=True, terms=None if unmatched else "AI",
+                                 text=(txt + f" note {i}") if i % 50 else "AI ok"))
             pd.DataFrame(rows).to_parquet(tmp / "work" / "ai_texts" / f"{sub}_{kind}.parquet", index=False)
         out = run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
                   "--model", "tfidf", "--quick")
@@ -307,8 +327,17 @@ def main() -> None:
         dy = pd.read_parquet(ly / "doc_topics.parquet")
         assert set(dy.period) == {"before ChatGPT", "Dec 2022-2023", "2025", "2026 (Jan-Oct)"}, set(dy.period)
         assert set(pd.read_csv(ly / "pooled" / "shares.csv").period) <= set(dy.period)
+        assert not dt.ai.all() and set(dt.loc[~dt.ai, "subreddit"]) == {"antiai"}, dt     # whole AI community only
+        assert info["counts"]["scope_by_subreddit"] == {"antiai": "whole", "Conservative": "keywords"}, info["counts"]
+        for extra, folder in ((["--scope", "keywords"], "antiai_conservative_pooled_keywords"),
+                              (["--keyword-only", "antiai"], "antiai_conservative_pooled_kw_antiai")):
+            run("scripts/09_topics.py", "--config", cfg, "--subreddits", "antiai", "Conservative",
+                "--model", "tfidf", "--quick", "--mode", "pooled", *extra)
+            dk = pd.read_parquet(tmp / "work" / "topics" / "latest" / folder / "doc_topics.parquet")
+            assert dk.ai.all(), (folder, dk)                                              # keyword matches only
         print("09 topics: ok (discovery half only, cleaning, min length, stopwords after lemmas, word clouds, "
-              "latest/<label>, no doc file shared, --periods years)")
+              "latest/<label>, no doc file shared, --periods years, whole AI communities, --scope keywords, "
+              "--keyword-only)")
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
     print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds)")
@@ -717,8 +746,25 @@ def test_sample_allocation() -> None:
     s3 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation_summary.csv")
     g = s3[(s3.cap == 400) & (s3.tier == "(all)")].iloc[0]
     assert g.n == foc.n_cap400.sum() + cat.n_cap400.sum(), g
+    # whole AI communities: r/antiai extracted whole by 05 counts its unmatched texts; r/jobs (not AI) does not
+    (tmp / "work" / "ai_texts" / "antiai.json").write_text(json.dumps({"subreddit": "antiai", "scope": "whole"}))
+    for sub, month, n in (("antiai", "2026-01", 100), ("jobs", "2025-03", 50)):
+        f = tmp / "work" / "ai_texts" / f"{sub}_comments.parquet"
+        d = pd.read_parquet(f)
+        extra = [dict(d.iloc[0], id=f"{sub}x{i}", month=month, ai=False, terms=None,
+                      text=" ".join(rng.choice(words, size=24)) + f" unmatched {i}") for i in range(n)]
+        pd.concat([d, pd.DataFrame(extra)], ignore_index=True).to_parquet(f, index=False)
+    for scope, n_antiai in (("whole", 1300), ("keywords", 1200)):
+        run("scripts/17_sample_allocation.py", "--config", cfg, "--scope", scope)
+        a4 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
+        f4 = a4[a4.tier == "focal"].set_index(["subreddit", "kind", "cell"])
+        assert f4.loc[("antiai", "comments", "2026Q1"), "N"] == n_antiai, (scope, f4)
+        assert f4.loc[("jobs", "comments", "2025"), "N"] == 3000, (scope, f4)
+    run("scripts/17_sample_allocation.py", "--config", cfg, "--keyword-only", "antiai")
+    a5 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv").query("tier == 'focal'")
+    assert a5.set_index(["subreddit", "kind", "cell"]).loc[("antiai", "comments", "2026Q1"), "N"] == 1200
     print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
-          "margins, no ids or text, --set all, two tiers)")
+          "margins, no ids or text, --set all, two tiers, whole AI communities, --scope, --keyword-only)")
 
 
 if __name__ == "__main__":

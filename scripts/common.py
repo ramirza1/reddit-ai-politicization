@@ -210,6 +210,33 @@ def load_bot_ids(work_root: Path) -> set[str]:
     return set(pq.read_table(p, columns=["id"])["id"].to_pylist())
 
 
+# --------------------------------------------------------------------------- what is addressable (05 -> 09, 17)
+# In an AI community every post and comment is about AI by the community's own definition, so its whole content can
+# be extracted (05_ai_texts.py --whole-communities); elsewhere only the keyword matches are. The `ai` flag is kept
+# on every text, so the keyword-matched subset can always be taken again.
+WHOLE_CATEGORY = "AI communities"
+
+
+def whole_extracted(texts_dir: Path, sub: str) -> bool:
+    """True if 05 extracted every post and comment of this subreddit (not only its keyword matches)."""
+    import json
+    try:
+        info = json.loads((Path(texts_dir) / f"{norm_sub(sub)}.json").read_text())
+    except (OSError, ValueError):
+        return False
+    return info.get("scope") == "whole"
+
+
+def text_scope(texts_dir: Path, row: dict, scope: str, keyword_only: set[str]) -> str:
+    """'whole' (every text read) or 'keywords' (only the AI matches) for one subreddit in 09 or 17.
+    whole needs: --scope whole, an AI community, not named in --keyword-only, and 05 run with --whole-communities."""
+    sub = row["subreddit"]
+    if (scope == "whole" and row.get("category", "") == WHOLE_CATEGORY and norm_sub(sub) not in keyword_only
+            and whole_extracted(texts_dir, sub)):
+        return "whole"
+    return "keywords"
+
+
 # --------------------------------------------------------------------------- pseudonyms and quarters (02 -> 03, 08)
 # 02 writes each user as "u" + 16 hex characters. Later scripts hold them as 64-bit integers (the same hex
 # number), which group and join far faster and in a fraction of the memory; uid_str turns them back.

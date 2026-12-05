@@ -3,10 +3,17 @@ on the laptop, so issue tagging, topic modelling and sentiment can run without t
 
     python scripts/05_ai_texts.py --subreddits antiai Conservative     # small test first
     python scripts/05_ai_texts.py                                      # everything (needs the drive)
+    python scripts/05_ai_texts.py --subreddits ChatGPT ClaudeAI antiai aiwars accelerate --whole-communities
+
+--whole-communities: in an AI community (category "AI communities" in config/subreddits.csv) keep every post and
+comment, not only the keyword matches: the whole community is about AI by its own definition, and the keywords miss
+implicit references ("the model", "4o"), community jargon and short replies. The `ai` flag is kept on every row, so
+the keyword-matched subset can always be taken again; 01b, 04 and 06 read only the matches, as before. 09 and 17
+use the whole content by default (--scope). Once a subreddit is extracted whole it stays whole on later runs.
 
 Reads the flag files from 01_ai_filter.py (laptop) to know which posts and comments matched, then
-the Parquet on the drive for their text. Only matched rows are kept: about 12 million posts and
-comments rather than 490 million.
+the Parquet on the drive for their text. Only matched rows are kept (unless --whole-communities): about 12 million
+posts and comments rather than 490 million.
 
 Output: <work_root>/ai_texts/<subreddit>_<kind>.parquet (laptop, outside OneDrive: it holds post
 text) with id, subreddit, kind, month, created_utc, score, link_id, parent_id, num_comments, the
@@ -29,7 +36,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from common import load_paths, load_subreddits, norm_sub, parquet_files, read_columns
+from common import WHOLE_CATEGORY, load_paths, load_subreddits, norm_sub, parquet_files
 
 COLS = {
     "submissions": ["id", "created_utc", "score", "num_comments", "title", "selftext"],
@@ -37,21 +44,38 @@ COLS = {
 }
 
 
-def matched_flags(path: Path) -> pd.DataFrame:
+def matched_flags(path: Path, whole: bool = False) -> pa.Table:
+    """The filter's flags: only the matched rows, or (whole) every row 01 kept."""
     t = pq.read_table(path, columns=["id", "month", "ai", "data_centre", "in_ai_thread", "terms"])
-    t = t.filter(pc.or_(t["ai"], t["data_centre"]))
-    return t.to_pandas()
+    if not whole:
+        t = t.filter(pc.or_(t["ai"], t["data_centre"]))
+    return t
 
 
-def extract(sub: str, kind: str, flags: pd.DataFrame, derived: Path, dest: Path) -> int:
-    ids = pa.array(flags["id"].tolist(), type=pa.string())
+def _batches(derived: Path, sub: str, kind: str, size: int = 500_000):
+    """The raw Parquet in batches (whole communities can have millions of rows in one file)."""
+    for _, f in parquet_files(derived, sub, kind):
+        pf = pq.ParquetFile(f)
+        have = set(pf.schema_arrow.names)
+        for b in pf.iter_batches(columns=[c for c in COLS[kind] if c in have], batch_size=size):
+            t = pa.Table.from_batches([b])
+            for c in COLS[kind]:
+                if c not in have:
+                    t = t.append_column(c, pa.nulls(len(t)))
+            yield t
+
+
+def extract(sub: str, kind: str, flags: pa.Table, derived: Path, dest: Path, whole: bool = False) -> int:
+    ids = None if whole else flags["id"].combine_chunks()
     tmp = dest.with_suffix(".partial")
     writer, n = None, 0
-    for _, f in parquet_files(derived, sub, kind):
-        t = read_columns(f, COLS[kind])
-        t = t.filter(pc.is_in(t["id"], value_set=ids))
+    for t in _batches(derived, sub, kind):
+        if not whole:
+            t = t.filter(pc.is_in(t["id"], value_set=ids))
         if len(t) == 0:
             continue
+        # only this file's flags go to pandas, so memory stays small even for r/ChatGPT's comments
+        fl = flags.filter(pc.is_in(flags["id"], value_set=t["id"].combine_chunks())).to_pandas()
         df = t.to_pandas()
         if kind == "submissions":
             df["text"] = df["title"].fillna("") + "\n" + df["selftext"].fillna("")
@@ -59,7 +83,7 @@ def extract(sub: str, kind: str, flags: pd.DataFrame, derived: Path, dest: Path)
         else:
             df["text"] = df["body"].fillna("")
             df["num_comments"] = None
-        df = df.merge(flags, on="id", how="inner")
+        df = df.merge(fl, on="id", how="inner")       # rows 01 left out (its row rules) stay out
         out = pd.DataFrame({
             "id": df["id"], "subreddit": sub, "kind": kind, "month": df["month"], "created_utc": df["created_utc"],
             "score": df["score"], "link_id": df["link_id"], "parent_id": df["parent_id"],
@@ -86,6 +110,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subreddits", nargs="+", help="only these (default: every include = yes row)")
     ap.add_argument("--redo", action="store_true", help="extract again even if up to date")
+    ap.add_argument("--whole-communities", action="store_true",
+                    help="AI communities: keep every post and comment, not only the keyword matches")
     ap.add_argument("--config")
     args = ap.parse_args()
 
@@ -112,9 +138,15 @@ def main() -> None:
             info = json.loads(info_path.read_text())
         except (OSError, json.JSONDecodeError):
             info = {}
-        if not args.redo and info.get("filter_run_id") == built.get("run_id") and info.get("dictionary") == built.get("dictionary"):
+        is_ai_community = row.get("category", "") == WHOLE_CATEGORY
+        whole = is_ai_community and (args.whole_communities or info.get("scope") == "whole")   # whole stays whole
+        scope = "whole" if whole else "keywords"
+        if (not args.redo and info.get("filter_run_id") == built.get("run_id")
+                and info.get("dictionary") == built.get("dictionary") and info.get("scope", "keywords") == scope):
             print("up to date; skipping")
             continue
+        if args.whole_communities and not is_ai_community:
+            print("(not an AI community: keyword matches only)", end="  ", flush=True)
         if not (derived / s).exists():
             print("no Parquet (is the drive connected?); skipping")
             continue
@@ -123,11 +155,11 @@ def main() -> None:
             fp = flags_dir / f"{s}_{kind}.parquet"
             if not fp.exists():
                 continue
-            counts[kind] = extract(sub, kind, matched_flags(fp), derived, out / f"{s}_{kind}.parquet")
+            counts[kind] = extract(sub, kind, matched_flags(fp, whole), derived, out / f"{s}_{kind}.parquet", whole)
         info_path.write_text(json.dumps({"subreddit": sub, "filter_run_id": built.get("run_id"),
-                                         "dictionary": built.get("dictionary"), "rows": counts,
+                                         "dictionary": built.get("dictionary"), "scope": scope, "rows": counts,
                                          "built": datetime.now().isoformat(timespec="seconds")}, indent=2))
-        print(f"{counts.get('submissions', 0):,} posts, {counts.get('comments', 0):,} comments, "
+        print(f"{scope}: {counts.get('submissions', 0):,} posts, {counts.get('comments', 0):,} comments, "
               f"{(time.time() - t0) / 60:.1f} min")
     print(f"\nDone in {(time.time() - t_all) / 60:.1f} min. Texts in {out}")
 
