@@ -23,8 +23,9 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
      other subreddit; --scope keywords: keyword matches everywhere. Quoted lines, links and markup
      removed; at least --min-words words; exact duplicates (copypasta, bots) dropped. Each text is
      flagged ai (keyword match), has_issue (any issue in config/issues.csv) and general_only (matched
-     only general AI terms such as "AI"). Read in batches, with only the drawn texts' text held, so
-     millions of texts fit in memory.
+     only general AI terms such as "AI"). Sampled first, cleaned second: flags are read in batches,
+     each cell is put in a random order (--seed), and texts are cleaned in that order until the cell
+     has enough (about 4-5 s per million texts; the same draw as cleaning everything).
   2. Samples, drawn at random within each subreddit x period cell (--periods phases: before ChatGPT,
      Dec 2022-2024, 2025, Jan-Oct 2026; --periods years: before ChatGPT, Dec 2022-2023, 2024, 2025, 2026):
        per subreddit: up to --per-cell texts per period, one model per subreddit;
@@ -229,90 +230,138 @@ def _texts(f: Path, cols: list[str], size: int = 200_000):
         yield pa.Table.from_batches([b])
 
 
-def load_texts(texts_dir: Path, subs: list[dict], min_words: int, scope: str = "whole",
-               keyword_only: set[str] | frozenset = frozenset()) -> tuple[pd.DataFrame, dict]:
-    """One row per eligible text, without the text itself (memory stays small for millions of texts).
+def _general_only_re(kind_of: dict) -> str:
+    """Matches a '|'-joined terms string made only of general (or infrastructure) terms."""
+    gen = [re.escape(t) for t, k in kind_of.items() if k in ("general", "infrastructure")]
+    if not gen:
+        return r"^$x"                                  # matches nothing
+    alt = "(?:" + "|".join(sorted(gen, key=len, reverse=True)) + ")"
+    return f"^{alt}(?:\\|{alt})*$"
 
-    Read in batches: the subreddit's scope (whole AI community, or keyword matches), the window, bot texts out,
-    at least min_words words after cleaning, exact duplicates out (by a hash of the cleaned text). The cleaned text
-    of the texts drawn is read again afterwards by add_clean()."""
+
+def _period_array(month: np.ndarray) -> np.ndarray:
+    out = np.full(len(month), None, dtype=object)
+    for name, a, b in PERIODS:
+        out[(month >= a) & (month <= b)] = name
+    return out
+
+
+def load_texts(texts_dir: Path, subs: list[dict], min_words: int, scope: str = "whole",
+               keyword_only: set[str] | frozenset = frozenset(), per_cell: int = 2000, subset: str = "all",
+               seed: int = 42, oversample: float = 3.0) -> tuple[pd.DataFrame, dict]:
+    """The discovery-half texts to model: up to per_cell per subreddit x period, drawn at random, cleaned.
+
+    Sample first, clean second, so only a few thousand texts per cell are ever cleaned (whole AI communities have
+    millions). Step 1 reads id, month and flags in batches, with the filters that need no cleaning: the subreddit's
+    scope (whole AI community or keyword matches), the window and series start, bot texts, at least min_words words
+    before cleaning (cleaning only shortens), the --subset, and the discovery half. Step 2 puts each cell in a random
+    order (fixed by the seed) and reads, cleans and checks the texts in that order, in rounds of oversample x
+    per_cell, until per_cell are long enough after cleaning and unique (exact duplicates dropped), or the cell runs
+    out. The result is the same as cleaning every text and drawing per_cell at random, without the cost."""
+    import zlib
     d = load_dictionary()
     kind_of = {t.term: t.kind for t in d.alone + d.context_terms + d.separate}
+    gen_re = _general_only_re(kind_of)
     issues_re = "|".join(f"(?:{p})" for p in _issues.load_issues(CONFIG / "issues.csv").values())
     bot_ids = load_bot_ids(texts_dir.parent)
     bot_arr = pa.array(sorted(bot_ids), type=pa.string()) if bot_ids else None
     lo, hi = PERIODS[0][1], PERIODS[-1][2]
-    frames, scopes = [], {}
-    stats = dict(texts_read=0, ai_matches=0, not_matched_kept=0, outside_window=0, bot_boilerplate_dropped=0,
-                 too_short=0)
+    stats = dict(texts_read=0, ai_matches=0, outside_window=0, bot_boilerplate_dropped=0, too_short=0,
+                 after_subset=0, discovery_half=0, cleaned=0, too_short_after_cleaning=0, duplicates=0)
+    scopes, seen, out = {}, set(), []
     for row in tqdm(subs, desc="Loading texts", unit="subreddit"):
         sub, s = row["subreddit"], norm_sub(row["subreddit"])
         sc = text_scope(texts_dir, row, scope, set(keyword_only))
         scopes[sub] = sc
+        first = max(lo, series_start(row) or lo)
+        parts = []                                   # step 1: candidates, no text held
         for kind in ("submissions", "comments"):
             f = texts_dir / f"{s}_{kind}.parquet"
             if not f.exists():
                 tqdm.write(f"  r/{sub} {kind}: no AI working set (run 05_ai_texts.py); skipping")
                 continue
             for t in _texts(f, ["id", "month", "ai", "terms", "text"]):
-                ai = pc.fill_null(t["ai"], False)
                 if sc == "keywords":
-                    t = t.filter(ai)
-                    ai = pc.fill_null(t["ai"], False)
+                    t = t.filter(pc.fill_null(t["ai"], False))
                 stats["texts_read"] += len(t)
-                stats["ai_matches"] += pc.sum(ai).as_py() or 0
-                inw = pc.and_(pc.greater_equal(t["month"], max(lo, series_start(row) or lo)),
-                              pc.less_equal(t["month"], hi))           # window, and not before the series start
-                n0 = len(t); t = t.filter(inw); stats["outside_window"] += n0 - len(t)
+                stats["ai_matches"] += pc.sum(pc.fill_null(t["ai"], False)).as_py() or 0
+                n0 = len(t)
+                t = t.filter(pc.and_(pc.greater_equal(t["month"], first), pc.less_equal(t["month"], hi)))
+                stats["outside_window"] += n0 - len(t)
                 bot = pc.fill_null(pc.match_substring_regex(t["text"], BOT_RE.pattern), False)
                 if bot_arr is not None:
                     bot = pc.or_(bot, pc.is_in(t["id"], value_set=bot_arr))
                 n0 = len(t); t = t.filter(pc.invert(bot)); stats["bot_boilerplate_dropped"] += n0 - len(t)
-                # cleaning only shortens a text, so texts already too short before it are dropped unread
                 raw_words = pc.fill_null(pc.list_value_length(pc.utf8_split_whitespace(t["text"])), 0)
-                n0 = len(t); t = t.filter(pc.greater_equal(raw_words, min_words))
+                n0 = len(t); t = t.filter(pc.greater_equal(raw_words, min_words)); stats["too_short"] += n0 - len(t)
                 if len(t) == 0:
-                    stats["too_short"] += n0
                     continue
                 has_issue = match(t["text"].combine_chunks(), issues_re)
-                df = t.select(["id", "month", "ai", "terms"]).to_pandas()
-                cl = pd.Series([clean(x) for x in t["text"].to_pylist()], index=df.index)
-                df["words"] = cl.str.split().str.len()
-                df["h"] = pd.util.hash_pandas_object(cl, index=False).to_numpy()
-                df["has_issue"] = has_issue
-                keep = df["words"] >= min_words
-                stats["too_short"] += n0 - int(keep.sum())
-                df = df[keep]
-                df["general_only"] = df["terms"].fillna("").map(
-                    lambda x: bool(x) and all(kind_of.get(y, "") in ("general", "infrastructure") for y in x.split("|")))
-                df["subreddit"], df["category"], df["kind"] = sub, row.get("category", ""), kind
-                df["ai"] = df["ai"].fillna(False).astype(bool)
-                stats["not_matched_kept"] += int((~df["ai"]).sum())
-                frames.append(df.drop(columns=["terms"]))
-    if not frames:
+                general = match(pc.fill_null(t["terms"], "").combine_chunks(), gen_re)
+                keep = np.ones(len(t), dtype=bool)
+                if subset == "no_issue":
+                    keep = ~has_issue
+                elif subset == "general_only":
+                    keep = general.copy()
+                stats["after_subset"] += int(keep.sum())
+                ids = t["id"].to_pylist()
+                keep &= half(ids) == 0
+                stats["discovery_half"] += int(keep.sum())
+                if not keep.any():
+                    continue
+                idx = np.flatnonzero(keep)
+                parts.append(pd.DataFrame({
+                    "id": [ids[i] for i in idx], "month": t["month"].to_numpy(zero_copy_only=False)[idx],
+                    "ai": pc.fill_null(t["ai"], False).to_numpy(zero_copy_only=False)[idx],
+                    "has_issue": has_issue[idx], "general_only": general[idx], "kind": kind}))
+        if not parts:
+            continue
+        cand = pd.concat(parts, ignore_index=True)
+        cand["period"] = _period_array(cand["month"].to_numpy())
+        rng = np.random.default_rng([seed, zlib.crc32(sub.encode())])       # same order whatever else is run
+        cand = cand.assign(r=rng.random(len(cand))).sort_values(["period", "r"], kind="stable").drop(columns="r")
+        cand["pos"] = cand.groupby("period").cumcount()
+        need = {p: per_cell for p in cand["period"].unique()}
+        step, got, rnd = max(int(per_cell * oversample), 200), [], 0
+        while need:                                  # step 2: read, clean and check in random order, in rounds
+            take = cand[cand["period"].isin(list(need)) & (cand["pos"] >= rnd * step) & (cand["pos"] < (rnd + 1) * step)]
+            if take.empty:
+                break
+            texts = {}
+            for kind, g in take.groupby("kind"):
+                want = pa.array(g["id"].tolist(), type=pa.string())
+                for t in _texts(texts_dir / f"{s}_{kind}.parquet", ["id", "text"]):
+                    t = t.filter(pc.is_in(t["id"], value_set=want))
+                    texts.update(zip(t["id"].to_pylist(), t["text"].to_pylist()))
+            take = take.assign(clean=[clean(texts.get(i) or "") for i in take["id"]])
+            stats["cleaned"] += len(take)
+            take["words"] = take["clean"].str.split().str.len()
+            ok = take["words"] >= min_words
+            stats["too_short_after_cleaning"] += int((~ok).sum())
+            take = take[ok]
+            fresh = []
+            for h_ in pd.util.hash_pandas_object(take["clean"], index=False).to_numpy():
+                fresh.append(h_ not in seen)
+                seen.add(h_)
+            fresh = np.array(fresh, dtype=bool)
+            stats["duplicates"] += int((~fresh).sum())
+            take = take[fresh]
+            for p_, g in take.groupby("period"):
+                k = need.get(p_, 0)
+                if k:
+                    got.append(g.head(k))
+                    need[p_] = k - min(k, len(g))
+            need = {p_: k for p_, k in need.items() if k > 0}
+            rnd += 1
+        if got:
+            g = pd.concat(got, ignore_index=True)
+            g["subreddit"], g["category"], g["half"] = sub, row.get("category", ""), 0
+            out.append(g.drop(columns="pos"))
+    if not out:
         raise SystemExit("No texts found. Run 05_ai_texts.py first.")
-    df = pd.concat(frames, ignore_index=True)
-    for c in ("subreddit", "category", "kind"):
-        df[c] = df[c].astype("category")
-    df["period"] = period_of(df["month"])
-    n1 = len(df)
-    df = df.drop_duplicates("h").drop(columns="h")
-    stats.update(in_period_and_long_enough=n1, after_dedup=len(df), scope_by_subreddit=scopes)
-    df["half"] = half(df["id"])
+    df = pd.concat(out, ignore_index=True)
+    stats.update(drawn=len(df), scope_by_subreddit=scopes, subset=subset)
     return df.reset_index(drop=True), stats
-
-
-def add_clean(texts_dir: Path, sample: pd.DataFrame) -> pd.DataFrame:
-    """The cleaned text of the texts drawn (read again from the working set, only those ids)."""
-    got = []
-    for (sub, kind), g in sample.groupby(["subreddit", "kind"], observed=True):
-        ids = pa.array(g["id"].tolist(), type=pa.string())
-        for t in _texts(texts_dir / f"{norm_sub(sub)}_{kind}.parquet", ["id", "text"]):
-            t = t.filter(pc.is_in(t["id"], value_set=ids))
-            if len(t):
-                got.append(pd.DataFrame({"id": t["id"].to_pylist(), "clean": [clean(x) for x in t["text"].to_pylist()]}))
-    cl = pd.concat(got).drop_duplicates("id") if got else pd.DataFrame({"id": [], "clean": []})
-    return sample.merge(cl, on="id", how="left")
 
 
 def draw_samples(df: pd.DataFrame, per_cell: int, balanced: int, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -811,31 +860,25 @@ def main() -> None:
     args.subreddits = args.subreddits or SUB_SETS[args.set]
     subs = load_subreddits(only=args.subreddits)
     print(f"Loading AI texts for {len(subs)} subreddits ...")
-    df, stats = load_texts(work / "ai_texts", subs, args.min_words, args.scope, {norm_sub(x) for x in args.keyword_only})
+    df, stats = load_texts(work / "ai_texts", subs, args.min_words, args.scope, {norm_sub(x) for x in args.keyword_only},
+                           args.per_cell, args.subset, args.seed)
     whole = [k for k, v in stats["scope_by_subreddit"].items() if v == "whole"]
     print(f"  whole community: {', '.join('r/' + x for x in whole) if whole else 'none'}; keyword matches: the rest"
           + ("" if whole or args.scope == "keywords" else
              " (run 05_ai_texts.py --whole-communities for the AI communities' whole content)"))
-    if args.subset == "no_issue":
-        df = df[~df["has_issue"]]
-    elif args.subset == "general_only":
-        df = df[df["general_only"]]
     per_sub, pooled = draw_samples(df, args.per_cell, args.balanced, args.seed)
     for d_ in (per_sub, pooled):
         for c in ("subreddit", "category", "kind"):
             d_[c] = d_[c].astype(str)
-    stats.update(subset=args.subset, after_subset=len(df), discovery_half=int((df["half"] == 0).sum()),
-                 per_subreddit_sample=len(per_sub), pooled_sample=len(pooled))
+    stats.update(per_subreddit_sample=len(per_sub), pooled_sample=len(pooled))
     cells = per_sub.groupby(["subreddit", "period"]).size().unstack(fill_value=0)
-    print(f"  {stats['texts_read']:,} texts read ({stats['ai_matches']:,} keyword matches); "
-          f"{stats['after_dedup']:,} long enough and unique; "
-          f"{len(df):,} in subset '{args.subset}'; discovery half {stats['discovery_half']:,}")
+    print(f"  {stats['texts_read']:,} texts read ({stats['ai_matches']:,} keyword matches); {stats['after_subset']:,} "
+          f"eligible in subset '{args.subset}', discovery half {stats['discovery_half']:,}; "
+          f"{stats['cleaned']:,} drawn and cleaned, {stats['drawn']:,} kept")
     print("  texts per subreddit and period (per-subreddit samples):")
     print(cells.reindex(columns=[p for p, _, _ in PERIODS], fill_value=0).to_string())
 
-    union = add_clean(work / "ai_texts", pd.concat([per_sub, pooled]).drop_duplicates("id"))
-    per_sub = per_sub.merge(union[["id", "clean"]], on="id", how="left")
-    pooled = pooled.merge(union[["id", "clean"]], on="id", how="left")
+    union = pd.concat([per_sub, pooled]).drop_duplicates("id")
     vecs = embed(union, args.model, work / "topics" / "embeddings", args.batch, args.max_len)
     vec_of = dict(zip(union["id"], range(len(union))))
 

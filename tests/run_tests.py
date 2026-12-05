@@ -360,7 +360,39 @@ def main() -> None:
                 "--model", "tfidf", "--quick", "--mode", "pooled", *extra)
             dk = pd.read_parquet(tmp / "work" / "topics" / "latest" / folder / "doc_topics.parquet")
             assert dk.ai.all(), (folder, dk)                                              # keyword matches only
+        # sample first, clean second: exactly per_cell per cell, topped up when cleaned texts fall short, no
+        # duplicates, the same draw for the same seed, the measurement half never read, subsets before the draw
+        sys.path.insert(0, str(REPO / "scripts"))
+        m09 = importlib.import_module("09_topics")
+        m09.PERIODS = m09.PERIOD_SETS["years"]
+        sd = Path(tempfile.mkdtemp()) / "work" / "ai_texts"
+        sd.mkdir(parents=True)
+        rows = []
+        for i in range(3000):
+            body = " ".join(rng.choice(themes[i % 4].split(), size=25)) + f" chatgpt {i}"
+            if i % 3 == 0:                                   # long only because of a quoted line: short once cleaned
+                body = "> " + body + "\nok AI"
+            if i % 10 == 1:                                  # exact copies of one text
+                body = "the same AI text " * 6
+            rows.append(dict(id=f"s{i}", month="2025-05", ai=True, terms="AI" if i % 2 else "ChatGPT*", text=body))
+        pd.DataFrame(rows).to_parquet(sd / "jobs_comments.parquet", index=False)
+        sub_row = [{"subreddit": "jobs", "category": "Work and creative"}]
+        d1, st1 = m09.load_texts(sd, sub_row, 20, per_cell=200, seed=7)
+        d2, _ = m09.load_texts(sd, sub_row, 20, per_cell=200, seed=7)
+        assert len(d1) == 200 and d1.id.tolist() == d2.id.tolist(), (len(d1), st1)       # exact, reproducible
+        assert (m09.half(d1.id.tolist()) == 0).all() and d1.words.min() >= 20
+        assert d1.clean.is_unique and st1["duplicates"] > 0 and st1["too_short_after_cleaning"] > 0, st1
+        assert st1["cleaned"] < st1["discovery_half"], st1                                 # not everything cleaned
+        d4, st4 = m09.load_texts(sd, sub_row, 20, per_cell=200, seed=7, oversample=1)      # rounds of 200: tops up
+        assert st4["cleaned"] > 200 and sorted(d4.id) == sorted(d1.id), st4                 # the same draw
+        d3, _ = m09.load_texts(sd, sub_row, 20, per_cell=200, seed=8)
+        assert d3.id.tolist() != d1.id.tolist()                                             # the seed matters
+        dg, sg = m09.load_texts(sd, sub_row, 20, per_cell=5000, subset="general_only")
+        assert dg.general_only.all() and not dg.empty and sg["after_subset"] < st1["after_subset"], sg
+        dall, sa = m09.load_texts(sd, sub_row, 20, per_cell=5000)                           # the whole cell
+        assert len(dall) == sa["discovery_half"] - sa["too_short_after_cleaning"] - sa["duplicates"], sa
         print("09 topics: ok (discovery half only, cleaning, min length, stopwords after lemmas, word clouds, "
+              "sample first then clean (exact per cell, top-up, no duplicates, seeded, subsets), "
               "latest/<label>, no doc file shared, --periods years, whole AI communities, --scope keywords, "
               "--keyword-only)")
     else:
