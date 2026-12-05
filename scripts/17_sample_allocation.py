@@ -4,9 +4,12 @@
     python scripts/17_sample_allocation.py --take-all 1000              # take whole every cell up to the cap
     python scripts/17_sample_allocation.py --subreddits antiai jobs     # small test first
 
-The population is the topic model's (09_topics.py's load_texts, so the same rules): AI-matched posts and comments
-in the AI working set (05_ai_texts.py), Nov 2021 to Oct 2026, bot and template texts left out (01b), at least
---min-words words after cleaning (09's default, 20), exact duplicates dropped. Default subreddits: 09's study set
+Counts only: it streams the AI working set (05_ai_texts.py) in chunks, reading the month, the AI flag and the word
+count of each text (computed in C++, the text is never held), so it takes a minute or two and little memory.
+The population follows 09_topics.py's rules as closely as counting allows: AI-matched posts and comments,
+Nov 2021 to Oct 2026, bot and template texts left out (01b's list and the bot-text pattern), at least --min-words
+words (09's default, 20; counted on the raw text, so a little more generous than 09's count after cleaning).
+Exact duplicates are not removed (09 drops them), so N runs slightly above 09's. Default subreddits: 09's study set
 plus the forums of the networks paper (r/accelerate is not in the study set).
 
 Cells: subreddit x period x kind (posts and comments apart). Periods are 09's years: the year before ChatGPT
@@ -39,9 +42,13 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import load_paths, load_subreddits, norm_sub  # noqa: E402
+from common import BOT_TEXT_RE, load_bot_ids, load_paths, load_subreddits, norm_sub  # noqa: E402
 
 TOKENS_PER_WORD = 1.33          # rough, English text; only for pricing
 SMALL_CELL = 100                # flagged: too few items to say much about that cell on its own
@@ -51,6 +58,40 @@ def quarter_of(month: pd.Series) -> pd.Series:
     y = month.str[:4]
     q = (month.str[5:7].astype(int) - 1) // 3 + 1
     return y + "Q" + q.astype(str)
+
+
+def count_file(path: Path, bot_ids: pa.Array | None, min_words: int, stats: dict) -> pd.DataFrame:
+    """Month and word count of each eligible AI-matched item in one working-set file, read in chunks."""
+    pf = pq.ParquetFile(path)
+    cols = [c for c in ("id", "month", "ai", "text") if c in pf.schema_arrow.names]
+    out = []
+    for b in pf.iter_batches(columns=cols, batch_size=200_000):
+        t = pa.Table.from_batches([b])
+        t = t.filter(pc.fill_null(t["ai"], False))
+        stats["ai_matches"] += len(t)
+        if bot_ids is not None and len(t):
+            t = t.filter(pc.invert(pc.is_in(t["id"], value_set=bot_ids)))
+        if "text" in t.column_names and len(t):
+            txt = t["text"]
+            bot = pc.fill_null(pc.match_substring_regex(txt, BOT_TEXT_RE.pattern), False)
+            words = pc.fill_null(pc.list_value_length(pc.utf8_split_whitespace(txt)), 0)
+            n0 = len(t)
+            t = t.append_column("words", words).filter(pc.invert(bot))
+            stats["bot_texts_dropped"] += n0 - len(t)
+            n1 = len(t)
+            t = t.filter(pc.greater_equal(t["words"], min_words))
+            stats["short_dropped"] += n1 - len(t)
+            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": t["words"].to_pandas()}))
+        else:
+            out.append(pd.DataFrame({"month": t["month"].to_pandas(), "words": float("nan")}))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame({"month": [], "words": []})
+
+
+def period_of(month: pd.Series, periods: list) -> pd.Series:
+    out = pd.Series(pd.NA, index=month.index, dtype="object")
+    for name, a, b in periods:
+        out[(month >= a) & (month <= b)] = name
+    return out
 
 
 def items_for(N: int, cap: int, take_all: int) -> int:
@@ -85,7 +126,6 @@ def main() -> None:
     started = datetime.now()
     cfg = load_paths(args.config)
     m09 = importlib.import_module("09_topics")
-    m09.PERIODS = m09.PERIOD_SETS["years"]
     qf = {norm_sub(f) for f in (args.quarter_forums or [])}
     wanted = args.subreddits or (m09.SUB_SETS[args.set] + [f for f in (args.quarter_forums or [])])
     seen, names = set(), []
@@ -98,7 +138,30 @@ def main() -> None:
     if missing:
         print(f"Not in config/subreddits.csv (skipped): {', '.join(missing)}")
 
-    df, stats = m09.load_texts(cfg["work_root"] / "ai_texts", rows, args.min_words)
+    texts = cfg["work_root"] / "ai_texts"
+    bots = load_bot_ids(cfg["work_root"])
+    bot_ids = pa.array(sorted(bots), type=pa.string()) if bots else None
+    stats = {"ai_matches": 0, "bot_texts_dropped": 0, "short_dropped": 0}
+    frames = []
+    for row in tqdm(rows, desc="Counting", unit="subreddit"):
+        s_ = norm_sub(row["subreddit"])
+        for kind in ("submissions", "comments"):
+            f = texts / f"{s_}_{kind}.parquet"
+            if not f.exists():
+                tqdm.write(f"  r/{row['subreddit']} {kind}: no AI working set (run 05_ai_texts.py); skipping")
+                continue
+            x = count_file(f, bot_ids, args.min_words, stats)
+            x["subreddit"], x["category"], x["kind"] = row["subreddit"], row.get("category", ""), kind
+            frames.append(x)
+    if not frames:
+        raise SystemExit("No texts found. Run 05_ai_texts.py first.")
+    df = pd.concat(frames, ignore_index=True)
+    df["month"] = df["month"].astype(str)
+    df["period"] = period_of(df["month"], m09.PERIOD_SETS["years"])
+    stats["outside_window"] = int(df["period"].isna().sum())
+    df = df[df["period"].notna()].copy()
+    stats["counted"] = len(df)
+    df["id"] = 1                                     # one row per item (for the counts below)
     df["kind"] = "posts and comments" if args.pool_kinds else df["kind"].map(
         {"submissions": "posts", "comments": "comments"})
     by_q = df["subreddit"].map(norm_sub).isin(qf)
@@ -143,7 +206,7 @@ def main() -> None:
     (out / "run_info.json").write_text(json.dumps({
         "started": started.isoformat(timespec="seconds"), "command": sys.argv, "subreddits": [r["subreddit"] for r in rows],
         "quarter_forums": sorted(qf), "caps": args.caps, "take_all": args.take_all, "min_words": args.min_words,
-        "pool_kinds": args.pool_kinds, "periods": m09.PERIODS, "population": stats,
+        "pool_kinds": args.pool_kinds, "periods": m09.PERIOD_SETS["years"], "population": stats,
         "small_cell": SMALL_CELL, "tokens_per_word": TOKENS_PER_WORD}, indent=2, default=str))
 
     print(f"\n{len(cells):,} cells, {int(cells['N'].sum()):,} items in the population")

@@ -692,7 +692,7 @@ def test_sample_allocation() -> None:
     tot = sm[(sm.cap == 400) & (sm.subreddit == "(all)")].iloc[0]
     assert tot.N == 3000 + 150 + 600 + 1200 + 90 and tot.n == 354 + 150 + 241 + math.ceil(400 * 1200 / 1599) + 90, tot
     info = json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())
-    assert info["population"]["bot_boilerplate_dropped"] == 3, info["population"]         # one per file
+    assert info["population"]["bot_texts_dropped"] == 3 and info["population"]["short_dropped"] == 3, info["population"]         # one per file
     for f in (tmp / "outputs" / "sampling").iterdir():
         assert "jobsc1" not in f.read_text() and "AI note" not in f.read_text()           # no ids or text
     print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
