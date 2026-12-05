@@ -103,6 +103,8 @@ def extract(sub: str, kind: str, flags: pa.Table, derived: Path, dest: Path, who
     if writer is not None:
         writer.close()
         tmp.replace(dest)
+    else:                                             # no rows this time: no stale file from an earlier build
+        dest.unlink(missing_ok=True)
     return n
 
 
@@ -153,7 +155,8 @@ def main() -> None:
         t0, counts = time.time(), {}
         for kind in ("submissions", "comments"):
             fp = flags_dir / f"{s}_{kind}.parquet"
-            if not fp.exists():
+            if not fp.exists():                       # nothing kept by 01: no stale texts either
+                (out / f"{s}_{kind}.parquet").unlink(missing_ok=True)
                 continue
             counts[kind] = extract(sub, kind, matched_flags(fp, whole), derived, out / f"{s}_{kind}.parquet", whole)
         info_path.write_text(json.dumps({"subreddit": sub, "filter_run_id": built.get("run_id"),

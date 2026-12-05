@@ -37,8 +37,33 @@ def comment(i, sub, ts, link, body, author="bob"):
             "link_id": f"t3_{link}", "parent_id": f"t3_{link}", "body": body}
 
 
-def run(*args) -> str:
-    r = subprocess.run([sys.executable, *map(str, args)], cwd=REPO, capture_output=True, text=True)
+def _test_subreddits() -> Path:
+    """The subreddit list with r/antiai's and r/accelerate's series starts blank: the fixtures are dated 2022-2023,
+    before those communities began. test_series_start checks the real starts."""
+    import csv
+    rows = list(csv.DictReader(open(REPO / "config" / "subreddits.csv", encoding="utf-8-sig")))
+    for r in rows:
+        if r["subreddit"] in ("antiai", "accelerate"):
+            r["series_start"] = ""
+    f = Path(tempfile.mkdtemp()) / "subreddits.csv"
+    with open(f, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    return f
+
+
+TEST_SUBS = _test_subreddits()
+
+
+def run(*args, real_config: bool = False) -> str:
+    import os
+    env = dict(os.environ)
+    if real_config:
+        env.pop("REDDIT_AI_SUBREDDITS_CSV", None)
+    else:
+        env["REDDIT_AI_SUBREDDITS_CSV"] = str(TEST_SUBS)
+    r = subprocess.run([sys.executable, *map(str, args)], cwd=REPO, capture_output=True, text=True, env=env)
     if r.returncode:
         print(r.stdout, r.stderr)
         raise SystemExit(f"FAILED: {args}")
@@ -340,7 +365,15 @@ def main() -> None:
               "--keyword-only)")
     else:
         print("09 topics: skipped (pip install -r requirements-topics.txt to test)")
-    print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds)")
+    # the real config: r/antiai from 2025-03, so 01 sees the new start and rebuilds, leaving the 2023 fixtures out
+    run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg)          # up to date, no start
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg, real_config=True)
+    assert "series start" in out and "rebuilding" in out, out
+    fl = tmp / "work" / "ai_filter" / "flags" / "antiai_comments.parquet"
+    assert not fl.exists() or len(pd.read_parquet(fl)) == 0, "months before the series start left out"
+    out = run("scripts/01_ai_filter.py", "--subreddits", "antiai", "--config", cfg, real_config=True)
+    assert "series start" not in out, out
+    print("01 AI filter: ok (context rule, thread vs comment level, counts, bots left out, series start, sample strata, run folders, rebuilds, rebuild on a new series start)")
 
 
 def test_networks() -> None:
@@ -737,12 +770,17 @@ def test_sample_allocation() -> None:
     a3 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
     foc, cat = a3[a3.tier == "focal"], a3[a3.tier == "category"].set_index(["group", "cell"])
     assert set(foc.subreddit) == {"jobs", "antiai"}, set(foc.subreddit)                  # only focal subreddits
-    assert cat.loc[("AI communities", "2025"), "N"] == 2000                             # ArtistHate (antiai is 2026)
-    assert cat.loc[("Work and creative", "2025"), "N"] == 3000 + 600 + 500              # jobs + cscareerquestions
-    assert cat.loc[("Work and creative", "2025"), "subreddits"] == 2
+    assert cat.loc[("AI communities", "2025"), "N"] == 2000                             # ArtistHate (antiai is focal)
+    assert cat.loc[("Work and creative", "2025"), "N"] == 500                           # rest: cscareerquestions only
+    assert cat.loc[("Work and creative", "2025"), "subreddits"] == 1                    # jobs is focal
+    assert (cat.subreddit == "(rest of the category)").all()
     assert (cat.kind == "posts and comments").all()                                     # kinds together
-    assert cat.loc[("Work and creative", "2025"), "n_cap400"] == m17.items_for(4100, 1000, 200)  # category cap
+    assert cat.loc[("Work and creative", "2025"), "n_cap400"] == m17.items_for(500, 1000, 200)  # category cap
     assert "Mental health" not in set(cat.index.get_level_values(0))
+    run("scripts/17_sample_allocation.py", "--config", cfg, "--category-with-focal")      # the earlier draw
+    cw = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv").query("tier == 'category'").set_index(["group", "cell"])
+    assert cw.loc[("Work and creative", "2025"), "N"] == 3000 + 600 + 500, cw
+    run("scripts/17_sample_allocation.py", "--config", cfg)
     s3 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation_summary.csv")
     g = s3[(s3.cap == 400) & (s3.tier == "(all)")].iloc[0]
     assert g.n == foc.n_cap400.sum() + cat.n_cap400.sum(), g
@@ -760,11 +798,27 @@ def test_sample_allocation() -> None:
         f4 = a4[a4.tier == "focal"].set_index(["subreddit", "kind", "cell"])
         assert f4.loc[("antiai", "comments", "2026Q1"), "N"] == n_antiai, (scope, f4)
         assert f4.loc[("jobs", "comments", "2025"), "N"] == 3000, (scope, f4)
+        c4 = a4[a4.tier == "category"]
+        assert "antiai" not in set(c4.subreddit) and c4.N.sum() == 2000 + 500, (scope, c4)   # rest, keywords only
     run("scripts/17_sample_allocation.py", "--config", cfg, "--keyword-only", "antiai")
     a5 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv").query("tier == 'focal'")
     assert a5.set_index(["subreddit", "kind", "cell"]).loc[("antiai", "comments", "2026Q1"), "N"] == 1200
+    f = tmp / "work" / "ai_texts" / "antiai_comments.parquet"
+    d = pd.read_parquet(f)
+    early = [dict(d.iloc[0], id=f"antiaiearly{i}", month=m, ai=True, terms="AI",
+                  text=" ".join(rng.choice(words, size=24)) + f" AI early {i}") for i, m in enumerate(["2022-08", "2024-08", "2025-02"])]
+    pd.concat([d, pd.DataFrame(early)], ignore_index=True).to_parquet(f, index=False)
+    run("scripts/17_sample_allocation.py", "--config", cfg)                              # test list: no start
+    assert {"2022Q3", "2024Q3", "2025Q1"} <= set(pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv").query(
+        "subreddit == 'antiai'").cell)
+    run("scripts/17_sample_allocation.py", "--config", cfg, real_config=True)            # config: from 2025-03
+    a6 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv").query("subreddit == 'antiai'")
+    assert not {"2022Q3", "2024Q3", "2025Q1"} & set(a6.cell), set(a6.cell)
+    i6 = json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())
+    assert i6["population"]["before_series_start"] == 3 and i6["series_starts"]["antiai"] == "2025-03", i6
     print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
-          "margins, no ids or text, --set all, two tiers, whole AI communities, --scope, --keyword-only)")
+          "margins, no ids or text, --set all, two tiers, rest of category, whole AI communities, --scope, "
+          "--keyword-only, series start)")
 
 
 if __name__ == "__main__":
