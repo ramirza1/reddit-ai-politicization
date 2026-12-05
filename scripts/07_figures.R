@@ -28,14 +28,14 @@
 #        2026 are in color and the rest in grey.
 #   F6   (a) active users in selected AI subreddits; (b) r/antiai and r/ChatGPT: members, weekly visitors,
 #        active users as one panel, and (c, d, e) as separate charts
-#   F7   issues mentioned in AI discussions (issue list v3: 23 issues in 7 themes, ISSUES below), by period:
-#        themes as stacked bars, six panels together (F7; F7b with environment in place of r/AskReddit), four on one
-#        row (F7c: all political subreddits combined, work and creative, environment, state and local); F7d every
-#        issue by community type, Jan-Oct 2026, as a heatmap (share of AI matches mentioning it); and each group on
-#        its own, issue by period (F7_issues_<group>, including F7_issues_politics)
+#   F7   issues mentioned in AI discussions, by period (issue list v3, labels in ISSUES below; the 10 most mentioned
+#        issues in color): six panels together (F7; F7b with environment in place of r/AskReddit), four on one row
+#        (F7c: all political subreddits combined, work and creative, environment, state and local) and each on its
+#        own (F7_issues_<group>, including F7_issues_politics); F7d every issue by community type, Jan-Oct 2026
 #   F8   issue content in AI discussions, Jan-Oct 2026: (a) share naming at least one issue vs no clear issue
 #        content, by community type
-#   The v2.1 version of this script (15 named issues, top-8 issue colours) is in deprecated_scripts/.
+#   F7 and F8 also come without AI companies and models (file names ending _excl_ai_companies).
+#   The v2.1 version of this script (15 issues) is in deprecated_scripts/.
 #   F9   bot accounts and templates (filter version 2): (a) share of comments by bot accounts, by subreddit;
 #        (b) AI-matched template texts removed, by subreddit
 #   r/mentalhealth is left out of every figure (EXCLUDE_FROM_FIGURES).
@@ -83,41 +83,40 @@ CAT_COLS <- c(
 )
 cat_label <- function(x) ifelse(x == "General (comparator)", "AskReddit", x)
 
-# Issues (config/issues.csv, list v3, 5 Dec 2026): a label for each issue id, and the theme it belongs to in F7.
-# Edit here to rename or regroup. An issue not listed here keeps its id as its label and goes in "Other".
+# Issues (config/issues.csv, list v3, 5 Dec 2026): a label for each issue id. Where an issue carries on from list v2.1
+# it keeps its old name, so the figures read as before. An issue not listed here is shown by its id.
 ISSUE_LIST <- "Issue list v3 (5 Dec 2026)"
 ISSUES <- tribble(
-  ~issue,                     ~label,                            ~theme,
-  "job_hunt",                 "Job hunting",                     "Work and the economy",
-  "labor_automation",         "Automation and jobs",             "Work and the economy",
-  "economy_capitalism",       "Economy and capitalism",          "Work and the economy",
-  "using_ai",                 "Asking and using AI",             "Using AI",
-  "claude_coding",            "Coding with AI",                  "Using AI",
-  "education",                "Education",                       "Using AI",
-  "health_medicine",          "Health and medicine",             "Using AI",
-  "companion_chatbots",       "AI companions",                   "Using AI",
-  "disability_accessibility", "Disability and accessibility",    "Using AI",
-  "ai_images_slop",           "AI images and slop",              "Media and culture",
-  "ai_art_entertainment",     "AI art, video, music and games",  "Media and culture",
-  "bots_social_media",        "Bots and social media",           "Media and culture",
-  "ai_companies_models",      "AI companies and models",         "The technology and its future",
-  "ai_capabilities",          "Capabilities and limits",         "The technology and its future",
-  "agi_existential_risk",     "AGI and existential risk",        "The technology and its future",
-  "ai_consciousness",         "AI consciousness",                "The technology and its future",
-  "national_politics",        "National politics",               "Politics and regulation",
-  "law_regulation",           "Law and regulation",              "Politics and regulation",
-  "privacy_surveillance",     "Privacy and surveillance",        "Politics and regulation",
-  "military_security",        "Military and security",           "Politics and regulation",
-  "data_centers",             "Data centers",                    "Data centers",
-  "pro_anti_debate",          "Pro- and anti-AI debate",         "The AI debate",
-  "anti_ai_slurs",            "Anti-AI slurs",                   "The AI debate"
+  ~issue,                     ~label,
+  "national_politics",        "Politicians and parties",
+  "using_ai",                 "Using AI as a tool or source",
+  "data_centers",             "Data centers, energy and water",
+  "labor_automation",         "Jobs and work",
+  "job_hunt",                 "Job hunting",
+  "economy_capitalism",       "Economy and capitalism",
+  "ai_images_slop",           "Slop and low-quality content",
+  "military_security",        "Military and geopolitics",
+  "law_regulation",           "Regulation and law",
+  "ai_companies_models",      "AI companies and models",
+  "ai_art_entertainment",     "AI art, video, music and games",
+  "claude_coding",            "Coding with AI",
+  "education",                "Education",
+  "health_medicine",          "Health and medicine",
+  "companion_chatbots",       "AI companions",
+  "disability_accessibility", "Disability and accessibility",
+  "bots_social_media",        "Bots and social media",
+  "privacy_surveillance",     "Privacy and surveillance",
+  "ai_capabilities",          "Capabilities and limits",
+  "agi_existential_risk",     "AGI and existential risk",
+  "ai_consciousness",         "AI consciousness",
+  "pro_anti_debate",          "Pro- and anti-AI debate",
+  "anti_ai_slurs",            "Anti-AI slurs"
 )
-THEME_COLS <- c("Work and the economy" = "#5B7FA6", "Using AI" = "#6FA58C", "Media and culture" = "#C397B0",
-                "The technology and its future" = "#D8B26E", "Politics and regulation" = "#9DBFD8",
-                "Data centers" = "#C98B6B", "The AI debate" = "#8F7391", "Other" = "grey80")
-issue_label <- function(id) ifelse(id %in% ISSUES$issue, ISSUES$label[match(id, ISSUES$issue)],
-                                   gsub("_", " ", id))
-issue_theme <- function(id) ifelse(id %in% ISSUES$issue, ISSUES$theme[match(id, ISSUES$issue)], "Other")
+issue_label <- function(id) ifelse(id %in% ISSUES$issue, ISSUES$label[match(id, ISSUES$issue)], gsub("_", " ", id))
+# F7 and F8 come in two versions: all issues, and without this broad one ("_excl_ai_companies"), which can crowd out
+# the rest. 06_issue_counts.py writes "(no issue except ai_companies_models)" for the second version's no-issue share.
+BROAD_ISSUE <- "ai_companies_models"
+TOP_N <- 10                                # F7: the 10 most mentioned issues get their own color, the rest are "Other issues"
 POLITICS <- c("Politics: general", "Politics: partisan", "Politics: ideological", "Cross-partisan Q&A")
 
 # Grouped community types for the overview charts (politics combined)
@@ -587,150 +586,157 @@ if (file.exists(is_path)) {
   f7c_cats <- c("Politics", "Work and creative", "Environment", "State and local")  # F7c: one row; Politics = all four political types
   f7_all_cats <- union(f7_cats, f7b_cats)
   f7_levels <- union(f7_all_cats, f7c_cats)
+  NONE_EXCL <- paste0("(no issue except ", BROAD_ISSUE, ")")
   iss_raw <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
     filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss_raw$period[iss_raw$month >= PERIODS$from[i] & iss_raw$month <= PERIODS$to[i]] <- PERIODS$period[i]
-  old_names <- setdiff(unique(iss_raw$issue), c(ISSUES$issue, "(all AI matches)", "(no issue)"))
-  if (length(old_names)) cat("  note: issues not in ISSUES (labelled by id, theme 'Other'):", paste(old_names, collapse = ", "),
-                             "\n  (counts from an older issue list? rerun 06_issue_counts.py)\n")
+  specials <- c("(all AI matches)", "(no issue)", NONE_EXCL)
+  unknown <- setdiff(unique(iss_raw$issue), c(ISSUES$issue, specials))
+  if (length(unknown)) cat("  note: issues not in ISSUES (shown by their id):", paste(unknown, collapse = ", "),
+                           "\n  (counts from an older issue list? rerun 06_issue_counts.py)\n")
+  has_excl <- NONE_EXCL %in% iss_raw$issue
+  if (!has_excl) cat("  note: no", NONE_EXCL, "rows (rerun 06_issue_counts.py): the _excl_ai_companies versions",
+                     "leave the no-issue shares out\n")
   iss <- iss_raw |> filter(category %in% c(f7_all_cats, POLITICS), !is.na(period)) |>
     group_by(category, period, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
   iss <- bind_rows(iss, iss |> filter(category %in% POLITICS) |> group_by(period, issue) |>
                      summarise(n = sum(n), .groups = "drop") |> mutate(category = "Politics"))   # disjoint subreddits, so sums are exact
   totals <- iss |> filter(issue == "(all AI matches)") |> select(category, period, ai_matches = n)
-  none <- iss |> filter(issue == "(no issue)") |> select(category, period, no_issue = n)
-  mentions <- iss |> filter(!issue %in% c("(all AI matches)", "(no issue)")) |>
-    mutate(theme = issue_theme(issue), label = issue_label(issue))
-  themes_used <- intersect(names(THEME_COLS), unique(mentions$theme))
-  light <- names(THEME_COLS)[colSums(col2rgb(THEME_COLS) * c(0.299, 0.587, 0.114)) > 165]   # dark text on light fills
-
-  # Themes: each bar divides the group's issue mentions in that period among the themes (fixed order, every theme
-  # shown); outlined: the group's most mentioned theme in 2026
   now_lab <- PERIODS$period[4]
-  f7 <- mentions |> group_by(category, period, theme) |> summarise(n = sum(n), .groups = "drop") |>
-    complete(category, period, theme = themes_used, fill = list(n = 0)) |>
-    group_by(category, period) |> mutate(share = if (sum(n) > 0) 100 * n / sum(n) else 0) |> ungroup()
-  highlight <- f7 |> filter(period == now_lab) |> group_by(category) |> slice_max(n, n = 1, with_ties = FALSE) |>
-    select(category, highlight = theme)
-  f7 <- f7 |> left_join(highlight, by = "category") |>
-    mutate(order = match(theme, names(THEME_COLS))) |> arrange(category, period, order) |>
-    group_by(category, period) |> mutate(ymax = cumsum(share), ymin = ymax - share) |> ungroup() |>
-    left_join(totals, by = c("category", "period")) |> left_join(none, by = c("category", "period")) |>
-    filter(!is.na(ai_matches)) |>
-    mutate(period = factor(period, levels = PERIODS$period), x = as.integer(period),
-           cat_lab = factor(cat_label(category), levels = cat_label(f7_levels)),
-           theme = factor(theme, levels = names(THEME_COLS)),
-           is_highlight = as.character(theme) == highlight)
-  bar_notes <- f7 |> distinct(cat_lab, category, period, x, ai_matches, no_issue) |>
-    mutate(note = paste0("n = ", comma(ai_matches), "\nno issue: ", round(100 * no_issue / ai_matches), "%"))
-  THEME_CAPTION <- paste(SOURCE, "One text can mention several issues; bars divide all issue mentions among the themes.",
-                         "Above each bar: AI matches and the share mentioning none of the issues.", paste0(ISSUE_LIST, "."))
+  PALETTE <- c("#5B7FA6", "#D8B26E", "#6FA58C", "#C397B0", "#9DBFD8", "#C98B6B", "#A89A7C", "#8F7391", "#B9C47A", "#E39A8C")
 
-  f7_plot <- function(d, notes, title, base = 10, wrap = 220) {
-    ggplot(d) +
-      geom_rect(aes(xmin = x - 0.38, xmax = x + 0.38, ymin = ymin, ymax = ymax, fill = theme),
-                colour = "white", linewidth = 0.25) +
-      geom_rect(data = d |> filter(is_highlight), aes(xmin = x - 0.38, xmax = x + 0.38, ymin = ymin, ymax = ymax),
-                fill = NA, colour = "black", linewidth = 0.5) +
-      geom_text(data = d |> filter(share >= 7), aes(x, (ymin + ymax) / 2, label = paste0(round(share), "%"),
-                colour = as.character(theme) %in% light),
-                size = base * 0.25, fontface = "bold", show.legend = FALSE) +
-      scale_colour_manual(values = c(`TRUE` = "grey15", `FALSE` = "white"), guide = "none") +
-      geom_text(data = notes, aes(x, 101.5, label = note), vjust = 0, size = base * 0.24, colour = "grey30", lineheight = 0.9) +
-      scale_fill_manual(values = THEME_COLS[themes_used], breaks = themes_used, name = NULL, drop = FALSE) +
-      scale_x_continuous(breaks = seq_along(PERIODS$period), labels = PERIODS$period, expand = expansion(add = 0.5)) +
-      scale_y_continuous(breaks = seq(0, 100, 25), limits = c(0, 100), oob = oob_keep, labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-      coord_cartesian(clip = "off") +
-      labs(title = title,
-           subtitle = "Share of issue mentions in AI-matched posts and comments, by theme. Outlined: the group's most mentioned theme in 2026.",
-           x = NULL, y = NULL,
-           caption = paste(strwrap(THEME_CAPTION, width = if (base >= 11) 140 else wrap), collapse = "\n")) +
-      theme_memo(base) + theme(plot.subtitle = element_text(margin = margin(b = 30)), legend.position = "right",
-                               axis.text.x = element_text(size = base - 2, lineheight = 0.9),
-                               strip.text = element_text(face = "bold", hjust = 0, size = base + 0.5, margin = margin(b = 30)))
-  }
-  theme_data <- function(d) d |> transmute(category, period = gsub("\n", " ", period), theme, mentions = n,
-                                           share = round(share, 1), ai_matches, no_issue)
-  for (v in list(list(cats = f7_cats, name = "F7_issues_by_type"), list(cats = f7b_cats, name = "F7b_issues_by_type_environment"))) {
-    d <- f7 |> filter(category %in% v$cats) |> mutate(cat_lab = factor(as.character(cat_lab), levels = cat_label(v$cats)))
-    notes <- bar_notes |> filter(category %in% v$cats) |> mutate(cat_lab = factor(as.character(cat_lab), levels = cat_label(v$cats)))
-    p <- f7_plot(d, notes, "Issues mentioned in AI discussions, by theme, community type and period") +
-      facet_wrap(~cat_lab, ncol = 3) + theme(panel.spacing.y = unit(20, "pt"), panel.spacing.x = unit(14, "pt"),
-                                            plot.subtitle = element_text(margin = margin(b = 8)))
-    save_fig(p, v$name, w = 14, h = 10, data = theme_data(d))
-  }
-  # F7c: four groups on one row, legend underneath
-  d <- f7 |> filter(category %in% f7c_cats) |>
-    mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
-                            levels = c("Politics (all political subreddits)", cat_label(f7c_cats[-1]))))
-  notes <- bar_notes |> filter(category %in% f7c_cats) |>
-    mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
-                            levels = levels(d$cat_lab)))
-  p <- f7_plot(d, notes, "Issues mentioned in AI discussions, by theme, community type and period") +
-    facet_wrap(~cat_lab, nrow = 1) +
-    labs(caption = paste(strwrap(paste(THEME_CAPTION, POLITICS_NOTE), width = 230), collapse = "\n")) +
-    guides(fill = guide_legend(nrow = 1)) +
-    theme(legend.position = "bottom", legend.text = element_text(size = 10), legend.key.width = unit(16, "pt"),
-          panel.spacing.x = unit(14, "pt"), plot.subtitle = element_text(margin = margin(b = 8)))
-  save_fig(p, "F7c_issues_four_groups", w = 17, h = 7.5, data = theme_data(d))
+  top_issues <- function(m) m |> filter(period == now_lab, category %in% f7_cats) |>
+    left_join(totals, by = c("category", "period")) |> group_by(issue) |> summarise(s = mean(n / ai_matches)) |>
+    arrange(desc(s)) |> pull(issue)
+  # colors follow the version with every issue, so an issue keeps its color in both versions
+  all_mentions <- iss |> filter(!issue %in% specials)
+  highlight_all <- all_mentions |> filter(period == now_lab) |> group_by(category) |> slice_max(n, n = 1, with_ties = FALSE)
+  keep_all <- head(unique(c(highlight_all$issue[highlight_all$category %in% f7_cats], top_issues(all_mentions))), TOP_N)
+  base_cols <- setNames(PALETTE[seq_along(keep_all)], keep_all)
 
-  # Heatmaps: share of AI-matched posts and comments mentioning each issue (a text can mention several), rows
-  # grouped by theme. Cells under 20 AI matches are left blank.
-  MIN_N <- 20
-  heat <- function(d, xvar, title, subtitle, name, w, h, note = NULL) {
-    d <- d |> mutate(label = factor(label, levels = rev(unique(label[order(match(theme, names(THEME_COLS)), label)]))),
-                     theme = factor(theme, levels = names(THEME_COLS)),
-                     pct = ifelse(ai_matches >= MIN_N, 100 * n / ai_matches, NA_real_),
-                     txt = case_when(is.na(pct) ~ "", pct >= 9.95 ~ sprintf("%.0f", pct), pct >= 0.05 ~ sprintf("%.1f", pct),
-                                     TRUE ~ "0"))
-    top <- max(d$pct, na.rm = TRUE)
-    p <- ggplot(d, aes(.data[[xvar]], label, fill = pct)) +
-      geom_tile(colour = "white", linewidth = 0.6) +
-      geom_text(aes(label = txt, colour = !is.na(pct) & pct > top * 0.55), size = 3) +
-      scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
-      scale_fill_gradient(low = "#F3F6FA", high = "#1F4E79", na.value = "grey95", limits = c(0, top),
-                          labels = \(x) paste0(x, "%"), name = "% of AI\nmatches") +
-      facet_grid(theme ~ ., scales = "free_y", space = "free_y", switch = "y") +
-      scale_x_discrete(position = "top") +
-      labs(title = title, subtitle = subtitle, x = NULL, y = NULL,
-           caption = paste(strwrap(paste(SOURCE, "One text can mention several issues, so columns can add to more than 100%.",
-                                         paste0("Blank: fewer than ", MIN_N, " AI matches."), paste0(ISSUE_LIST, "."), note),
-                                   width = 150), collapse = "\n")) +
-      theme_memo(10) + theme(axis.line = element_blank(), axis.ticks = element_blank(),
-                             strip.placement = "outside", strip.text.y.left = element_text(angle = 0, hjust = 1, face = "bold", size = 8.5),
-                             panel.spacing.y = unit(3, "pt"), axis.text.x.top = element_text(lineheight = 0.9))
-    save_fig(p, name, w = w, h = h,
-             data = d |> transmute(across(all_of(xvar), ~ gsub("\n", " ", .x)), theme, issue, label, mentions = n, ai_matches,
-                                   pct = round(pct, 2)))
+  f7_version <- function(excl, suffix, version_note) {
+    mentions <- iss |> filter(!issue %in% c(specials, excl))
+    none_lab <- if (length(excl)) NONE_EXCL else "(no issue)"
+    none <- iss |> filter(issue == none_lab) |> select(category, period, no_issue = n)
+    # The highlighted issue in each group: its most mentioned issue in 2026 (bottom of each bar)
+    highlight <- mentions |> filter(period == now_lab) |> group_by(category) |> slice_max(n, n = 1, with_ties = FALSE) |>
+      select(category, highlight = issue)
+    keep <- head(unique(c(highlight$highlight[highlight$category %in% f7_cats], top_issues(mentions))), TOP_N)
+    cols <- base_cols[intersect(keep, names(base_cols))]
+    free <- setdiff(PALETTE, cols)                                     # new issues take the colors left free
+    new <- setdiff(keep, names(cols))
+    cols <- c(cols, setNames(free[seq_along(new)], new))[keep]
+    ISSUE_COLS <- c(setNames(cols, issue_label(keep)), "Other issues" = "grey86")
+    light <- names(ISSUE_COLS)[colSums(col2rgb(ISSUE_COLS) * c(0.299, 0.587, 0.114)) > 165]   # dark text on light fills
+
+    f7 <- mentions |> mutate(issue = ifelse(issue %in% keep, issue, "Other issues")) |>
+      group_by(category, period, issue) |> summarise(n = sum(n), .groups = "drop") |>
+      left_join(highlight, by = "category") |>
+      group_by(category, period) |> mutate(share = 100 * n / sum(n)) |> ungroup() |>
+      mutate(order = case_when(issue == highlight ~ 0, issue == "Other issues" ~ 99, TRUE ~ match(issue, keep))) |>
+      arrange(category, period, order) |>
+      group_by(category, period) |> mutate(ymax = cumsum(share), ymin = ymax - share) |> ungroup() |>
+      left_join(totals, by = c("category", "period")) |> left_join(none, by = c("category", "period")) |>
+      mutate(is_highlight = issue == highlight,
+             issue = ifelse(issue == "Other issues", issue, issue_label(issue)),
+             period = factor(period, levels = PERIODS$period), x = as.integer(period),
+             cat_lab = factor(cat_label(category), levels = cat_label(f7_levels)),
+             issue = factor(issue, levels = names(ISSUE_COLS)))
+    bar_notes <- f7 |> distinct(cat_lab, category, period, x, ai_matches, no_issue) |>
+      mutate(note = ifelse(is.na(no_issue), paste0("n = ", comma(ai_matches)),
+                           paste0("n = ", comma(ai_matches), "\nno issue: ", round(100 * no_issue / ai_matches), "%")))
+    cap <- paste(SOURCE, "One text can mention several issues; bars divide all issue mentions.",
+                 "Above each bar: AI matches and the share mentioning none of the issues.", paste0(ISSUE_LIST, "."), version_note)
+
+    f7_plot <- function(d, notes, title, base = 10) {
+      ggplot(d) +
+        geom_rect(aes(xmin = x - 0.38, xmax = x + 0.38, ymin = ymin, ymax = ymax, fill = issue),
+                  colour = "white", linewidth = 0.25) +
+        geom_rect(data = d |> filter(is_highlight), aes(xmin = x - 0.38, xmax = x + 0.38, ymin = ymin, ymax = ymax),
+                  fill = NA, colour = "black", linewidth = 0.5) +
+        geom_text(data = d |> filter(share >= 5), aes(x, (ymin + ymax) / 2, label = paste0(round(share), "%"),
+                  colour = issue %in% light),
+                  size = base * 0.25, fontface = "bold", show.legend = FALSE) +
+        scale_colour_manual(values = c(`TRUE` = "grey15", `FALSE` = "white"), guide = "none") +
+        geom_text(data = notes, aes(x, 101.5, label = note), vjust = 0, size = base * 0.24, colour = "grey30", lineheight = 0.9) +
+        scale_fill_manual(values = ISSUE_COLS, name = NULL, drop = FALSE) +
+        scale_x_continuous(breaks = seq_along(PERIODS$period), labels = PERIODS$period, expand = expansion(add = 0.5)) +
+        scale_y_continuous(breaks = seq(0, 100, 25), limits = c(0, 100), oob = oob_keep, labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
+        coord_cartesian(clip = "off") +
+        labs(title = title,
+             subtitle = paste0("Share of issue mentions in AI-matched posts and comments; the ", TOP_N,
+                               " most mentioned issues in color. Outlined: the group's most mentioned issue in 2026."),
+             x = NULL, y = NULL, caption = paste(strwrap(cap, width = if (base >= 11) 140 else 220), collapse = "\n")) +
+        theme_memo(base) + theme(plot.subtitle = element_text(margin = margin(b = 30)), legend.position = "right",
+                                 axis.text.x = element_text(size = base - 2, lineheight = 0.9),
+                                 strip.text = element_text(face = "bold", hjust = 0, size = base + 0.5, margin = margin(b = 30)))
+    }
+    to_data <- function(d) d |> transmute(category, period = gsub("\n", " ", period), issue, mentions = n,
+                                          share = round(share, 1), ai_matches, no_issue)
+    title <- paste0("Issues mentioned in AI discussions, by community type and period",
+                    if (length(excl)) ", without AI companies and models" else "")
+    for (v in list(list(cats = f7_cats, name = "F7_issues_by_type"), list(cats = f7b_cats, name = "F7b_issues_by_type_environment"))) {
+      d <- f7 |> filter(category %in% v$cats) |> mutate(cat_lab = factor(as.character(cat_lab), levels = cat_label(v$cats)))
+      notes <- bar_notes |> filter(category %in% v$cats) |> mutate(cat_lab = factor(as.character(cat_lab), levels = cat_label(v$cats)))
+      p <- f7_plot(d, notes, title) +
+        facet_wrap(~cat_lab, ncol = 3) + theme(panel.spacing.y = unit(20, "pt"), panel.spacing.x = unit(14, "pt"),
+                                              plot.subtitle = element_text(margin = margin(b = 8)))
+      save_fig(p, paste0(v$name, suffix), w = 14, h = 10, data = to_data(d))
+    }
+    # F7c: four groups on one row, legend underneath
+    d <- f7 |> filter(category %in% f7c_cats) |>
+      mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
+                              levels = c("Politics (all political subreddits)", cat_label(f7c_cats[-1]))))
+    notes <- bar_notes |> filter(category %in% f7c_cats) |>
+      mutate(cat_lab = factor(ifelse(category == "Politics", "Politics (all political subreddits)", as.character(cat_lab)),
+                              levels = levels(d$cat_lab)))
+    p <- f7_plot(d, notes, title) +
+      facet_wrap(~cat_lab, nrow = 1) +
+      labs(caption = paste(strwrap(paste(cap, POLITICS_NOTE), width = 230), collapse = "\n")) +
+      guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
+      theme(legend.position = "bottom", legend.text = element_text(size = 10), legend.key.width = unit(16, "pt"),
+            panel.spacing.x = unit(14, "pt"), plot.subtitle = element_text(margin = margin(b = 8)))
+    save_fig(p, paste0("F7c_issues_four_groups", suffix), w = 17, h = 7.5, data = to_data(d))
+
+    for (c in union(f7_all_cats, "Politics")) {
+      slug <- gsub("[^a-z]+", "_", tolower(cat_label(c)))
+      p <- f7_plot(f7 |> filter(category == c), bar_notes |> filter(category == c),
+                   paste0("Issues mentioned in AI discussions: ", cat_label(c), ", by period",
+                          if (length(excl)) ", without AI companies and models" else ""), base = 11)
+      save_fig(p, paste0("F7_issues_", sub("_$", "", slug), suffix), w = 9, h = 6)
+    }
   }
-  # F7d: every issue by community type, Jan-Oct 2026 (all community types, AI communities and tech included)
+  f7_version(character(), "", "")
+  f7_version(BROAD_ISSUE, "_excl_ai_companies", "AI companies and models left out: a text naming only them counts as mentioning no issue.")
+
+  # F7d: every issue by community type, Jan-Oct 2026: share of AI-matched posts and comments mentioning it
   grp_levels <- c("AI communities", "Tech", "Work and creative", "Environment", "Politics", "State and local", "AskReddit")
   g26 <- iss_raw |> filter(month >= NOW[1], month <= NOW[2]) |> mutate(group = to_group(category)) |> filter(!is.na(group)) |>
     group_by(group, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
   g_tot <- g26 |> filter(issue == "(all AI matches)") |> select(group, ai_matches = n)
-  g26 <- g26 |> filter(!issue %in% c("(all AI matches)", "(no issue)")) |>
-    complete(group, issue, fill = list(n = 0)) |> left_join(g_tot, by = "group") |>
-    mutate(theme = issue_theme(issue), label = issue_label(issue),
-           group = factor(group, levels = grp_levels),
-           grp_lab = factor(paste0(group, "\n(n = ", short_lab(ai_matches), ")"),
-                            levels = unique(paste0(group, "\n(n = ", short_lab(ai_matches), ")")[order(group)])))
-  heat(g26, "grp_lab", "Issues mentioned in AI discussions, by community type, Jan-Oct 2026",
-       "Share of AI-matched posts and comments mentioning each issue", "F7d_issues_heatmap_by_type", w = 11, h = 9,
-       note = POLITICS_NOTE)
-  # Each group on its own: issue by period
-  for (c in union(f7_all_cats, "Politics")) {
-    slug <- gsub("[^a-z]+", "_", tolower(cat_label(c)))
-    d <- mentions |> filter(category == c) |> select(period, issue, n) |>
-      complete(period = PERIODS$period, issue = unique(mentions$issue), fill = list(n = 0)) |>
-      left_join(totals |> filter(category == c) |> select(period, ai_matches), by = "period") |>
-      mutate(ai_matches = coalesce(ai_matches, 0), theme = issue_theme(issue), label = issue_label(issue),
-             per_lab = factor(paste0(period, "\n(n = ", short_lab(ai_matches), ")"),
-                              levels = paste0(PERIODS$period, "\n(n = ", short_lab(ai_matches[match(PERIODS$period, period)]), ")")))
-    heat(d, "per_lab", paste0("Issues mentioned in AI discussions: ", cat_label(c), ", by period"),
-         "Share of AI-matched posts and comments mentioning each issue", paste0("F7_issues_", sub("_$", "", slug)),
-         w = 9.5, h = 9, note = if (c == "Politics") POLITICS_NOTE else NULL)
-  }
+  g26 <- g26 |> filter(!issue %in% specials) |> complete(group, issue, fill = list(n = 0)) |>
+    left_join(g_tot, by = "group") |> mutate(pct = 100 * n / ai_matches, label = issue_label(issue))
+  ord <- g26 |> group_by(label) |> summarise(s = sum(n) / sum(ai_matches)) |> arrange(s) |> pull(label)
+  g26 <- g26 |> mutate(label = factor(label, levels = ord), group = factor(group, levels = grp_levels),
+                       grp_lab = factor(paste0(group, "\n(n = ", short_lab(ai_matches), ")"),
+                                        levels = unique(paste0(group, "\n(n = ", short_lab(ai_matches), ")")[order(group)])),
+                       txt = ifelse(pct >= 9.95, sprintf("%.0f", pct), sprintf("%.1f", pct)))
+  top <- max(g26$pct, na.rm = TRUE)
+  p <- ggplot(g26, aes(grp_lab, label, fill = pct)) +
+    geom_tile(colour = "white", linewidth = 0.6) +
+    geom_text(aes(label = txt, colour = pct > top * 0.55), size = 3) +
+    scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
+    scale_fill_gradient(low = "#F3F6FA", high = "#1F4E79", limits = c(0, top), labels = \(x) paste0(x, "%"), name = "% of AI\nmatches") +
+    scale_x_discrete(position = "top") +
+    labs(title = "Issues mentioned in AI discussions, by community type, Jan-Oct 2026",
+         subtitle = "Share of AI-matched posts and comments mentioning each issue; issues ordered by their share across all groups",
+         x = NULL, y = NULL,
+         caption = paste(strwrap(paste(SOURCE, "One text can mention several issues, so columns can add to more than 100%.",
+                                       paste0(ISSUE_LIST, "."), POLITICS_NOTE), width = 150), collapse = "\n")) +
+    theme_memo(10) + theme(axis.line = element_blank(), axis.ticks = element_blank(), axis.text.x.top = element_text(lineheight = 0.9))
+  save_fig(p, "F7d_issues_heatmap_by_type", w = 10.5, h = 8.5,
+           data = g26 |> transmute(group, issue, label, mentions = n, ai_matches, pct = round(pct, 2)))
 } else {
   cat("  F7 skipped: ", is_path, " not found (run 06_issue_counts.py)\n")
 }
@@ -743,37 +749,47 @@ if (file.exists(is_path)) {
     m <- col2rgb(col) / 255; rgb(t(m + (1 - m) * amount))
   }
   SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
-  ni <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x)) |>
-    filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
-    mutate(category = if_else(category == "Local", "State and local", category)) |>
-    filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", "(no issue)")) |>
-    group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
-    pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
-    rename(ai_matches = `(all AI matches)`, none = `(no issue)`) |>
-    mutate(group = to_group(category)) |> filter(group %in% big5) |>
-    left_join(size_2026, by = c("subreddit", "category"))
-
-  f8a <- ni |> group_by(group) |> summarise(ai_matches = sum(ai_matches), none = sum(none), .groups = "drop") |>
-    mutate(issue = ai_matches - none) |>
-    pivot_longer(c(issue, none), names_to = "part", values_to = "n") |>
-    mutate(pct = 100 * n / ai_matches, part = factor(SPLIT[part], levels = rev(SPLIT)),   # issue content stacks first (left)
-           group = factor(group, levels = rev(big5)),
-           fill = ifelse(part == SPLIT["issue"], GROUP_COLS[as.character(group)], tint(GROUP_COLS[as.character(group)])))
-  p <- ggplot(f8a, aes(pct, group)) +
-    geom_col(aes(fill = fill, group = part), width = 0.65, colour = "white", linewidth = 0.4) +
-    geom_text(aes(label = paste0(round(pct), "%"), colour = part == SPLIT["issue"], group = part),
-              position = position_stack(vjust = 0.5), size = 3.6, fontface = "bold") +
-    scale_fill_identity() +
-    scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
-    scale_x_continuous(breaks = seq(0, 100, 20), limits = c(0, 100), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-    labs(title = "Issue content in AI-matched posts and comments, by community type, Jan-Oct 2026",
-         subtitle = paste0("Darker: names at least one of the ", nrow(ISSUES), " issues (job hunting, data centers, national politics, ...). ",
-                           "Lighter: no clear issue content."),
-         x = NULL, y = NULL,
-         caption = paste0(SOURCE, "\n", POLITICS_NOTE, " ", ISSUE_LIST, ".")) +
-    theme_memo() + theme(plot.margin = margin(6, 18, 6, 6))
-  save_fig(p, "F8a_issue_content_by_type", w = 9.5, h = 4.8,
-           data = f8a |> transmute(group, part, n, pct = round(pct, 1), ai_matches))
+  f8_version <- function(none_row, suffix, n_issues, examples, note) {
+    raw <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x))
+    if (!none_row %in% raw$issue) {
+      cat("  F8a", suffix, "skipped: no", none_row, "rows (rerun 06_issue_counts.py)\n")
+      return(invisible())
+    }
+    ni <- raw |> filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
+      mutate(category = if_else(category == "Local", "State and local", category)) |>
+      filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", none_row)) |>
+      mutate(issue = ifelse(issue == none_row, "none", "ai_matches")) |>
+      group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
+      pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
+      mutate(group = to_group(category)) |> filter(group %in% big5)
+    f8a <- ni |> group_by(group) |> summarise(ai_matches = sum(ai_matches), none = sum(none), .groups = "drop") |>
+      mutate(issue = ai_matches - none) |>
+      pivot_longer(c(issue, none), names_to = "part", values_to = "n") |>
+      mutate(pct = 100 * n / ai_matches, part = factor(SPLIT[part], levels = rev(SPLIT)),   # issue content stacks first (left)
+             group = factor(group, levels = rev(big5)),
+             fill = ifelse(part == SPLIT["issue"], GROUP_COLS[as.character(group)], tint(GROUP_COLS[as.character(group)])))
+    p <- ggplot(f8a, aes(pct, group)) +
+      geom_col(aes(fill = fill, group = part), width = 0.65, colour = "white", linewidth = 0.4) +
+      geom_text(aes(label = paste0(round(pct), "%"), colour = part == SPLIT["issue"], group = part),
+                position = position_stack(vjust = 0.5), size = 3.6, fontface = "bold") +
+      scale_fill_identity() +
+      scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
+      scale_x_continuous(breaks = seq(0, 100, 20), limits = c(0, 100), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
+      labs(title = "Issue content in AI-matched posts and comments, by community type, Jan-Oct 2026",
+           subtitle = paste0("Darker: names at least one of the ", n_issues, " issues (", examples, ", ...). ",
+                             "Lighter: no clear issue content."),
+           x = NULL, y = NULL,
+           caption = paste0(SOURCE, "\n", POLITICS_NOTE, " ", ISSUE_LIST, ".", note)) +
+      theme_memo() + theme(plot.margin = margin(6, 18, 6, 6))
+    save_fig(p, paste0("F8a_issue_content_by_type", suffix), w = 9.5, h = 4.8,
+             data = f8a |> transmute(group, part, n, pct = round(pct, 1), ai_matches))
+  }
+  n_all <- length(setdiff(unique(read_csv(is_path, show_col_types = FALSE, col_select = "issue")$issue),
+                          c("(all AI matches)", "(no issue)", paste0("(no issue except ", BROAD_ISSUE, ")"))))
+  f8_version("(no issue)", "", n_all, "jobs, data centers, politicians", "")
+  f8_version(paste0("(no issue except ", BROAD_ISSUE, ")"), "_excl_ai_companies", n_all - 1,
+             "jobs, data centers, politicians",
+             " AI companies and models not counted as an issue: a text naming only them counts as no clear issue content.")
 
   # F8b (no issue content by subreddit) dropped 24 Nov 2026: too dense to read; F8a carries the point.
 } else {

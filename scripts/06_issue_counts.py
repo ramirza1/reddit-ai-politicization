@@ -9,7 +9,8 @@ config/issues.csv and run again to refine the issues: each run keeps its own fol
 
 An issue is mentioned when any of its terms appears in the same post or comment as the AI match.
 One post or comment can mention several issues (never sum the issue rows); "(no issue)" counts AI
-matches that mention none, and "(all AI matches)" gives the total for shares.
+matches that mention none, and "(all AI matches)" gives the total for shares. "(no issue except X)" counts the AI
+matches that mention no issue other than X, for figures that leave a broad issue (X, see BROAD) out.
 
 Output, one folder per run, never overwritten:
   <work_root>/issue_counts/runs/<YYYYMMDD_HHMMSS>/, a copy in <work_root>/issue_counts/latest/,
@@ -40,6 +41,11 @@ import pyarrow.parquet as pq
 from common import CONFIG, REPO, load_bot_ids, load_paths, load_subreddits, match, norm_sub, read_csv_rows
 
 TOTAL, NONE = "(all AI matches)", "(no issue)"
+# Broad issues that some figures leave out (07's "excluding AI companies" versions): for each, a row counting the AI
+# matches that mention no issue other than it, so "no clear issue content" can be shown without it too.
+BROAD = ["ai_companies_models"]
+def none_without(issue: str) -> str:
+    return f"(no issue except {issue})"
 SNIPPET = 600
 
 
@@ -110,6 +116,7 @@ def main() -> None:
             text = t["text"].combine_chunks()
             mon = t["month"].to_numpy(zero_copy_only=False)
             any_issue = np.zeros(len(t), dtype=bool)
+            other_issue = {b: np.zeros(len(t), dtype=bool) for b in BROAD if b in issues}   # any issue but b
             df = pd.DataFrame({"month": mon})
             for issue in [TOTAL]:
                 for m, n in df.groupby("month").size().items():
@@ -117,6 +124,9 @@ def main() -> None:
             for issue, pat in issues.items():
                 hit = match(text, pat)
                 any_issue |= hit
+                for b in other_issue:
+                    if issue != b:
+                        other_issue[b] |= hit
                 for m, n in df[hit].groupby("month").size().items():
                     counts.append((sub, cat, m, issue, col, int(n)))
                 idx = np.flatnonzero(hit)
@@ -129,6 +139,9 @@ def main() -> None:
                                             "text": snippet(text[int(i)].as_py() or "", finders[issue])})
             for m, n in df[~any_issue].groupby("month").size().items():
                 counts.append((sub, cat, m, NONE, col, int(n)))
+            for b, hit_b in other_issue.items():
+                for m, n in df[~hit_b].groupby("month").size().items():
+                    counts.append((sub, cat, m, none_without(b), col, int(n)))
         print(f"r/{sub}", end="  ", flush=True)
     print()
 
