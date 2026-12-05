@@ -1,0 +1,158 @@
+"""How many AI-matched posts and comments to send for LLM classification, cell by cell (Paper 1, Analyses 2-3).
+
+    python scripts/17_sample_allocation.py                              # study set + r/accelerate, caps 400 and 1,000
+    python scripts/17_sample_allocation.py --take-all 1000              # take whole every cell up to the cap
+    python scripts/17_sample_allocation.py --subreddits antiai jobs     # small test first
+
+The population is the topic model's (09_topics.py's load_texts, so the same rules): AI-matched posts and comments
+in the AI working set (05_ai_texts.py), Nov 2021 to Oct 2026, bot and template texts left out (01b), at least
+--min-words words after cleaning (09's default, 20), exact duplicates dropped. Default subreddits: 09's study set
+plus the forums of the networks paper (r/accelerate is not in the study set).
+
+Cells: subreddit x period x kind (posts and comments apart). Periods are 09's years: the year before ChatGPT
+(Nov 2021-Nov 2022), Dec 2022-2023, 2024, 2025, 2026 (Jan-Oct). The --quarter-forums (default r/antiai,
+r/accelerate, r/technology) are cut by quarter instead, for Paper 2; quarters nest in years, so the weights give
+yearly figures too.
+
+Items per cell, for each cap c (default 400, about +/-5 points for a share; 1,000, about +/-3):
+    cells of up to T = min(--take-all, c) items are taken whole (no sampling error);
+    larger cells get the finite-population sample size for c, n = c * N / (N + c - 1), at least T, at most c.
+With --take-all at the cap the rule is simply n = min(N, c); a lower --take-all (default 200) lets mid-sized cells
+use the finite-population correction, which needs fewer items for the same precision.
+
+Outputs (counts only, no ids or text; <outputs_root>/sampling/):
+    allocation.csv          one row per cell: N, mean words, and for each cap the items (n_c), whether the cell is
+                            taken whole, the weight N/n, and the 95% margin of error for a 50% share (0 if whole)
+    allocation_summary.csv  for each cap: items and cells by subreddit and kind, and in total, with a rough count
+                            of text tokens (words x 1.33) to price the run
+    run_info.json           settings and the population counts at each step
+Drawing the sample itself (ids, with a fixed seed) is a later step, once a cap is chosen.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import math
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import load_paths, load_subreddits, norm_sub  # noqa: E402
+
+TOKENS_PER_WORD = 1.33          # rough, English text; only for pricing
+SMALL_CELL = 100                # flagged: too few items to say much about that cell on its own
+
+
+def quarter_of(month: pd.Series) -> pd.Series:
+    y = month.str[:4]
+    q = (month.str[5:7].astype(int) - 1) // 3 + 1
+    return y + "Q" + q.astype(str)
+
+
+def items_for(N: int, cap: int, take_all: int) -> int:
+    """Items to classify in a cell of N: whole up to T, else the finite-population size for cap, within [T, cap]."""
+    t = min(take_all, cap)
+    if N <= t:
+        return int(N)
+    fpc = math.ceil(cap * N / (N + cap - 1))
+    return int(min(cap, max(t, fpc)))
+
+
+def margin(N: int, n: int) -> float:
+    """95% margin of error for a 50% share from n of N items (finite-population corrected); 0 for a whole cell."""
+    if n >= N or n == 0:
+        return 0.0
+    return 1.96 * math.sqrt(0.25 / n * (N - n) / (N - 1))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--subreddits", nargs="+", help="default: 09's study set plus the --quarter-forums")
+    ap.add_argument("--set", default="study", help="09's subreddit set when --subreddits is not given")
+    ap.add_argument("--quarter-forums", nargs="*", default=["antiai", "accelerate", "technology"],
+                    help="cut by quarter instead of year (none: every subreddit by year)")
+    ap.add_argument("--caps", nargs="+", type=int, default=[400, 1000], help="items per cell at most, one scenario each")
+    ap.add_argument("--take-all", type=int, default=200, help="cells up to this size (or the cap) are taken whole")
+    ap.add_argument("--min-words", type=int, default=20, help="as 09_topics.py (0 keeps short comments)")
+    ap.add_argument("--pool-kinds", action="store_true", help="posts and comments in one cell")
+    ap.add_argument("--config")
+    args = ap.parse_args()
+
+    started = datetime.now()
+    cfg = load_paths(args.config)
+    m09 = importlib.import_module("09_topics")
+    m09.PERIODS = m09.PERIOD_SETS["years"]
+    qf = {norm_sub(f) for f in (args.quarter_forums or [])}
+    wanted = args.subreddits or (m09.SUB_SETS[args.set] + [f for f in (args.quarter_forums or [])])
+    seen, names = set(), []
+    for w in wanted:
+        if norm_sub(w) not in seen:
+            seen.add(norm_sub(w))
+            names.append(w)
+    rows = load_subreddits(only=names)
+    missing = sorted(seen - {norm_sub(r["subreddit"]) for r in rows})
+    if missing:
+        print(f"Not in config/subreddits.csv (skipped): {', '.join(missing)}")
+
+    df, stats = m09.load_texts(cfg["work_root"] / "ai_texts", rows, args.min_words)
+    df["kind"] = "posts and comments" if args.pool_kinds else df["kind"].map(
+        {"submissions": "posts", "comments": "comments"})
+    by_q = df["subreddit"].map(norm_sub).isin(qf)
+    df["cell_unit"] = by_q.map({True: "quarter", False: "period"})
+    df["cell"] = df["period"].astype(str)
+    df.loc[by_q, "cell"] = quarter_of(df.loc[by_q, "month"])
+
+    keys = ["subreddit", "category", "kind", "cell_unit", "cell"]
+    cells = (df.groupby(keys, dropna=False)
+               .agg(N=("id", "size"), first_month=("month", "min"), last_month=("month", "max"),
+                    mean_words=("words", "mean"))
+               .reset_index())
+    cells["mean_words"] = cells["mean_words"].round(1)
+    cells["small_cell"] = cells["N"] < SMALL_CELL
+    for c in args.caps:
+        n = cells["N"].map(lambda N: items_for(int(N), c, args.take_all))
+        cells[f"n_cap{c}"] = n
+        cells[f"whole_cap{c}"] = n >= cells["N"]
+        cells[f"weight_cap{c}"] = (cells["N"] / n).round(4)
+        cells[f"moe_cap{c}"] = [round(margin(int(N), int(k)), 4) for N, k in zip(cells["N"], n)]
+    cells = cells.sort_values(["subreddit", "kind", "cell"]).reset_index(drop=True)
+
+    summ = []
+    for c in args.caps:
+        x = cells.assign(n=cells[f"n_cap{c}"], whole=cells[f"whole_cap{c}"],
+                         words=cells[f"n_cap{c}"] * cells["mean_words"])
+        g = x.groupby(["subreddit", "kind"]).agg(N=("N", "sum"), n=("n", "sum"), cells=("N", "size"),
+                                                cells_whole=("whole", "sum"), words=("words", "sum")).reset_index()
+        tot = pd.DataFrame([{"subreddit": "(all)", "kind": "(all)", "N": x["N"].sum(), "n": x["n"].sum(),
+                             "cells": len(x), "cells_whole": int(x["whole"].sum()), "words": x["words"].sum()}])
+        g = pd.concat([g, tot], ignore_index=True)
+        g["share_sampled"] = (g["n"] / g["N"]).round(4)
+        g["est_text_tokens"] = (g["words"] * TOKENS_PER_WORD).round().astype("int64")
+        g.insert(0, "cap", c)
+        summ.append(g.drop(columns="words"))
+    summ = pd.concat(summ, ignore_index=True)
+
+    out = cfg["outputs_root"] / "sampling"
+    out.mkdir(parents=True, exist_ok=True)
+    cells.to_csv(out / "allocation.csv", index=False)
+    summ.to_csv(out / "allocation_summary.csv", index=False)
+    (out / "run_info.json").write_text(json.dumps({
+        "started": started.isoformat(timespec="seconds"), "command": sys.argv, "subreddits": [r["subreddit"] for r in rows],
+        "quarter_forums": sorted(qf), "caps": args.caps, "take_all": args.take_all, "min_words": args.min_words,
+        "pool_kinds": args.pool_kinds, "periods": m09.PERIODS, "population": stats,
+        "small_cell": SMALL_CELL, "tokens_per_word": TOKENS_PER_WORD}, indent=2, default=str))
+
+    print(f"\n{len(cells):,} cells, {int(cells['N'].sum()):,} items in the population")
+    for c in args.caps:
+        t = summ[(summ.cap == c) & (summ.subreddit == "(all)")].iloc[0]
+        print(f"  cap {c:>5,}: {int(t.n):>9,} items ({t.share_sampled:.1%}), {int(t.cells_whole):,} of {int(t.cells):,} "
+              f"cells taken whole, about {int(t.est_text_tokens):,} text tokens")
+    print(f"Wrote {out / 'allocation.csv'} and allocation_summary.csv")
+
+
+if __name__ == "__main__":
+    main()
