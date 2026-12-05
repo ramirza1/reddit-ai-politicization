@@ -670,8 +670,8 @@ def test_sample_allocation() -> None:
     make("jobs", "comments", {"2025-03": 3000, "2026-02": 150})        # big 2025 cell, small 2026 cell
     make("jobs", "submissions", {"2025-05": 600})                      # mid-sized cell
     make("antiai", "comments", {"2026-01": 1200, "2026-08": 90})       # a quarter forum: 2026Q1 and 2026Q3
-    out = run("scripts/17_sample_allocation.py", "--config", cfg, "--subreddits", "jobs", "antiai",
-              "--quarter-forums", "antiai")
+    out = run("scripts/17_sample_allocation.py", "--config", cfg, "--design", "subreddit", "--subreddits", "jobs",
+              "antiai", "--quarter-forums", "antiai")
     a = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
     c = a.set_index(["subreddit", "kind", "cell"])
     assert c.loc[("jobs", "comments", "2025"), "N"] == 3000 and c.loc[("jobs", "comments", "2026 (Jan-Oct)"), "N"] == 150
@@ -689,19 +689,36 @@ def test_sample_allocation() -> None:
     w = c.loc[("jobs", "comments", "2025")]
     assert abs(w.weight_cap400 - 3000 / 354) < 1e-3 and 0.04 < w.moe_cap400 < 0.05, w
     sm = pd.read_csv(tmp / "outputs" / "sampling" / "allocation_summary.csv")
-    tot = sm[(sm.cap == 400) & (sm.subreddit == "(all)")].iloc[0]
-    assert tot.N == 3000 + 150 + 600 + 1200 + 90 and tot.n == 354 + 150 + 241 + math.ceil(400 * 1200 / 1599) + 90, tot
+    tot = sm[(sm.cap == 400) & (sm.tier == "(all)")].iloc[0]
+    assert sm[(sm.cap == 400) & (sm.group == "(tier total)")].N.iloc[0] == 3000 + 150 + 600 + 1200 + 90
+    assert tot.n == 354 + 150 + 241 + math.ceil(400 * 1200 / 1599) + 90, tot
     info = json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())
     assert info["population"]["bot_texts_dropped"] == 3 and info["population"]["short_dropped"] == 3, info["population"]         # one per file
     for f in (tmp / "outputs" / "sampling").iterdir():
         assert "jobsc1" not in f.read_text() and "AI note" not in f.read_text()           # no ids or text
     make("mentalhealth", "comments", {"2025-03": 50})
-    run("scripts/17_sample_allocation.py", "--config", cfg, "--set", "all")             # every included subreddit
+    run("scripts/17_sample_allocation.py", "--config", cfg, "--design", "subreddit", "--set", "all")
     a2 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
     assert set(a2.subreddit) == {"jobs", "antiai"}, set(a2.subreddit)                    # mental health left out
     assert json.loads((tmp / "outputs" / "sampling" / "run_info.json").read_text())["set"] == "all"
+    # two tiers (the default): focal = study set + forums; category = every included subreddit by category x period
+    make("artisthate", "comments", {"2025-06": 2000})                                  # AI communities, not focal
+    make("cscareerquestions", "comments", {"2025-06": 500})                            # work and creative, not focal
+    run("scripts/17_sample_allocation.py", "--config", cfg)
+    a3 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation.csv")
+    foc, cat = a3[a3.tier == "focal"], a3[a3.tier == "category"].set_index(["group", "cell"])
+    assert set(foc.subreddit) == {"jobs", "antiai"}, set(foc.subreddit)                  # only focal subreddits
+    assert cat.loc[("AI communities", "2025"), "N"] == 2000                             # ArtistHate (antiai is 2026)
+    assert cat.loc[("Work and creative", "2025"), "N"] == 3000 + 600 + 500              # jobs + cscareerquestions
+    assert cat.loc[("Work and creative", "2025"), "subreddits"] == 2
+    assert (cat.kind == "posts and comments").all()                                     # kinds together
+    assert cat.loc[("Work and creative", "2025"), "n_cap400"] == m17.items_for(4100, 1000, 200)  # category cap
+    assert "Mental health" not in set(cat.index.get_level_values(0))
+    s3 = pd.read_csv(tmp / "outputs" / "sampling" / "allocation_summary.csv")
+    g = s3[(s3.cap == 400) & (s3.tier == "(all)")].iloc[0]
+    assert g.n == foc.n_cap400.sum() + cat.n_cap400.sum(), g
     print("17 sample allocation: ok (cells, whole small cells, finite-population sizes, caps, quarters, weights, "
-          "margins, no ids or text, --set all)")
+          "margins, no ids or text, --set all, two tiers)")
 
 
 if __name__ == "__main__":
