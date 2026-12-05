@@ -1,7 +1,7 @@
 """Topics in the AI talk: embedding-based topic discovery on AI-matched posts and comments.
 
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
-    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 16 study subreddits, pooled
+    python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 17 study subreddits, pooled
     python scripts/09_topics.py --set memo12 --mode pooled  # the 12 subreddits of the November runs (label pooled_memo12)
     python scripts/09_topics.py                             # final run with all-mpnet-base-v2 (about 5x slower on a CPU)
     python scripts/09_topics.py --subreddits antiai --mode per-subreddit   # one community
@@ -89,12 +89,15 @@ MEMO_SUBS = ["ChatGPT", "ClaudeAI", "antiai", "aiwars", "technology", "jobs", "L
 # r/climate), and a negatively valenced careers community (r/recruitinghell) to set against r/jobs, as r/antiai is set
 # against r/technology: negative vs neutral issue communities. Whether each is negative is measured (each
 # community's baseline tone), not assumed.
-ADDED_SUBS = ["AskReddit", "environment", "climate", "recruitinghell"]
+ADDED_SUBS = ["AskReddit", "environment", "climate", "recruitinghell",
+              # added 4 Dec 2026: the pro-AI counterpart to r/antiai and the third forum of the networks paper
+              # (an AI community only from 2024, its series start in config/subreddits.csv)
+              "accelerate"]
 STUDY_SUBS = MEMO_SUBS + ADDED_SUBS
 SUB_SETS = {"study": STUDY_SUBS, "memo12": MEMO_SUBS}
 # Contrasts the added communities are for (used in docs and figures; shares are compared within each pair)
 VALENCE_CONTRASTS = {"careers": ("jobs", "recruitinghell"), "tech": ("technology", "antiai"),
-                     "environment": ("environment", "climate")}
+                     "environment": ("environment", "climate"), "ai_stance": ("antiai", "accelerate")}
 K_MAX = 15            # above this the topics get too fine to read and name (the k sweep still reports any k given)
 PERIOD_SETS = {
     # the first pass (advisor deck, 20 Nov): four phases
@@ -679,7 +682,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--subreddits", nargs="+", help="default: --set")
     ap.add_argument("--set", choices=list(SUB_SETS), default="study",
-                    help="study: the 16 study subreddits (default); memo12: the 12 of the November runs")
+                    help="study: the 17 study subreddits (default); memo12: the 12 of the November runs")
     ap.add_argument("--mode", choices=["both", "pooled", "per-subreddit"], default="both")
     ap.add_argument("--subset", choices=["all", "no_issue", "general_only"], default="all",
                     help="no_issue: only AI matches mentioning no issue; general_only: only those matching general AI terms")

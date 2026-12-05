@@ -213,11 +213,12 @@ Full note with references: `docs/methods_topic_model.md`. In brief:
 
 - **Texts:** AI-matched posts (title and body) and comments from the discovery half; quotes, links, u/ mentions and
   markdown removed; exact duplicates and bot or template texts dropped; at least 20 words.
-- **Subreddits:** 16 (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/technology, r/jobs, r/LateStageCapitalism,
+- **Subreddits:** 17 (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/technology, r/jobs, r/LateStageCapitalism,
   r/politics, r/democrats, r/Conservative, r/Virginia, r/wisconsin; added Dec 2026: r/AskReddit, r/environment,
-  r/climate, r/recruitinghell). The additions bring a general-purpose forum, environment as a topic, and a negatively
-  valenced careers community, so that negatively and neutrally valenced issue communities can be compared: r/jobs vs
-  r/recruitinghell, r/technology vs r/antiai (and r/environment vs r/climate). Each community's usual tone is
+  r/climate, r/recruitinghell, r/accelerate). The additions bring a general-purpose forum, environment as a topic, a
+  negatively valenced careers community, and the pro-AI counterpart to r/antiai (an AI community from 2024), so that
+  negatively and neutrally valenced issue communities can be compared: r/jobs vs r/recruitinghell, r/technology vs
+  r/antiai (and r/environment vs r/climate), and anti- vs pro-AI: r/antiai vs r/accelerate. Each community's usual tone is
   measured from its non-AI posts rather than assumed. The November runs' 12 are `--set memo12`.
 - **Samples:** random within each subreddit × period cell: one model per subreddit (up to 2,000 texts per cell) and one
   pooled model (up to 1,000 per subreddit and period, so r/ChatGPT's volume does not dominate). Periods: before
