@@ -48,7 +48,7 @@ import pyarrow.parquet as pq
 from tqdm import tqdm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BOT_TEXT_RE, load_bot_ids, load_paths, load_subreddits, norm_sub  # noqa: E402
+from common import BOT_TEXT_RE, REPO, load_bot_ids, load_paths, load_subreddits, norm_sub  # noqa: E402
 
 TOKENS_PER_WORD = 1.33          # rough, English text; only for pricing
 SMALL_CELL = 100                # flagged: too few items to say much about that cell on its own
@@ -199,7 +199,7 @@ def main() -> None:
         summ.append(g.drop(columns="words"))
     summ = pd.concat(summ, ignore_index=True)
 
-    out = cfg["outputs_root"] / "sampling"
+    out = cfg.get("outputs_root", REPO / "outputs") / "sampling"
     out.mkdir(parents=True, exist_ok=True)
     cells.to_csv(out / "allocation.csv", index=False)
     summ.to_csv(out / "allocation_summary.csv", index=False)
