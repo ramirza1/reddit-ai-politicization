@@ -160,7 +160,7 @@ def analyse(f: pd.DataFrame, measures: list[str], k: int, q_from: int, q_to: int
         cc = cohs[(cohs.measure == m) & (cohs.population == "all participants")]
         if dd.empty:
             continue
-        fig, ax = plt.subplots(1, 2, figsize=(13, 5))
+        fig, ax = plt.subplots(1, 2, figsize=(13, 6))
         dd = pd.concat([pd.DataFrame({"quarter": [dd.quarter_from.iloc[0]], "cum_total": [0.0], "cum_within": [0.0],
                                       "cum_turnover": [0.0]}), dd], ignore_index=True)   # the origin
         x = range(len(dd))
@@ -172,7 +172,7 @@ def analyse(f: pd.DataFrame, measures: list[str], k: int, q_from: int, q_to: int
         ax[0].set_xticks(list(x)[::4], dd.quarter.tolist()[::4], rotation=45)
         ax[0].set_ylabel("percentage points since " + dd.quarter.iloc[0])
         ax[0].set_title("Change in the share, and where it came from")
-        ax[0].legend(frameon=False, fontsize=9)
+        ax[0].legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=3)
         order = sorted(cc.cohort.unique(), key=lambda c: (not c.startswith("already"), c))
         for c in order:
             y = cc[cc.cohort == c]
@@ -181,7 +181,8 @@ def analyse(f: pd.DataFrame, measures: list[str], k: int, q_from: int, q_to: int
         ax[1].set_xticks(ticks, [quarter_label(t) for t in ticks], rotation=45)
         ax[1].set_ylabel("% of the cohort's participants that quarter")
         ax[1].set_title("Share by entry cohort (year first seen)")
-        ax[1].legend(frameon=False, fontsize=8, title="cohort")
+        ax[1].legend(frameon=False, fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=4,
+                     title="cohort (year first seen)", title_fontsize=9)
         for a in ax:
             a.spines[["top", "right"]].set_visible(False)
         fig.suptitle(f"{title} participants: {LABEL[m]}", fontweight="bold")
@@ -288,7 +289,7 @@ def main() -> None:
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         ms = [m for m in MEASURES[:2]]
-        fig, ax = plt.subplots(1, len(ms), figsize=(6.5 * len(ms), 4.8))
+        fig, ax = plt.subplots(1, len(ms), figsize=(6.5 * len(ms), 5.6))
         forums = list(dict.fromkeys(sh.forum))
         cols = ["#1F4E79", "#CC6677", "#DDAA33", "#117733"]
         for a, m in zip(np.atleast_1d(ax), ms):
@@ -304,12 +305,14 @@ def main() -> None:
             a.set_ylabel("% of participants that quarter")
             a.set_title(SHORT[m])
             a.spines[["top", "right"]].set_visible(False)
-        np.atleast_1d(ax)[0].legend(frameon=False, fontsize=8)
+        h, lab = np.atleast_1d(ax)[0].get_legend_handles_labels()
+        fig.legend(h, lab, frameon=False, fontsize=9, loc="lower center", bbox_to_anchor=(0.5, 0.04),
+                   ncol=min(4, 2 * len(forums)))
         fig.suptitle("Share of each forum's participants also active in political subreddits that quarter",
                      fontweight="bold")
         fig.text(0.01, 0.005, f"{forums[-1]} is the baseline: a fall there too is Reddit-wide, not particular to the "
                  "forum. Solid: all participants; dotted: regulars.", fontsize=8, color="grey")
-        fig.tight_layout(rect=(0, 0.03, 1, 1))
+        fig.tight_layout(rect=(0, 0.13, 1, 1))
         fig.savefig(root / "comparison.png", dpi=200)
         plt.close(fig)
 
