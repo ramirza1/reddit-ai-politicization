@@ -914,7 +914,7 @@ def test_political_drift() -> None:
     cfg.write_text(f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
     uq = tmp / "work" / "networks" / "user_quarter"
     uq.mkdir(parents=True)
-    uid = {n: i + 1 for i, n in enumerate("ABCDEF")}
+    uid = {n: i + 1 for i, n in enumerate("ABCDEFG")}
     q1, q2 = (2022 - 1970) * 4, (2022 - 1970) * 4 + 1
 
     def table(sub, rows):
@@ -926,12 +926,13 @@ def test_political_drift() -> None:
                          ("A", q2, "regular"), ("B", q2, "occasional"), ("E", q2, "one-off"), ("F", q2, "one-off")])
     table("politics", [("A", q1, "regular"), ("B", q1, "one-off"), ("A", q2, "one-off"), ("C", q2, "one-off")])
     table("conservative", [("A", q1, "one-off")])
+    table("askreddit", [("B", q1, "one-off"), ("G", q1, "one-off"), ("G", q2, "one-off")])   # the baseline
     mx = tmp / "work" / "networks" / "mixing"
     mx.mkdir(parents=True)
     pd.DataFrame({"user": [f"u{uid[u]:016x}" for u in "ABCDAB"], "quarter": ["2022Q1"] * 4 + ["2022Q2"] * 2,
                   "home": ["Politics", "Tech", "Tech", "Other", "Tech", "Tech"]}).to_parquet(mx / "technology_users.parquet")
-    run("scripts/18_political_drift.py", "--config", cfg, "--from", "2022Q1", "--to", "2022Q2", "--min-users", "1",
-        "--min-cell", "1")
+    run("scripts/18_political_drift.py", "--config", cfg, "--forums", "technology", "AskReddit", "--from", "2022Q1",
+        "--to", "2022Q2", "--min-users", "1", "--min-cell", "1")
     out = tmp / "outputs" / "political_drift" / "technology"
     e = pd.read_csv(out / "endpoints.csv").set_index(["measure", "population"])
     r = e.loc[("any_political", "all participants")]
@@ -951,9 +952,15 @@ def test_political_drift() -> None:
     c = c[(c.measure == "any_political") & (c.population == "all participants") & (c.quarter == "2022Q2")].set_index("cohort")
     assert c.loc["already active in 2022Q1", "share"] == 0.5 and c.loc["2022", "share"] == 0, c
     assert (out / "figure_any_political.png").exists() and (out / "figure_home_political.png").exists()
+    cm = pd.read_csv(out.parent / "comparison.csv").set_index(["measure", "population", "quarter"])
+    assert cm.loc[("any_political", "all participants", "2022Q1"), "r/AskReddit"] == 0.5, cm       # B political, G not
+    assert cm.loc[("any_political", "all participants", "2022Q2"), "r/technology"] == 0.25, cm
+    ea = pd.read_csv(out.parent / "askreddit" / "endpoints.csv")
+    assert set(ea.measure) == {"any_political", "partisan"}, ea                                    # no 12 table
+    assert (out.parent / "comparison.png").exists()
     for f in out.glob("*.csv"):
         assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
-    print("18: ok (within / entry / exit split by hand, partisan and home measures, cohorts)")
+    print("18: ok (within / entry / exit split by hand, partisan and home measures, cohorts, AskReddit baseline)")
 
 
 if __name__ == "__main__":
