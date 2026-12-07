@@ -907,10 +907,60 @@ def test_figures_07() -> None:
     print("07 figures: ok (every figure made, F7 with and without AI companies; every issue labelled; top 10 + other)")
 
 
+def test_political_drift() -> None:
+    """18 on hand-made 03 tables: the within / entry / exit split worked by hand."""
+    tmp = Path(tempfile.mkdtemp())
+    cfg = tmp / "paths.yaml"
+    cfg.write_text(f"work_root: '{(tmp / 'work').as_posix()}'\noutputs_root: '{(tmp / 'outputs').as_posix()}'\n")
+    uq = tmp / "work" / "networks" / "user_quarter"
+    uq.mkdir(parents=True)
+    uid = {n: i + 1 for i, n in enumerate("ABCDEF")}
+    q1, q2 = (2022 - 1970) * 4, (2022 - 1970) * 4 + 1
+
+    def table(sub, rows):
+        pd.DataFrame([{"uid": np.uint64(uid[u]), "quarter": np.int32(q), "tier": t, "items": 3, "posts": 0,
+                       "comments": 3, "mod_items": 0} for u, q, t in rows]).to_parquet(uq / f"{sub}.parquet", index=False)
+
+    # r/technology: A B C D in Q1; A B stay, C D leave, E F join in Q2
+    table("technology", [("A", q1, "regular"), ("B", q1, "occasional"), ("C", q1, "one-off"), ("D", q1, "one-off"),
+                         ("A", q2, "regular"), ("B", q2, "occasional"), ("E", q2, "one-off"), ("F", q2, "one-off")])
+    table("politics", [("A", q1, "regular"), ("B", q1, "one-off"), ("A", q2, "one-off"), ("C", q2, "one-off")])
+    table("conservative", [("A", q1, "one-off")])
+    mx = tmp / "work" / "networks" / "mixing"
+    mx.mkdir(parents=True)
+    pd.DataFrame({"user": [f"u{uid[u]:016x}" for u in "ABCDAB"], "quarter": ["2022Q1"] * 4 + ["2022Q2"] * 2,
+                  "home": ["Politics", "Tech", "Tech", "Other", "Tech", "Tech"]}).to_parquet(mx / "technology_users.parquet")
+    run("scripts/18_political_drift.py", "--config", cfg, "--from", "2022Q1", "--to", "2022Q2", "--min-users", "1",
+        "--min-cell", "1")
+    out = tmp / "outputs" / "political_drift" / "technology"
+    e = pd.read_csv(out / "endpoints.csv").set_index(["measure", "population"])
+    r = e.loc[("any_political", "all participants")]
+    # share 2/4 -> 1/4; stayers A B: 1 -> 1/2 (within -1/2); leavers C D never political (exit +1/2 x 1/2 x 1... = +1/2);
+    # joiners E F never political (entry 1/2 x (0 - 1/2) = -1/4)
+    assert (r.stayers, r.leavers, r.joiners) == (2, 2, 2), r
+    assert abs(r.within + 0.5) < 1e-6 and abs(r.exit - 0.5) < 1e-6 and abs(r.entry + 0.25) < 1e-6, r
+    assert abs(r.within + r.entry + r.exit - r.change) < 1e-9 and abs(r.change + 0.25) < 1e-6, r
+    r = e.loc[("partisan", "all participants")]
+    assert abs(r.share_a - 0.25) < 1e-6 and r.share_b == 0 and abs(r.within + 0.5) < 1e-6, r     # A, in r/Conservative
+    r = e.loc[("home_political", "all participants")]
+    assert abs(r.share_a - 0.25) < 1e-6 and r.users_b == 2 and r.share_b == 0, r                 # 12 saw only A, B in Q2
+    d = pd.read_csv(out / "decomposition.csv")
+    d = d[(d.measure == "any_political") & (d.population == "all participants")].iloc[0]
+    assert abs(d.cum_total + 0.25) < 1e-6 and abs(d.cum_within + d.cum_entry + d.cum_exit - d.cum_total) < 1e-6, d
+    c = pd.read_csv(out / "cohorts.csv")
+    c = c[(c.measure == "any_political") & (c.population == "all participants") & (c.quarter == "2022Q2")].set_index("cohort")
+    assert c.loc["already active in 2022Q1", "share"] == 0.5 and c.loc["2022", "share"] == 0, c
+    assert (out / "figure_any_political.png").exists() and (out / "figure_home_political.png").exists()
+    for f in out.glob("*.csv"):
+        assert "u0000" not in f.read_text(), f"pseudonyms must not reach outputs: {f}"
+    print("18: ok (within / entry / exit split by hand, partisan and home measures, cohorts)")
+
+
 if __name__ == "__main__":
     main()
     test_networks()
     test_feed_and_emotion()
     test_sample_allocation()
     test_figures_07()
+    test_political_drift()
     print("\nAll tests passed.")
