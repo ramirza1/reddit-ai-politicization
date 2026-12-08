@@ -1,6 +1,6 @@
 # Methods: the topic paper (COMM 5500)
 
-Draft, 2 Dec 2026. Methods for the paper "What topics are discussed on Reddit in relation to AI, and how do they vary over
+Draft, 2 Dec 2026; topic model sections updated 8 Dec. Methods for the paper "What topics are discussed on Reddit in relation to AI, and how do they vary over
 time and across communities?", written so sections can be lifted into the paper. Each script has its own section:
 what it does, the choices made and why, how it was checked, and where its numbers come from. Numbers marked
 **[fill in]** are in the named output file and should be copied from there, not from memory.
@@ -21,8 +21,8 @@ issue show what the dictionary misses.
 |---|---|---|
 | Context | Descriptive statistics: volume and AI share of discussion by community type and over time | `01_ai_filter.py`, `01b_bot_texts.py`, `07_figures.R` |
 | Analysis 1 | Dictionary: each AI match classified by the kind of keyword it used and by the issues it mentions | `04_term_counts.py`, `06_issue_counts.py` |
-| Analysis 2 | Embedding-based topic model (BERTopic architecture), with LDA as a robustness check | `09_topics.py`; LDA in R (planned) |
-| Analysis 3 | TopicGPT: LLM topic labels against a frozen codebook, three models, checked against hand coding | planned |
+| Analysis 2 | Embedding-based topic model (BERTopic architecture), with LDA as a robustness check | `09_topics.py` here; run as `02_topics.py` and `03_lda.R` in the class repo |
+| Analysis 3 | LLM classification of topics, emotions and targets against a codebook, checked against hand coding | class repo: `04`-`08` (`07_full_classification.R`) |
 
 Analysis 2 is the discovery step of a discover-then-measure design (Egami et al. 2022): each text is assigned to a
 discovery half or a measurement half by a fixed hash of its id, and the topic model reads only the discovery half.
@@ -209,10 +209,15 @@ Figures use bot-adjusted counts, leave out r/mentalhealth and are dated by the r
 
 ## 9. Analysis 2: `09_topics.py`, embedding-based topic discovery
 
-Full note with references: `docs/methods_topic_model.md`. In brief:
+Full note with references: `docs/methods_topic_model.md`. The paper's runs were made in the class repo with
+`02_topics.py`, a copy of `09_topics.py` (5 Dec 2026, same pipeline and settings) that also saves its sample for the
+LDA. In brief:
 
-- **Texts:** AI-matched posts (title and body) and comments from the discovery half; quotes, links, u/ mentions and
-  markdown removed; exact duplicates and bot or template texts dropped; at least 20 words.
+- **Texts:** from the discovery half, every post (title and body) and comment of the five AI communities in the study
+  set (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/accelerate, extracted whole) and the AI-matched posts and
+  comments of the other subreddits (`--scope keywords` for matches only); quotes, links, u/ mentions and markdown
+  removed; exact duplicates and bot or template texts dropped; at least 20 words. Drawn before cleaning: each cell is
+  put in a seeded random order and cleaned until it has enough texts (the same draw as cleaning everything).
 - **Subreddits:** 17 (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/technology, r/jobs, r/LateStageCapitalism,
   r/politics, r/democrats, r/Conservative, r/Virginia, r/wisconsin; added Dec 2026: r/AskReddit, r/environment,
   r/climate, r/recruitinghell, r/accelerate). The additions bring a general-purpose forum, environment as a topic, a
@@ -237,13 +242,21 @@ Full note with references: `docs/methods_topic_model.md`. In brief:
 - **Validation:** examples read for every topic; topics compared with the issue dictionary (shares split by whether a
   text mentions any issue); intrusion tests if time allows.
 
-**LDA robustness check (planned, R):** LDA on the same discovery-half samples, compared topic by topic with the
-embedding topics. Expected to do worse on short comments (Hong and Davison 2010), so agreement on the main topics is
-the test, not identical topics.
+**LDA robustness check (`03_lda.R`, class repo):** LDA on the pooled sample `02_topics.py` saved, so both models see
+the same documents and the same cleaned, lemmatized words. Gibbs sampling, k = 15, alpha = 5 / k; rare words dropped
+by the rule BERTopic's labels use. Compared with the embedding topics by adjusted Rand index and normalized mutual
+information, and topic by topic (`compare_bertopic.csv`). LDA is expected to do worse on short comments (Hong and
+Davison 2010), so agreement on the main topics is the test, not identical topics. **[fill in: ARI, NMI and the
+matched topics, from the run's `run_info.json` and `compare_bertopic.csv`]**
 
 ---
 
 ## 10. Analysis 3: TopicGPT (planned design, 2 Dec)
+
+**Superseded (5-7 Dec 2026).** Analysis 3 became one LLM classification in the class repo: `07_full_classification.R`,
+claude-haiku-5-5 with codebook v2, on a two-tier stratified sample from the measurement half, validated against 150
+hand-coded texts. Its methods are in that repo (`docs/project_progress.md`). The 2 Dec design is kept below as the
+record.
 
 Following Pham et al. (2023), adapted so that several models can be compared on the same task:
 
@@ -274,8 +287,8 @@ local models.
 | AI filter | Three hand-coded precision and recall rounds (first 62 subreddits) | About 97% precision; recall gaps closed by new terms |
 | Bot removal | Templates read by hand; counts before and after | See section 4 |
 | Issue lists | 15 coded texts per issue; v1 → v2 → v2.1 | Directions unchanged; per-issue precision **[fill in]** |
-| Topic model | Examples read; k sweep; seed stability | First pass labelled; LDA, intrusion and UMAP-seed checks to do |
-| TopicGPT | Three models vs hand coding | Planned |
+| Topic model | Examples read; k sweep; seed stability; LDA on the same documents (class repo) | First pass labelled; LDA comparison run (ARI, NMI **[fill in]**); r/antiai flair check before submission; intrusion and UMAP-seed checks after |
+| LLM classification | Model selection and the full run against 150 hand-coded texts (class repo) | See the class repo; second coder and hold-out after submission |
 
 ---
 
