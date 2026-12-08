@@ -1,9 +1,26 @@
 # Methods note: topic discovery (`scripts/09_topics.py`)
 
-Draft, 19 Nov 2026. For the methods section of the independent-study memo and the research memo.
+First draft 19 Nov 2026; updated 8 Dec 2026. For the methods section of the independent-study memo, the research memo
+and the COMM 5500 paper.
+
+**Where the runs are.** The topic models reported in the COMM 5500 paper were run in the class repo
+(`COMM_5500_Project-Analysis`), not here:
+- `02_topics.py` is a copy of `09_topics.py` (commit 4ebd68a, 5 Dec 2026), with the same pipeline, settings and
+  defaults. What differs:
+  - **Inputs:** it reads this repo's AI working set and bot list read-only (`source_root` in the class repo's
+    `config/paths.yaml`), and writes to the class repo's own `work_root` (`topics/runs/<id>/`, `topics/latest/<label>/`).
+  - **Embeddings:** reused from this repo's cache, copied once.
+  - **Issue list:** the class repo's copy of list v3, with the same 23 issues.
+  - **Saved sample:** the drawn sample goes in `sample/` in the run folder, before any modelling. That folder holds
+    `sample_texts.parquet` (each text cleaned, lemmatized and as the tokens the labels count), `stopwords.txt` and
+    `sample_info.json`. `--sample-only` stops there, without embeddings.
+- `03_lda.R` fits LDA to that saved sample (below).
+
+The networks paper copies those results rather than rerunning `09_topics.py`. Everything below applies to both
+scripts.
 
 ## Where this sits: discover, then measure
-Topic modelling is the **discovery** step of a discover-then-measure design (Egami et al. 2022). The topics it finds become a codebook (`codebook_draft.csv`). A classifier then **measures** those categories, along with the research memo's issue, emotion and political-framing categories, on texts the topic model never saw. That classifier is an LLM with codebook prompts, validated against two human coders, with DSL correction (Egami et al. 2026).
+Topic modelling is the **discovery** step of a discover-then-measure design (Egami et al. 2022). The topics it finds became a codebook (`codebook_draft.csv`, then the class repo's `config/codebook_v2.csv`). An LLM classifier then **measured** those topics, along with emotion and target categories, on texts the topic model never saw: the class repo's `07_full_classification.R` (claude-haiku-5-5, codebook v2) on a stratified sample of about 151,000 texts from the measurement half, drawn by `17_sample_allocation.py`'s two tiers. It is validated against 150 hand-coded texts; a second coder and a fresh hold-out set follow after the class submission.
 
 Every text is assigned to a discovery half or a measurement half by a hash of its ID, so the assignment never changes between runs. `09_topics.py` only reads the discovery half.
 
@@ -13,23 +30,24 @@ The topic model is not used as a measure in its own right. Topic shares in the m
 - **Reddit comments are short.** LDA (Blei, Ng and Jordan 2003) and its covariate version, the Structural Topic Model (Roberts et al. 2014; Roberts, Stewart and Tingley 2019), infer topics from which words co-occur within a document. With 30-word comments there is little co-occurrence to learn from, and LDA-family models perform poorly on short social media texts (Hong and Davison 2010; Yin and Wang 2014).
 - **Embeddings use word meaning learned elsewhere.** Sentence embeddings (Reimers and Gurevych 2019) place a text by its meaning, using what the model learned in pre-training. Two comments about energy bills land close together even with no words in common ("my electric bill doubled" and "utility rates are up because of the server farm").
 - **The architecture is the established one.** Embed, reduce with UMAP (McInnes, Healy and Melville 2018), cluster, then label clusters with class-based TF-IDF. This is BERTopic (Grootendorst 2022); Top2Vec (Angelov 2020) is a close variant. It is the same pipeline as the COMM 5000 `map_the_field.py` script, adapted to Reddit.
-- **STM stays as a robustness check.** Run it on posts and longer comments, with community type x period as prevalence covariates, and compare its topics with these. STM's covariate estimates are the political-science standard, so agreement between the two methods strengthens the descriptive results.
+- **LDA is the robustness check.** `03_lda.R` (class repo) fits LDA to exactly the documents and words the pooled embedding model used (below). LDA was chosen over STM on 1 Dec 2026, as the method taught in the course; STM with community type x period covariates remains an option. LDA is expected to do worse on short comments, so agreement on the main topics is the test, not identical topics.
 
 ## Choices and their grounds
 | Choice | Setting | Why |
 |---|---|---|
 | Texts | Every post (title + body) and comment of the AI communities (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/accelerate; 05 `--whole-communities`), the keyword matches of the other study subreddits, Nov 2021 to Oct 2026 | In an AI community everything is about AI by the community's own definition, and keywords miss implicit references ("the model", "4o"), jargon and short replies. Per-cell caps keep the extra volume from changing a community's weight; off-topic talk (roleplay, space) forms its own clusters, labelled "not about AI". The `ai` flag is kept, so `--scope keywords` reruns on matches only as a sensitivity check, and comparisons of AI talk across community types can use the matched subset (decided 4 Dec 2026) |
-| Cleaning | Remove quoted lines (they repeat the parent comment), links and markdown; drop exact duplicates (copypasta, bots) | Keeps each text's own words. Cleaning is light because embeddings use whole sentences; preprocessing choices can change unsupervised results (Denny and Spirling 2018), so record them |
+| Cleaning | Remove quoted lines (they repeat the parent comment), links, u/ mentions and markdown; drop exact duplicates (copypasta), bot accounts and the bot or template texts found by `01b_bot_texts.py` | Keeps each text's own words. Cleaning is light because embeddings use whole sentences; preprocessing choices can change unsupervised results (Denny and Spirling 2018), so record them |
+| Sample first, clean second | Flags are read in batches and filtered (scope, window and series start, bots, raw length, `--subset`, discovery half); each subreddit x period cell is put in a random order fixed by `--seed`, and texts are cleaned in that order, in rounds, until the cell has enough long, unique texts (since 4 Dec 2026) | The same draw as cleaning every text first, but only a few thousand texts per cell are cleaned: about 4-5 s per million texts, so the full working set fits in memory |
 | Minimum length | 20 words | Drops one-line reactions ("lol AI slop") that carry little topical content |
 | Subreddits | 17: r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/technology, r/jobs, r/LateStageCapitalism, r/politics, r/democrats, r/Conservative, r/Virginia, r/wisconsin (the 9 from the analysis memo plus r/ClaudeAI, r/aiwars and r/LateStageCapitalism, added Nov 2026), and r/AskReddit, r/environment, r/climate, r/recruitinghell and r/accelerate (added Dec 2026; r/accelerate from 2025-01 and r/antiai from 2025-03, their series starts: earlier items are strays from before the communities began). `--set memo12` gives the November 12 | Covers AI communities (general, negative and the pro/anti debate), tech, work, anti-capitalist left, general and partisan politics, two local data-centre states, a general-purpose forum and environment; and pairs of negatively and neutrally valenced issue communities (r/jobs vs r/recruitinghell, r/technology vs r/antiai), and the anti- and pro-AI pair (r/antiai vs r/accelerate), with each community's usual tone measured rather than assumed. r/AskReddit's AI talk before ChatGPT may be thin: check its cells (`run_info.json`) |
-| Samples | **Per subreddit:** up to 5,000 texts per period, one model per subreddit (topics as each community discusses them). **Pooled:** up to 1,500 per subreddit and period, one model across all of them (comparable topics, with r/ChatGPT's volume capped) | Random within each subreddit x period cell, so shares are estimated within cells |
-| Periods | Before ChatGPT (Nov 2021 to Nov 2022), Dec 2022-2024, 2025, Jan-Oct 2026 | Matches the descriptive findings: the ChatGPT step and the 2025 rise |
+| Samples | **Per subreddit:** up to 2,000 texts per period (`--per-cell`), one model per subreddit (topics as each community discusses them). **Pooled:** up to 1,000 per subreddit and period (`--balanced`), one model across all of them (comparable topics, with r/ChatGPT's volume capped) | Random within each subreddit x period cell, so shares are estimated within cells |
+| Periods | `--periods phases` (default): before ChatGPT (Nov 2021 to Nov 2022), Dec 2022-2024, 2025, Jan-Oct 2026. `--periods years`: before ChatGPT, Dec 2022-2023, 2024, 2025, Jan-Oct 2026 | Phases match the descriptive findings (the ChatGPT step and the 2025 rise); years were added after advisor feedback (23 Nov) for topics by year, and are the periods of the class paper's LLM classification |
 | Embedding model | `all-mpnet-base-v2` (`all-MiniLM-L6-v2` as a faster option), run locally | See below |
 | Reduction | UMAP, cosine distance, 15 neighbours: 5 dimensions (min_dist 0) for clustering, 2 for plots | BERTopic's defaults. Clustering in few dimensions avoids the curse of dimensionality; the earlier script used 20, which is worth checking as a robustness setting |
 | Clustering | k-means across a sweep of k; HDBSCAN (Campello, Moulavi and Sander 2013) as a check | k-means gives every text a topic, so shares add to 100 and the codebook covers everything. HDBSCAN can leave texts unassigned (often a large share on social media), so the script reports how much and how well it agrees with k-means |
 | Choosing k | Silhouette (Rousseeuw 1987) in UMAP space, NPMI coherence (Bouma 2009; Lau, Newman and Baldwin 2014), topic diversity (Dieng, Ruiz and Blei 2020), stability across 3 seeds (adjusted Rand index); then reading examples | No single score is reliable. Automated coherence tracks human judgements only loosely (Hoyle et al. 2021), and UMAP distorts distances, so silhouette is a rough guide. Pick a k where the scores are reasonable and the topics read well. k is capped at 15: in the first full run the scores favoured 25, but 25 topics were too fine to read and name, and topics are meant to seed a codebook. The script writes full outputs for two candidate k (pooled 10 and 15; per subreddit 6 and 10) so they can be compared by reading |
 | Labels | Class-based TF-IDF (below), unigrams and bigrams, words lemmatized (simplemma; using/used -> use), English stopwords plus Reddit filler and generic evaluative or conversational words (better, good, help, ask, feel), matched after lemmatizing; "AI" itself is a stopword | Every text matched an AI term, so "AI" would top every topic. ChatGPT, OpenAI, Anthropic and so on are kept: they are topics in themselves |
-| Subsets | `--subset no_issue` (AI talk mentioning none of the 15 dictionary issues) and `--subset general_only` (AI talk matching only general terms such as "AI"); every run also reports topic shares split by both flags | The unlabelled majority is where the dictionary is blind, and where discovery adds most |
+| Subsets | `--subset no_issue` (AI talk mentioning none of the 23 dictionary issues, list v3) and `--subset general_only` (AI talk matching only general terms such as "AI"); every run also reports topic shares split by both flags | The unlabelled majority is where the dictionary is blind, and where discovery adds most |
 
 ### Embedding model
 - **Shared ground with prior work:** the sentence-transformers models are the standard input to BERTopic, which uses `all-MiniLM-L6-v2` by default (Grootendorst 2022). Both models are documented by Reimers and Gurevych (2019) and the sentence-transformers project.
@@ -61,9 +79,28 @@ In the script, `ctfidf()` sums the word counts of each topic's texts, then appli
 ## Validation (what makes the topics usable in the memo)
 1. **Read the examples.** `examples.csv` holds the 10 texts nearest each topic's centre. Label each topic and write a one-line description in `topics.csv`. Mark topics that are incoherent or mixed.
 2. **Intrusion checks** (Chang et al. 2009; Ying, Montgomery and Stewart 2022). For a sample of topics, can a reader spot an intruding word among a topic's top words, or an intruding text among its examples? A short version is enough for the memo.
-3. **Compare with the dictionary.** Do the topics line up with the 15 keyword issues where both exist (`shares.csv` splits by `has_issue`)? Which topics appear only among texts that mention no issue?
+3. **Compare with the dictionary.** Do the topics line up with the 23 keyword issues (list v3) where both exist (`shares.csv` splits by `has_issue`)? Which topics appear only among texts that mention no issue?
 4. **Stability.** Check the k sweep's adjusted Rand index across seeds; rerun one model with MiniLM or with 20 UMAP dimensions and compare.
-5. **Robustness.** STM on posts and longer comments.
+5. **LDA robustness check** (class repo, `03_lda.R`). LDA reads the pooled sample `02_topics.py` saved: the same documents and the same cleaned, lemmatized tokens.
+   - **Documents:** the pooled sample by default (up to 1,000 texts per subreddit and period); `--docs per_subreddit` uses the per-subreddit samples. Nothing is re-cleaned: the document-feature matrix is built from the saved `tokens` (unigrams, quanteda).
+   - **Vocabulary:** words in fewer documents than BERTopic's label rule, max(2, min(5, documents / 200)), are dropped. Documents left with no words are dropped and counted.
+   - **Model:** `topicmodels`, Gibbs sampling, k = 15 (`--k` to match another BERTopic k), alpha = 5 / k (`--alpha-constant`), 1,000 burn-in draws, then 2,000 iterations keeping every 100th, seed 100.
+   - **Topic per document:** each document's most likely topic, so its shares compare with BERTopic's one topic per text; mean topic probabilities are reported too.
+   - **Outputs:** in the class repo's `lda/runs/<date>_<label>_k<k>/` and `lda/latest/`, copied to its `outputs/lda/` without the parquet files.
+     - `topics.csv`, `topic_terms_top25.csv`, `examples.csv` and `shares.csv` (by subreddit and period), as for BERTopic, so the two can be read side by side.
+     - `doc_topics.parquet`, with every topic's probability (laptop only).
+   - **Comparison with BERTopic:** agreement with BERTopic's topic for each document (adjusted Rand index and normalized mutual information, in `run_info.json`), and `compare_bertopic.csv`, the BERTopic topic each LDA topic overlaps most.
+   - **Figures** (the chart block at the end of the script, which also runs on its own):
+     - word clouds sized by probability;
+     - shared terms and topic similarity;
+     - an intertopic distance map, as in LDAvis (Jensen-Shannon distances between topics' word distributions, placed by classical scaling, circles sized by share of documents);
+     - shares by subreddit and by period;
+     - the LDA × BERTopic overlap.
+
+**Status (8 Dec 2026).**
+- **Done:** examples read and topics labelled (first pass, 20 Nov); k sweep and seed stability reported; LDA comparison built and run in the class repo.
+- **Before the class submission:** the r/antiai flair check (post flairs as an outside label for the topics).
+- **After it:** intrusion tests (they need outside coders) and the UMAP-seed check.
 
 The general principle follows Grimmer and Stewart (2013): automated text methods need validation for each use, and topic models are tools for reading at scale, not substitutes for reading.
 
