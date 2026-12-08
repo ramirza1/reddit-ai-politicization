@@ -5,9 +5,15 @@ and the COMM 5500 paper.
 
 **Where the runs are.** The topic models reported in the COMM 5500 paper were run in the class repo
 (`COMM_5500_Project-Analysis`), not here:
-- `02_topics.py` is a copy of `09_topics.py` (commit 4ebd68a, 5 Dec 2026), with the same pipeline and settings. It
-  reads this repo's working set and bot list read-only (`source_root`), uses issue list v3, and saves the drawn
-  sample (`sample/` in the run folder; `--sample-only` stops there).
+- `02_topics.py` is a copy of `09_topics.py` (commit 4ebd68a, 5 Dec 2026), with the same pipeline, settings and
+  defaults. What differs:
+  - **Inputs:** it reads this repo's AI working set and bot list read-only (`source_root` in the class repo's
+    `config/paths.yaml`), and writes to the class repo's own `work_root` (`topics/runs/<id>/`, `topics/latest/<label>/`).
+  - **Embeddings:** reused from this repo's cache, copied once.
+  - **Issue list:** the class repo's copy of list v3, with the same 23 issues.
+  - **Saved sample:** the drawn sample goes in `sample/` in the run folder, before any modelling. That folder holds
+    `sample_texts.parquet` (each text cleaned, lemmatized and as the tokens the labels count), `stopwords.txt` and
+    `sample_info.json`. `--sample-only` stops there, without embeddings.
 - `03_lda.R` fits LDA to that saved sample (below).
 
 The networks paper copies those results rather than rerunning `09_topics.py`. Everything below applies to both
@@ -41,7 +47,7 @@ The topic model is not used as a measure in its own right. Topic shares in the m
 | Clustering | k-means across a sweep of k; HDBSCAN (Campello, Moulavi and Sander 2013) as a check | k-means gives every text a topic, so shares add to 100 and the codebook covers everything. HDBSCAN can leave texts unassigned (often a large share on social media), so the script reports how much and how well it agrees with k-means |
 | Choosing k | Silhouette (Rousseeuw 1987) in UMAP space, NPMI coherence (Bouma 2009; Lau, Newman and Baldwin 2014), topic diversity (Dieng, Ruiz and Blei 2020), stability across 3 seeds (adjusted Rand index); then reading examples | No single score is reliable. Automated coherence tracks human judgements only loosely (Hoyle et al. 2021), and UMAP distorts distances, so silhouette is a rough guide. Pick a k where the scores are reasonable and the topics read well. k is capped at 15: in the first full run the scores favoured 25, but 25 topics were too fine to read and name, and topics are meant to seed a codebook. The script writes full outputs for two candidate k (pooled 10 and 15; per subreddit 6 and 10) so they can be compared by reading |
 | Labels | Class-based TF-IDF (below), unigrams and bigrams, words lemmatized (simplemma; using/used -> use), English stopwords plus Reddit filler and generic evaluative or conversational words (better, good, help, ask, feel), matched after lemmatizing; "AI" itself is a stopword | Every text matched an AI term, so "AI" would top every topic. ChatGPT, OpenAI, Anthropic and so on are kept: they are topics in themselves |
-| Subsets | `--subset no_issue` (AI talk mentioning none of the 15 dictionary issues) and `--subset general_only` (AI talk matching only general terms such as "AI"); every run also reports topic shares split by both flags | The unlabelled majority is where the dictionary is blind, and where discovery adds most |
+| Subsets | `--subset no_issue` (AI talk mentioning none of the 23 dictionary issues, list v3) and `--subset general_only` (AI talk matching only general terms such as "AI"); every run also reports topic shares split by both flags | The unlabelled majority is where the dictionary is blind, and where discovery adds most |
 
 ### Embedding model
 - **Shared ground with prior work:** the sentence-transformers models are the standard input to BERTopic, which uses `all-MiniLM-L6-v2` by default (Grootendorst 2022). Both models are documented by Reimers and Gurevych (2019) and the sentence-transformers project.
@@ -73,13 +79,23 @@ In the script, `ctfidf()` sums the word counts of each topic's texts, then appli
 ## Validation (what makes the topics usable in the memo)
 1. **Read the examples.** `examples.csv` holds the 10 texts nearest each topic's centre. Label each topic and write a one-line description in `topics.csv`. Mark topics that are incoherent or mixed.
 2. **Intrusion checks** (Chang et al. 2009; Ying, Montgomery and Stewart 2022). For a sample of topics, can a reader spot an intruding word among a topic's top words, or an intruding text among its examples? A short version is enough for the memo.
-3. **Compare with the dictionary.** Do the topics line up with the 15 keyword issues where both exist (`shares.csv` splits by `has_issue`)? Which topics appear only among texts that mention no issue?
+3. **Compare with the dictionary.** Do the topics line up with the 23 keyword issues (list v3) where both exist (`shares.csv` splits by `has_issue`)? Which topics appear only among texts that mention no issue?
 4. **Stability.** Check the k sweep's adjusted Rand index across seeds; rerun one model with MiniLM or with 20 UMAP dimensions and compare.
 5. **LDA robustness check** (class repo, `03_lda.R`). LDA reads the pooled sample `02_topics.py` saved: the same documents and the same cleaned, lemmatized tokens.
-   - **Settings:** unigrams; words dropped if in fewer documents than the rule BERTopic's labels use, max(2, min(5, documents / 200)); Gibbs sampling, k = 15 (`--k` to match another BERTopic k), alpha = 5 / k, fixed seed.
-   - **Outputs:** topics, top words, examples and shares by subreddit and period, as for BERTopic, so the two can be read side by side.
-   - **Comparison:** agreement with BERTopic's topic for each document (adjusted Rand index and normalized mutual information), and `compare_bertopic.csv`, the BERTopic topic each LDA topic overlaps most.
-   - **Figures:** word clouds, an intertopic distance map (Jensen-Shannon distances, as in LDAvis), shared terms and topic similarity.
+   - **Documents:** the pooled sample by default (up to 1,000 texts per subreddit and period); `--docs per_subreddit` uses the per-subreddit samples. Nothing is re-cleaned: the document-feature matrix is built from the saved `tokens` (unigrams, quanteda).
+   - **Vocabulary:** words in fewer documents than BERTopic's label rule, max(2, min(5, documents / 200)), are dropped. Documents left with no words are dropped and counted.
+   - **Model:** `topicmodels`, Gibbs sampling, k = 15 (`--k` to match another BERTopic k), alpha = 5 / k (`--alpha-constant`), 1,000 burn-in draws, then 2,000 iterations keeping every 100th, seed 100.
+   - **Topic per document:** each document's most likely topic, so its shares compare with BERTopic's one topic per text; mean topic probabilities are reported too.
+   - **Outputs:** in the class repo's `lda/runs/<date>_<label>_k<k>/` and `lda/latest/`, copied to its `outputs/lda/` without the parquet files.
+     - `topics.csv`, `topic_terms_top25.csv`, `examples.csv` and `shares.csv` (by subreddit and period), as for BERTopic, so the two can be read side by side.
+     - `doc_topics.parquet`, with every topic's probability (laptop only).
+   - **Comparison with BERTopic:** agreement with BERTopic's topic for each document (adjusted Rand index and normalized mutual information, in `run_info.json`), and `compare_bertopic.csv`, the BERTopic topic each LDA topic overlaps most.
+   - **Figures** (the chart block at the end of the script, which also runs on its own):
+     - word clouds sized by probability;
+     - shared terms and topic similarity;
+     - an intertopic distance map, as in LDAvis (Jensen-Shannon distances between topics' word distributions, placed by classical scaling, circles sized by share of documents);
+     - shares by subreddit and by period;
+     - the LDA × BERTopic overlap.
 
 **Status (8 Dec 2026).**
 - **Done:** examples read and topics labelled (first pass, 20 Nov); k sweep and seed stability reported; LDA comparison built and run in the class repo.

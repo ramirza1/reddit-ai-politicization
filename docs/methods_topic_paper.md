@@ -243,8 +243,9 @@ LDA. In brief:
   text mentions any issue); intrusion tests if time allows.
 
 **LDA robustness check (`03_lda.R`, class repo):** LDA on the pooled sample `02_topics.py` saved, so both models see
-the same documents and the same cleaned, lemmatized words. Gibbs sampling, k = 15, alpha = 5 / k; rare words dropped
-by the rule BERTopic's labels use. Compared with the embedding topics by adjusted Rand index and normalized mutual
+the same documents and the same cleaned, lemmatized words. Gibbs sampling, k = 15, alpha = 5 / k (1,000 burn-in draws,
+2,000 iterations, seed 100); rare words dropped by the rule BERTopic's labels use; each document's most likely topic
+gives shares comparable with BERTopic's. Compared with the embedding topics by adjusted Rand index and normalized mutual
 information, and topic by topic (`compare_bertopic.csv`). LDA is expected to do worse on short comments (Hong and
 Davison 2010), so agreement on the main topics is the test, not identical topics. **[fill in: ARI, NMI and the
 matched topics, from the run's `run_info.json` and `compare_bertopic.csv`]**
