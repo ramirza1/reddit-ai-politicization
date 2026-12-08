@@ -1,31 +1,39 @@
 # Methods: the topic paper (COMM 5500)
 
-Draft, 2 Dec 2026; topic model sections updated 8 Dec. Methods for the paper "What topics are discussed on Reddit in relation to AI, and how do they vary over
-time and across communities?", written so sections can be lifted into the paper. Each script has its own section:
-what it does, the choices made and why, how it was checked, and where its numbers come from. Numbers marked
-**[fill in]** are in the named output file and should be copied from there, not from memory.
+Draft, 2 Dec 2026; rewritten 8 Dec 2026 against the class repo's scripts 01-11. Methods for the paper "What topics are
+discussed on Reddit in relation to AI, and how do they vary over time and across communities?", written so sections
+can be lifted into the paper. Each script has its own section: what it does, the choices made and why, how it was
+checked, and where its numbers come from. Numbers marked **[fill in]** are in the named output file and should be
+copied from there, not from memory.
+
+**Two repos.** The data are built here (`reddit-ai-politicization`: sections 2-5). The analyses are the class repo's
+scripts (`COMM_5500_Project-Analysis`, `scripts/01`-`11`: sections 6-15), which read this repo's working folder
+read-only (`source_root` in that repo's `config/paths.yaml`) and write to their own.
 
 Related: `docs/methods_topic_model.md` (the full topic model note, with references), `docs/subreddit_selection.md`
 (sample rules), `docs/data_plan.md` (storage and ethics), `docs/methods_networks_paper.md` (the other paper). The
-COMM 5500 repo's `docs/project_progress.md` has the dated decision log and the AI use index.
+class repo's `docs/project_progress.md` has the dated decision log, the validation results and the AI use index, and
+`docs/LLM_Prompt_v2_changes.md` the codebook revisions.
 
 ---
 
 ## 1. Design
 
-Three analyses on the same filtered dataset, moving from a researcher-defined vocabulary to topics found in the texts
-to LLM labels checked by hand. Each step tests the one before: topics that appear only where the dictionary finds no
-issue show what the dictionary misses.
+Three analyses of the same texts, moving from a researcher-defined vocabulary to topics found in the texts to an LLM
+codebook checked by hand. Each step informs the next: the keyword issues and the topic models together shaped the
+LLM codebook, and the LLM's topics are compared back with the keyword issues.
 
-| | Method | Scripts |
+| | Method | Scripts (class repo unless marked) |
 |---|---|---|
-| Context | Descriptive statistics: volume and AI share of discussion by community type and over time | `01_ai_filter.py`, `01b_bot_texts.py`, `07_figures.R` |
-| Analysis 1 | Dictionary: each AI match classified by the kind of keyword it used and by the issues it mentions | `04_term_counts.py`, `06_issue_counts.py` |
-| Analysis 2 | Embedding-based topic model (BERTopic architecture), with LDA as a robustness check | `09_topics.py` here; run as `02_topics.py` and `03_lda.R` in the class repo |
-| Analysis 3 | LLM classification of topics, emotions and targets against a codebook, checked against hand coding | class repo: `04`-`08` (`07_full_classification.R`) |
+| Data | AI filter, bot and template removal, the AI working set | `01_ai_filter.py`, `01b_bot_texts.py`, `05_ai_texts.py` (this repo) |
+| Context | Descriptive statistics: volume and AI share of discussion by community type and over time | `11_descriptive figures.R` |
+| Analysis 1 | Keyword issues: which of 23 issues each text about AI mentions | `01_issue_counts.R` |
+| Analysis 2 | Embedding-based topic model (BERTopic architecture), with LDA as a robustness check | `02_topics.py`, `03_lda.R` |
+| Analysis 3 | LLM classification of topics, targets, valence, arousal and emotion against a codebook, checked against hand coding and open-source emotion models | `04_hand_sample.R` to `10_emotion_benchmarks.py` |
 
-Analysis 2 is the discovery step of a discover-then-measure design (Egami et al. 2022): each text is assigned to a
-discovery half or a measurement half by a fixed hash of its id, and the topic model reads only the discovery half.
+**Discover, then measure** (Egami et al. 2022). Every text is assigned to a discovery half or a measurement half by a
+fixed hash of its id. The topic models read only the discovery half; the hand-coded and LLM samples are drawn only
+from the measurement half, so no text used to find the topics is used to measure them.
 
 ---
 
@@ -41,7 +49,8 @@ every download for completeness; archived comments were compared with Reddit's o
 pilot (1.02-1.04 archived comments per reported comment, 2023-26).
 
 **Window:** November 2021 to October 2026. November 2021 to November 2022 is the baseline year before ChatGPT's release
-(30 Nov 2022); "2026" means January to October 2026.
+(30 Nov 2022); "2026" means January to October 2026. **Periods** used in the analyses: before ChatGPT, Dec 2022-2023,
+2024, 2025, 2026 (Jan-Oct).
 
 **Subreddits:** 150 with data (151 listed in `config/subreddits.csv`), in 11 community types, chosen by written rules
 per type (`docs/subreddit_selection.md`): AI communities 42; State and local 58 (one subreddit per state and DC, plus
@@ -49,21 +58,27 @@ per type (`docs/subreddit_selection.md`): AI communities 42; State and local 58 
 5; Cross-partisan Q&A 3; Mental health 1; r/AskReddit as a general comparator. All 50 states were included, rather
 than states chosen for data-centre activity, so the sample does not select on the outcome.
 
-- **Series start:** subreddits whose names predate the AI product count only from the switch: r/Bard from Feb 2023,
-  r/grok from Nov 2023, r/accelerate from Jun 2024 (its data starts then), r/AIBubble from Nov 2025.
+- **Series start:** subreddits count only from when they existed as the community studied: r/Bard from Feb 2023,
+  r/grok from Nov 2023, r/AIBubble from Nov 2025; r/accelerate from Jan 2025 and r/antiai from Mar 2025 (set 4 Dec;
+  earlier items are strays from before the communities began).
 - **r/mentalhealth** is in the data but left out of the figures and results: its rules ban posts about AI and
   chatbots, so its near-zero AI share reflects moderation, not interest.
+
+**The 17 focal subreddits** of the topic models and the LLM sample: r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars,
+r/accelerate (AI communities); r/technology; r/jobs, r/recruitinghell; r/LateStageCapitalism; r/politics, r/democrats,
+r/Conservative; r/Virginia, r/wisconsin; r/environment, r/climate; r/AskReddit. They pair negatively and neutrally
+valenced communities on the same subject (r/jobs and r/recruitinghell, r/technology and r/antiai, r/environment and
+r/climate) and anti- and pro-AI communities (r/antiai and r/accelerate).
 
 **Volume** (24 Nov run, bot accounts excluded; `outputs/ai_filter/latest/monthly_counts_adjusted.csv`):
 25.9M posts and 558.5M comments; 1.84M AI-matched posts and 12.59M AI-matched comments.
 
 **Ethics.** Public posts only; no usernames in any analysis file; text stays on the laptop and drive; only aggregates
-are shown; posts are paraphrased, not quoted. Text sent to any hosted LLM (analysis 3) is limited as set out in
-section 9.
+are shown; posts are paraphrased, not quoted. Text sent to a hosted LLM is limited as set out in section 11.
 
 ---
 
-## 3. `01_ai_filter.py`: which posts and comments are about AI
+## 3. `01_ai_filter.py` (this repo): which posts and comments are about AI
 
 **What it does.** Flags every post and comment in the 150 subreddits as AI-related or not, and counts activity per
 subreddit and month. Its flag files define the dataset for everything after.
@@ -106,17 +121,20 @@ commented in an AI thread), bot posts and comments.
 - **Changes made from the checks:** lower-case "ai"; clanker(s), prompter(s), agentic; context words as stems;
   "slop" only with a context word; run-together AI forms; "A.I."; GAN and generative adversarial network; "prompter"
   singular only as "a prompter" (in political subreddits "the prompter" is a teleprompter).
-- **Still to do:** precision and recall on the 89 subreddits added on 23 Nov (the rounds above covered the first 62).
+- **A second precision check from the LLM run:** outside the AI communities, 95% of keyword-matched texts in the LLM
+  sample were judged about AI (87% before ChatGPT, 97% in 2026; section 12).
+- **Still to do:** hand-checked precision and recall on the 89 subreddits added on 23 Nov (the rounds above covered
+  the first 62).
 
 **Outputs:** `flags/<subreddit>_<kind>.parquet` (id, month, ai, in_ai_thread, data_centre, removed, terms; no
 usernames, no text), `monthly_counts.csv`, the hand-check samples, and a run folder with the dictionary used.
 
 ---
 
-## 4. `01b_bot_texts.py`: templates among the AI matches
+## 4. `01b_bot_texts.py` (this repo): templates among the AI matches
 
 **What it does.** Finds AI-matched texts that are moderator or bot templates rather than discussion, and takes them
-out of the AI counts (`monthly_counts_adjusted.csv`, which the figures use).
+out of the AI counts (`monthly_counts_adjusted.csv`, which the figures use) and out of every analysis sample.
 
 **Rules:**
 - **Bot wording:** "I am a bot", "this action was performed automatically", "contact the moderators of this
@@ -133,104 +151,75 @@ in the 150-subreddit run (most in r/DefendingAIArt, about 14k, and r/antiwork, a
 
 ---
 
-## 5. `05_ai_texts.py`: the AI working set
+## 5. `05_ai_texts.py` (this repo): the AI working set
 
-**What it does.** Collects the text of every AI-matched or data-centre post and comment (about 14M) from the Parquet
-on the drive into one place on the laptop, with id, subreddit, month, score, thread and the filter's flags. No
-usernames. Analyses 1-3 read this set, so they run without the drive.
+**What it does.** Collects the text of every AI-matched or data-centre post and comment from the Parquet on the drive
+into one place on the laptop, with id, subreddit, month, score, thread and the filter's flags. No usernames.
 
----
-
-## 6. `04_term_counts.py`: keyword kinds (analysis 1, part 1)
-
-**What it does.** Counts posts and comments matching each keyword, per subreddit and month, from the flag files.
-
-**Primary kind.** Each AI match also gets one primary kind, the most specific it matched, in the order company/person
-> model/product > harm/issue > slang > technique > general. A comment matching "AI" and "Sam Altman" counts as
-company/person; only matches on nothing but general terms count as general. Data centres are left out of the
-primary kind. Because each match counts once, the kinds add up exactly to the AI totals (checked in every
-subreddit-month); per-keyword counts do not (one text can match several keywords).
-
-**What it shows.** Outside the AI communities, most AI talk uses general terms only (71-79% of AI matches in political,
-local and AskReddit subreddits in 2026, 62-subreddit run), which is why keywords alone cannot say what the talk is
-about and topic modelling is needed. **[refresh with the 150-subreddit run: `primary_kind_monthly.csv`]**
+**Whole AI communities** (`--whole-communities`, 4 Dec). For the five AI communities among the focal subreddits
+(r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/accelerate), every post and comment is kept, each with its keyword flag
+(`ai`): in an AI community everything is about AI by the community's own definition, and keywords miss implicit
+references ("the model", "4o"), jargon and short replies. Keyword matches in those communities: r/antiai 68% of posts
+and 33% of comments, r/accelerate 61% and 27%. Every class script reads this set (`<source_root>/ai_texts/`) and the bot
+list (`<source_root>/bots/latest/bot_ids.parquet`), so the analyses run without the drive.
 
 ---
 
-## 7. `06_issue_counts.py`: issues within AI talk (analysis 1, part 2)
+## 6. `01_issue_counts.R`: keyword issues (analysis 1)
 
-**What it does.** For each AI-matched post or comment, records which of 15 issues it also mentions, using a list of
-regular-expression terms per issue (`config/issues.csv`, 76 terms). An issue counts when any of its terms appears in
-the same text as the AI match. A text can mention several issues, so shares do not add to 100; "(no issue)" counts AI
-matches that mention none.
+**What it does.** For each text about AI, records which of 23 issues it mentions, using regular-expression terms per
+issue (`config/issues.csv`, list v3, 118 included terms), and counts them per subreddit and month. A text can mention several
+issues, so shares do not add to 100; "(no category)" counts texts that mention none. The R version of this repo's
+`06_issue_counts.py`, with the v3 list.
 
-**The 15 issues:** jobs and work; art, creativity and copyright; slop and low-quality content; deepfakes and
-misinformation; data centres, energy and water; education; mental health and companionship; safety and existential
-risk; regulation and law; politicians and parties; military and geopolitics; economy, investment and bubble; privacy
-and surveillance; health and medicine; using AI as a tool or source.
+**Which texts** (`--scope`): **whole** (default): every post and comment of the five whole AI communities, keyword
+matches elsewhere; **keywords**: keyword matches everywhere, as the Python version did. Bot accounts and template
+texts are left out. The scope used for each subreddit is a column in every output.
 
-**Revisions:**
-- **v1** (18 Nov): first list.
-- **v2** (18 Nov): after reading the first issue sample, about 20 broad terms tightened, each change recorded in the
-  `notes` column. For example: plural "jobs" or job phrases only (singular "job" was mostly "a better job"); water,
-  energy and climate only as use, consumption, grid or climate change; AI companions only as AI girlfriends, companion
-  apps or relationships with chatbots; bare "war" dropped; "stock photos", "free market" and "executive order" no
-  longer match economy or politics; theft only as art or work theft.
-- **v2.1** (19 Nov): bare "Replika" dropped. It counted nearly every AI match in r/replika as companionship and pushed
-  the AI communities' pre-ChatGPT companionship share from 3.9% to 22.2%.
-- v1 to v2 lowered jobs, data centres and economy by 1-5 points; every direction of change held.
+**Matching.** Each issue's included terms are joined into one pattern (case-insensitive unless a term is marked
+case-sensitive); an issue counts if its pattern appears anywhere in the text. Matching runs inside Arrow with the
+same regular-expression engine (RE2) as the Python scripts, so each pattern matches exactly as it was tested.
 
-**Validation.** A random sample of 15 AI matches per issue (`issue_sample.csv`), coded relevant or not.
-**[fill in: per-issue precision from the coded v2.1 sample; coding in progress]**
+**The 23 issues (v3):** job hunting; jobs and work (labor and automation); economy and capitalism; education; using AI
+as a tool or source; coding with AI; AI companions; health and medicine; slop and low-quality content; AI art, video,
+music and games; bots and social media; AI companies and models; capabilities and limits; AGI and existential risk;
+AI consciousness; politicians and parties; regulation and law; data centers, energy and water; privacy and
+surveillance; disability and accessibility; military and geopolitics; the pro- and anti-AI debate; anti-AI slurs.
+Each issue also names the LLM topic(s) it corresponds to (`llm_topics`), for the comparison in section 16.
+
+**Revisions.** v1 and v2 (18 Nov) and v2.1 (19 Nov) had 15 issues: about 20 broad terms tightened after reading the
+first sample (plural "jobs" or job phrases only; water, energy and climate only as use, consumption, grid or climate
+change; bare "war" dropped; theft only as art or work theft), and bare "Replika" dropped (it counted nearly every AI
+match in r/replika as companionship). v1 to v2 lowered jobs, data centres and economy by 1-5 points; every direction
+of change held. v3 (Dec) split and added issues alongside the LLM codebook, giving 23.
+
+**Validation.** A random sample of 15 texts per issue (`issue_sample.csv`, seed 20261118), each with the text around
+its first match, coded relevant or not. **[fill in: per-issue precision from the coded v3 sample]**
+
+**Outputs** (`<outputs_root>/issue_counts/latest/`): `issue_monthly.csv` (subreddit, category, scope, month, issue,
+posts, comments), `issue_sample.csv`, the list used, `run_info.json`; per-text flags stay on the laptop.
 
 **Limits.** Word lists measure mentions, not stance or framing. Some terms (automation, workers, training data) still
 catch general tech talk, so read levels as rough and directions of change as the finding.
 
 ---
 
-## 8. `07_figures.R`: descriptive figures
+## 7. `02_topics.py` and `03_lda.R`: topics found in the texts (analysis 2)
 
-**What it does.** Draws the descriptive figures from the count tables, each saved with the table behind it
-(`<figure>_data.csv`). Measures:
-- **AI share of comments (or posts):** AI-matched comments ÷ all comments, per community type and month (3-month
-  average). Relative to AskReddit: a type's share ÷ AskReddit's in the same month.
-- **AI in non-AI threads (F4):** AI-matched comments in threads whose post is not AI-matched, ÷ all comments.
-- **Data-centre mentions per 100,000 posts and comments (F5):** a separate measure, not part of the AI share. The
-  state figures average the 51 state subreddits' rates, each counted once (DC included).
-- **Treemaps (F1):** posts and comments by subreddit; "AI posts and comments" counts every post and comment in the AI
-  communities and only AI-matched ones elsewhere.
-- **Active users:** posted or commented at least once in the month, per subreddit (summed across subreddits, so a
-  person active in two counts twice).
+Full note with references and the reasons for each choice: `docs/methods_topic_model.md`. `02_topics.py` is a copy of
+this repo's `09_topics.py` (5 Dec 2026) with the same pipeline and settings; it reads the working set from
+`source_root`, uses issue list v3, and saves its sample for the LDA. In brief:
 
-Figures use bot-adjusted counts, leave out r/mentalhealth and are dated by the run that made them
-(`figures/runs/<id>/`).
-
----
-
-## 9. Analysis 2: `09_topics.py`, embedding-based topic discovery
-
-Full note with references: `docs/methods_topic_model.md`. The paper's runs were made in the class repo with
-`02_topics.py`, a copy of `09_topics.py` (5 Dec 2026, same pipeline and settings) that also saves its sample for the
-LDA. In brief:
-
-- **Texts:** from the discovery half, every post (title and body) and comment of the five AI communities in the study
-  set (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/accelerate, extracted whole) and the AI-matched posts and
-  comments of the other subreddits (`--scope keywords` for matches only); quotes, links, u/ mentions and markdown
-  removed; exact duplicates and bot or template texts dropped; at least 20 words. Drawn before cleaning: each cell is
-  put in a seeded random order and cleaned until it has enough texts (the same draw as cleaning everything).
-- **Subreddits:** 17 (r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars, r/technology, r/jobs, r/LateStageCapitalism,
-  r/politics, r/democrats, r/Conservative, r/Virginia, r/wisconsin; added Dec 2026: r/AskReddit, r/environment,
-  r/climate, r/recruitinghell, r/accelerate). The additions bring a general-purpose forum, environment as a topic, a
-  negatively valenced careers community, and the pro-AI counterpart to r/antiai (an AI community from January 2025, its series start; r/antiai's is March 2025), so that
-  negatively and neutrally valenced issue communities can be compared: r/jobs vs r/recruitinghell, r/technology vs
-  r/antiai (and r/environment vs r/climate), and anti- vs pro-AI: r/antiai vs r/accelerate. Each community's usual tone is
-  measured from its non-AI posts rather than assumed. The November runs' 12 are `--set memo12`.
+- **Texts:** from the discovery half, every post (title and body) and comment of the five whole AI communities and the
+  AI-matched posts and comments of the other focal subreddits; quotes, links, u/ mentions and markdown removed; exact
+  duplicates and bot or template texts dropped; at least 20 words; from each subreddit's series start. Drawn before
+  cleaning: each cell is put in a seeded random order and cleaned until it has enough texts (the same draw as
+  cleaning everything).
 - **Samples:** random within each subreddit × period cell: one model per subreddit (up to 2,000 texts per cell) and one
-  pooled model (up to 1,000 per subreddit and period, so r/ChatGPT's volume does not dominate). Periods: before
-  ChatGPT, Dec 2022-2024, 2025, 2026 (`--periods years` splits Dec 2022-2023 and 2024).
-- **Pipeline:** sentence embeddings (`all-MiniLM-L6-v2` to iterate, `all-mpnet-base-v2` for final runs; local), UMAP
-  to 5 dimensions (cosine, 15 neighbours), k-means, labels by class-based TF-IDF on lemmatized words with English and
-  Reddit stopwords ("AI" itself a stopword).
+  pooled model (up to 1,000 per subreddit and period, so r/ChatGPT's volume does not dominate).
+- **Pipeline:** sentence embeddings (`all-mpnet-base-v2`, run locally; `all-MiniLM-L6-v2` to iterate), UMAP to 5
+  dimensions (cosine, 15 neighbours), k-means, labels by class-based TF-IDF on lemmatized words with English and Reddit
+  stopwords ("AI" itself a stopword).
 - **Choosing k:** a sweep scored by silhouette (in UMAP space), NPMI coherence, topic diversity and stability. All four
   tend to fall as k rises, so k was chosen as the largest value at which the scores stay in an acceptable range and
   topics read as distinct, keeping policy-relevant issues apart; k capped at 15. **[fill in from the run used:
@@ -239,62 +228,228 @@ LDA. In brief:
   starts), and the score is the mean adjusted Rand index of runs 2 and 3 against run 1. It tests the clustering's
   starting point, not UMAP or the sample, so it overstates stability; a stricter check varying the UMAP seed is listed
   under robustness.
-- **Validation:** examples read for every topic; topics compared with the issue dictionary (shares split by whether a
-  text mentions any issue); intrusion tests if time allows.
+- **Outputs** (`<outputs_root>/topics/latest/<label>/`): per model, topics with top words, word clouds, examples
+  nearest each topic's centre, shares by subreddit and period (and by whether a text mentions any keyword issue),
+  topic similarity, a map of the texts; `codebook_draft.csv`; and `sample/`, the drawn texts as the labels read them.
 
-**LDA robustness check (`03_lda.R`, class repo):** LDA on the pooled sample `02_topics.py` saved, so both models see
-the same documents and the same cleaned, lemmatized words. Gibbs sampling, k = 15, alpha = 5 / k (1,000 burn-in draws,
-2,000 iterations, seed 100); rare words dropped by the rule BERTopic's labels use; each document's most likely topic
-gives shares comparable with BERTopic's. Compared with the embedding topics by adjusted Rand index and normalized mutual
-information, and topic by topic (`compare_bertopic.csv`). LDA is expected to do worse on short comments (Hong and
-Davison 2010), so agreement on the main topics is the test, not identical topics. **[fill in: ARI, NMI and the
-matched topics, from the run's `run_info.json` and `compare_bertopic.csv`]**
+**LDA robustness check (`03_lda.R`).** LDA on the pooled sample `02_topics.py` saved, so both models see the same
+documents and the same cleaned, lemmatized words (no re-cleaning). Unigrams; words in fewer documents than BERTopic's
+label rule, max(2, min(5, documents / 200)), dropped, and documents left empty dropped and counted. Gibbs sampling
+(`topicmodels`), k = 15, alpha = 5 / k, 1,000 burn-in draws then 2,000 iterations keeping every 100th, seed 100. Each
+document's most likely topic gives shares comparable with BERTopic's one topic per text. Compared with the embedding
+topics by adjusted Rand index and normalized mutual information (`run_info.json`) and topic by topic
+(`compare_bertopic.csv`); the same charts as for BERTopic, with an intertopic distance map in place of the map of
+texts. LDA is expected to do worse on short comments (Hong and Davison 2010), so agreement on the main topics is the
+test, not identical topics. **[fill in: ARI, NMI and the matched topics]**
 
----
-
-## 10. Analysis 3: TopicGPT (planned design, 2 Dec)
-
-**Superseded (5-7 Dec 2026).** Analysis 3 became one LLM classification in the class repo: `07_full_classification.R`,
-claude-haiku-5-5 with codebook v2, on a two-tier stratified sample from the measurement half, validated against 150
-hand-coded texts. Its methods are in that repo (`docs/project_progress.md`). The 2 Dec design is kept below as the
-record.
-
-Following Pham et al. (2023), adapted so that several models can be compared on the same task:
-
-1. **Codebook:** seeded from the embedding topics, refined once (one model's topic generation plus the author's edits),
-   then frozen.
-2. **Sample:** about 2,000 texts from the measurement half, stratified by subreddit and period, cleaned as in
-   analysis 2. **Posts and comments later deleted by their authors are left out** (`meta_was_deleted_later` in the
-   Parquet); the number removed is reported.
-3. **Assignment:** each of three LLMs labels the same 2,000 texts against the frozen codebook. The model is a setting
-   (a hosted API or a local server); every prompt, output, model name and version is logged.
-4. **Hand coding:** about 200-300 of the texts coded by the author against the same codebook, once.
-5. **Measures:** agreement between models (pairwise Cohen's kappa, Krippendorff's alpha) and each model's accuracy
-   against the hand coding; the hand-coded set also allows design-based correction of downstream estimates
-   (Egami et al. 2023).
-
-**Data handling.** Only the sample is sent, as cleaned text with no usernames or pseudonyms. Hosted use depends on the
-instructor's and the IRB's approval; on the providers' commercial API terms (checked 2 Dec 2026) inputs are not used
-for training and are deleted within about 30 days by default. If the IRB requires it, the analysis is rerun with
-local models.
+**Validation.** Examples read and topics labelled for every model; topics compared with the keyword issues; LDA as
+above. Post flairs in r/antiai (and the other case-study forums) give an outside label: which topics each flair's
+posts get (`11_descriptive figures.R`, M7). Intrusion tests need outside coders and come after the submission.
 
 ---
 
-## 11. Validation summary
+## 8. The coding sample: allocation and `04_hand_sample.R`
+
+**Allocation** (`config/allocation.csv`, from this repo's `17_sample_allocation.py`). Two tiers of cells:
+- **Focal:** the 17 focal subreddits by period (by quarter for the three case-study forums, r/antiai, r/accelerate
+  and r/technology), posts and comments apart: 214 cells.
+- **Category:** the rest of each of the 10 community types by period, posts and comments together, keyword matches
+  only, drawn from the type's other subreddits: 50 cells.
+
+In each cell, small cells are taken whole, mid-sized cells get the finite-population sample size n = c·N / (N + c − 1),
+and large cells are capped at c. The full run uses c = 1,000: 158,348 texts in 264 cells (`n_cap1000`).
+
+**Drawing a cell** (`scripts/sampling.R`, shared by 04 and 07). Candidates are the measurement half of the cell's
+subreddit(s), kind(s) and months, from each subreddit's series start; keyword matches only outside the whole AI
+communities and in category cells; known bot ids and template texts left out. Texts are drawn in a seeded random
+order, keeping those that pass the topic model's rules (cleaned as in `02_topics.py`, at least 20 words, no duplicate
+of a text already drawn).
+
+**`04_hand_sample.R`: the hand-coded set.** 150 texts, spread over the cells in proportion to the cap-1,000
+allocation by systematic sampling in the file's order (tier, group, kind, cell), so every group gets its share (seed
+20261205; drawn 5 Dec, `outputs/hand_coding/20261205_145926_n150_cap1000/`). Written as an Excel coding sheet with
+dropdowns for every field (relevance; up to three topics; up to three targets, each with a valence band; one emotion
+and its targets; an arousal band; two flags), the codebook and instructions. Coded once, by the author, with codebook
+v1, then recoded to v2 (`hand_coding_revised.xlsx`). `--blank-from` makes a blank sheet of the same texts for a second
+coder; `--top-up` draws only what an earlier sample fell short of.
+
+---
+
+## 9. The codebook (v1 → v2)
+
+Topics and targets were developed by iterative coding, informed by the topic models and the keyword issues, rather
+than generated by TopicGPT as planned on 2 Dec. Codebook v1 (4-5 Dec) was used to hand-code the 150 texts and revised
+to v2 (6 Dec; each change tied to the texts that prompted it, `docs/LLM_Prompt_v2_changes.md`).
+
+| Field | Codebook v2 (`config/codebook_v2.csv`) |
+|---|---|
+| Relevance | Is the text about AI (true / false) |
+| Topics | Up to 3 of 25 topics; a new topic proposed only if none fits |
+| Targets | Up to 3 of 14 targets (AI technology, AI products, AI companies, government, artists and creators, pro- and anti-AI people, ...), each with a valence from -1 to 1 |
+| Emotion | One dominant emotion of 11 (anger, disgust, fear, sadness, disappointment, joy, excitement, optimism, relief, amusement, none) and up to two targets it is aimed at |
+| Arousal | 0 to 100 for the text |
+| Flags | Seeks information; anti-AI insult |
+
+The writer's expressed emotion is coded, not the reader's reaction. Valence and arousal are compared with the hand
+codes in five bands (valence very negative to very positive; arousal very low to very high).
+
+---
+
+## 10. `05_model_selection.R` and `06_model_selection_round_2.R`: choosing the model
+
+**What they do.** Send the hand-coded texts to each candidate model, score its answers against the hand codes, and
+choose the cheapest model that meets a quality threshold (adapted from the course's week 15 script).
+- **Candidates** (`config/llm_models.csv`): 9 models from OpenAI, Anthropic and Google, each run 3 times on every text.
+- **Request** (`scripts/llm.R`, shared with 07): the codebook prompt as the system message (`docs/LLM_Prompt_<v>.md`),
+  the text as JSON with its subreddit, kind and title, and a structured-output schema (`config/llm_schema_<v>.json`).
+- **Quality, per dimension:** relevance (accuracy, MCC); topics and targets (micro-F1, Jaccard); emotion (accuracy,
+  macro-F1, kappa); valence and arousal (same band, within one band); flags (F1); run-to-run consistency.
+- **Score:** the mean of topic micro-F1, target micro-F1 and emotion macro-F1; threshold 0.6.
+- **Cost:** tokens used × the model's prices, projected to the full run at batch prices.
+
+Responses are saved as they arrive (by prompt version, model and run), so a run resumes, and the models could code
+the sample while it was being hand-coded without the hand coder seeing their answers.
+
+**Round 1** (`05`, codebook v1, with reasoning fields) chose gemini-3.1-flash-lite on 6 Dec. **Round 2** (`06`, codebook
+v2) ran each model with and without reasoning fields; the variant without reasoning is what the full run sends.
+Round 2 without reasoning: claude-haiku-5-5 0.621 (runs 0.611-0.638), gpt-6-luna 0.603; the ceiling model, gpt-6.1-sol,
+0.685. **Chosen: claude-haiku-5-5**, the cheapest model above the threshold (projected about $111 for the full run).
+By dimension: topic micro-F1 about 0.69-0.70, target micro-F1 0.68-0.72, valence in the same band about 0.63-0.65,
+arousal in the same band about 0.50-0.53, emotion macro-F1 0.45-0.50
+(`outputs/model_selection/20261206_043348_round2_no_reasoning/metrics_by_run.csv`).
+
+---
+
+## 11. `07_full_classification.R`: the full run
+
+**What it does.** Draws the cap-1,000 sample (section 8; seed 20261206) and codes it with the chosen model through the
+provider's batch API (`scripts/batch.R`: half the standard price, results within 24 hours). Settings are in
+`config/full_run.yaml`: claude-haiku-5-5, codebook v2, no reasoning fields.
+
+- **Pilot first:** 100 texts; the rest are sent only if at least 95% of the pilot's answers are valid.
+- **Batches** of 2,000 texts, up to 10 at a time; the script resumes from its saved state if stopped.
+- **Checks on every answer:** valid JSON, known codes, valence -1 to 1, arousal 0 to 100, emotion targets among the
+  text's targets; failed or invalid texts are resent with `--retry-failed`.
+
+**Result.** 150,908 texts drawn (106 of 264 cells short of their allocation, 7,440 texts in all, mostly small cells
+where every eligible text was taken); 150,880 valid answers on the first pass, and all but one after two retries.
+Cost $105.80 at batch prices. Outputs (`<outputs_root>/full_run/claude-haiku-5-5_v2_no_reasoning/`):
+`classifications.parquet/.csv` (one row per text), `targets.csv`, `topics.csv`, `cells.csv`, `run_info.json`.
+
+**Data handling.** Only the sample is sent, as cleaned text with its subreddit and no usernames or pseudonyms. On the
+provider's commercial API terms (checked 2 Dec 2026) inputs are not used for training and are deleted after a limited
+period by default. A hosted model was chosen over a local one on 4 Dec (decision log).
+
+---
+
+## 12. `08_audit_full_run.R`: checks before analysis
+
+Ten checks on the full run (`<outputs_root>/audit/audit.md`, one CSV per table): texts and unique ids; texts per cell
+against the allocation; AI relevance by category, period, kind and subreddit (a second precision check on the keyword
+filter); topics per text and proposed new topics; emotions (adding to 100% of texts about AI) and their targets;
+targets and their valence; arousal and the valence and arousal distributions; flags; missing data; and the weighting
+design (the weights add up to each category's N).
+
+**Findings used elsewhere:** outside the AI communities, 95% of keyword-matched texts are about AI (87% before ChatGPT,
+97% in 2026); in the focal AI communities taken whole, 78-93%. Rule breaks kept: 186 targets listed twice in a text
+(averaged), 161 emotion targets not among the text's targets, 41 texts about AI with neither a topic nor a proposed
+topic. About 5% of texts about AI fit no topic.
+
+---
+
+## 13. `09_results.R`: weighted results
+
+**Weighting** (`scripts/full_run_data.R`, shared with 08). One combined design, in which every population text
+belongs to one stratum:
+- **Focal strata:** a focal subreddit's posts or comments in a period, weight N / valid answers.
+- **Remainder strata:** per category and period, the texts outside its focal subreddits, represented by the category
+  tier's texts from non-focal subreddits, weight N_remainder / valid answers. Category-tier texts from focal
+  subreddits are left out: their population is in the focal strata.
+
+So estimates describe the population of texts about AI, not the drawn sample. Every estimate has a 95% interval
+(Taylor linearisation of a weighted mean over these strata, no finite-population correction) and its unweighted n.
+
+**Results**, as tables and figures (`<outputs_root>/figures/R*.png`, `tables/`, listed in `results_index.md`):
+1. **Topics:** share of texts about AI with each topic, by community type, period, focal subreddit and the three case
+   studies (r/antiai, r/accelerate, r/technology). A text can have several topics, so shares add to more than 100%.
+2. **Valence and arousal:** a text's valence is the mean over its targets; valence toward each target uses the texts
+   that evaluate it; arousal per text.
+3. **Discrete emotions:** each emotion and none, adding to 100% of texts about AI.
+4. **Topics and affect:** valence, arousal and emotion by topic.
+
+"All communities" is dominated by the AI communities, which hold about three quarters of the texts about AI, so
+"outside AI communities" is shown beside it. Heatmap cells with fewer than 30 texts are left grey.
+
+---
+
+## 14. `10_emotion_benchmarks.py`: open-source emotion models
+
+A convergent-validity check on the LLM's emotion, valence and arousal codes, with two local models (no text leaves the
+computer):
+- **GoEmotions** (`SamLowe/roberta-base-go_emotions`; Demszky et al. 2020): the strongest of its 28 labels is taken as
+  given and mapped to the codebook's 11 (neutral and labels with no code to none). A second reading takes the strongest
+  of the 27 emotions, ignoring neutral.
+- **PERT-EmoPair** (`edsi-umd/PERT-EmoPair`): valence, arousal and dominance for the text. Its scale is not
+  documented, so it is compared by correlation only (Pearson and Spearman).
+
+**Texts:** the 150 hand-coded texts, and a random 2,000 of the full run's texts about AI (excluding the hand-coded ones).
+
+**Results** (`outputs/emotion_benchmarks/20261206_174335/`):
+- **GoEmotions** agrees weakly with the hand codes (kappa 0.08, accuracy 0.43) and with the LLM (kappa 0.17 on the
+  2,000), while the LLM agrees with the hand codes at kappa 0.47-0.49. The gap reflects the different label sets (28
+  mapped to 11, a judgement) and training on short comments, as well as quality.
+- **PERT-EmoPair** correlates with the LLM (Spearman 0.64 for valence, 0.69 for arousal, 0.60 for valence toward AI
+  technology) and with the hand codes (0.68, 0.55). The LLM agrees with the hand codes more closely than PERT-EmoPair
+  does (0.77, 0.65).
+- **Circumplex check:** each emotion's mean PERT valence and arousal (anger and fear should sit at negative valence
+  and higher arousal, joy and excitement at positive valence).
+
+---
+
+## 15. `11_descriptive figures.R`: descriptive figures
+
+**What it does.** Draws the descriptive figures from the count tables, each saved with the table behind it. Reads this
+repo's `bots/latest/monthly_counts_adjusted.csv` (bot-adjusted counts) and `migration/flairs_by_tier.csv`, and
+`issue_counts/latest/issue_monthly.csv` from section 6. r/mentalhealth is left out.
+
+- **F1 treemaps:** posts and comments by subreddit; "AI posts and comments" counts every post and comment in the
+  whole AI communities and only AI-matched ones elsewhere.
+- **F2-F4:** comments per month by community type; AI share of posts and of comments (AI-matched ÷ all); AI comments in
+  threads not about AI (÷ all comments). Lines are 3-month averages.
+- **F5 data centres:** mentions per 100,000 posts and comments, by community type and by subreddit (a separate measure,
+  not part of the AI share).
+- **F6:** AI subreddits' active users (posted or commented that month), and r/antiai against r/ChatGPT: members and
+  weekly visitors (Reddit's community pages, 18 Nov 2026) and active users.
+- **F7-F8 keyword issues:** the top 15 issues, overall and by focal subreddit; issues by community type and period;
+  a heatmap by community type (Jan-Oct 2026); issue content by community type.
+- **F9:** bot accounts and template texts removed, by subreddit.
+- **M7 post flairs:** posts, comments and users by flair in the three case-study forums, over the latest four full
+  quarters.
+
+---
+
+## 16. Validation summary
 
 | Step | Check | Result |
 |---|---|---|
-| Data collection | Archived comments vs Reddit's `num_comments`; completeness and gap checks | Pilot coverage 1.02-1.04 (2023-26); known gaps in section 12 |
-| AI filter | Three hand-coded precision and recall rounds (first 62 subreddits) | About 97% precision; recall gaps closed by new terms |
+| Data collection | Archived comments vs Reddit's `num_comments`; completeness and gap checks | Pilot coverage 1.02-1.04 (2023-26); known gaps in section 17 |
+| AI filter | Three hand-coded precision and recall rounds (first 62 subreddits); relevance in the LLM sample | About 97% precision; recall gaps closed by new terms; 95% about AI in the LLM sample outside AI communities |
 | Bot removal | Templates read by hand; counts before and after | See section 4 |
-| Issue lists | 15 coded texts per issue; v1 → v2 → v2.1 | Directions unchanged; per-issue precision **[fill in]** |
-| Topic model | Examples read; k sweep; seed stability; LDA on the same documents (class repo) | First pass labelled; LDA comparison run (ARI, NMI **[fill in]**); r/antiai flair check before submission; intrusion and UMAP-seed checks after |
-| LLM classification | Model selection and the full run against 150 hand-coded texts (class repo) | See the class repo; second coder and hold-out after submission |
+| Keyword issues | 15 coded texts per issue; v1 → v2 → v2.1 → v3 | Directions unchanged v1 → v2; per-issue precision **[fill in]** |
+| Topic models | Examples read; k sweep; seed stability; LDA on the same documents | Topics labelled; ARI and NMI **[fill in]**; flair check (M7); intrusion and UMAP-seed checks after submission |
+| Keyword issues vs LLM topics | Agreement between each issue and the LLM topics it maps to (`llm_topics`) | **[fill in]** |
+| LLM codebook | Iterative coding, v1 → v2 on 150 hand-coded texts | 25 topics, 14 targets, 11 emotions |
+| Model selection | 9 models × 3 runs against the 150 hand-coded texts, two rounds | claude-haiku-5-5 0.621 (threshold 0.6; ceiling 0.685) |
+| Full run | Audit (section 12) | 150,908 texts; 1 without a valid answer; rule breaks listed |
+| Emotion benchmarks | GoEmotions and PERT-EmoPair against the hand codes and the LLM | Convergent, not exact (section 14) |
+
+Planned after the submission: a second coder on the 150 texts, a fresh hold-out set coded with v2, intrusion tests.
 
 ---
 
-## 12. Limitations
+## 17. Limitations
 
+**Data**
 - **Sample:** 150 subreddits chosen by rules, not a random sample of Reddit; AI subreddits were chosen in 2025-26 partly
   because they are large now, and several did not exist before late 2022, so their growth as a category is partly
   built in.
@@ -306,32 +461,60 @@ local models.
   monthly shares.
 - **Shrinking denominators:** political and debate subreddits lost 21-75% of their volume between Sep 2025 and Sep
   2026, so counts are reported with shares.
-- **Lower-case "ai"** adds a few false matches (typos for "I"). Recall outside the AI communities was not sampled, and
-  vocabulary changed over the window, so part of the growth in AI talk could be measurement.
-- **Topic results depend on k:** e.g. in r/antiai, work overtakes art at both k = 6 and k = 10, but data centres
-  overtaking art holds only at k = 6.
+- **Keyword filter:** lower-case "ai" adds a few false matches (typos for "I"). Recall outside the AI communities was
+  not sampled, and vocabulary changed over the window, so part of the growth in AI talk could be measurement.
+
+**Topic models**
+- **Results depend on k:** e.g. in r/antiai, work overtakes art at both k = 6 and k = 10, but data centres overtaking
+  art holds only at k = 6.
+- **One topic per text** in both models, while a comment can touch several (the LLM codes up to three).
+
+**The LLM coding**
+- **Moderate agreement with the hand codes** (0.62; section 10). Discrete emotions are the least reliable dimension:
+  report them as aggregate shares, not for single texts or small groups.
+- **Agreement is an upper bound:** the codebook was revised on the same 150 texts later used to choose the model, and
+  there is no fresh hold-out set coded with v2.
+- **One hand coder**, who also wrote the codebook: no inter-coder reliability yet.
+- **Coded once:** the full run has one answer per text, while model selection showed run-to-run variation (0.61-0.64).
+- **One emotion per text**, and 42% of texts about AI have none: mixed or weak emotions are not captured.
+- **Codebook gaps:** about 5% of texts about AI fit no topic; some "other" targets recur (students, Elon Musk,
+  humanity, non-elected political actors, article authors); subreddit moderation notices were not filtered out.
+
+**Sampling and weighting**
+- **Texts of 20 words or more.** Shorter texts were excluded, while the weights use each cell's N of all AI texts.
+- **Category cells drew keyword matches only**, while the AI communities' N counts every text, so the AI communities
+  outside the five focal ones are represented by their keyword-matched texts.
+- **Allocation counts for the AI communities** were computed before they were extracted whole; the weights for those
+  cells could be recomputed from `cells.csv` (`candidates_measurement_half`). Noted, not rerun.
+- **No text drawn twice:** focal subreddits were under-represented in their category cells (Politics: partisan drew 44%
+  of its allocation). The combined design handles this, assuming focal and category N are counted alike.
+- **Short cells:** 106 of 264 cells drew fewer texts than allocated; a few focal quarter cells drew none.
+- **Intervals** are design-based and leave out classification error.
 
 ---
 
-## 13. Where the numbers come from
+## 18. Where the numbers come from
 
 | Number | File |
 |---|---|
-| Volumes, AI shares, data-centre rates | `outputs/ai_filter/latest/monthly_counts_adjusted.csv`; each figure's `_data.csv` |
-| Keyword kinds | `outputs/term_counts/latest/primary_kind_monthly.csv` |
-| Issue shares | `outputs/issue_counts/latest/issue_monthly.csv` |
-| Bot templates | `outputs/bots/latest/bot_templates.csv` |
-| Topic model settings and scores | the run's `run_info.json` and `k_sweep.csv` (`outputs/topics/latest/<label>/`) |
-| Precision and recall | the coded samples in `outputs/ai_filter/runs/<id>/` |
+| Volumes, AI shares, data-centre rates | `monthly_counts_adjusted.csv` (this repo, `bots/latest/`); each figure's CSV in the class repo's `descriptive_figures/latest/` |
+| Keyword issue shares | class repo `outputs/issue_counts/latest/issue_monthly.csv` |
+| Bot templates | `outputs/bots/latest/bot_templates.csv` (this repo) |
+| Topic model settings and scores | class repo `outputs/topics/latest/<label>/` (`run_info.json`, `k_sweep.csv`) |
+| LDA and its agreement with BERTopic | class repo `outputs/lda/latest/<label>_k<k>/` (`run_info.json`, `compare_bertopic.csv`) |
+| Precision and recall of the AI filter | the coded samples in `outputs/ai_filter/runs/<id>/` (this repo) |
+| Model selection | class repo `outputs/model_selection/<run>/` (`selection.csv`, `metrics_by_run.csv`) |
+| Full run counts and cost | class repo `outputs/full_run/claude-haiku-5-5_v2_no_reasoning/run_info.json` |
+| Audit | class repo `outputs/audit/audit.md` |
+| Weighted results | class repo `outputs/tables/`, `outputs/figures/`, `outputs/results_index.md` |
+| Emotion benchmarks | class repo `outputs/emotion_benchmarks/20261206_174335/` |
 
 ---
 
 ## References
 
+- Demszky, D. et al. (2020) 'GoEmotions: A dataset of fine-grained emotions', *ACL*.
 - Egami, N. et al. (2022) 'How to make causal inferences using texts', *Science Advances*, 8(42).
-- Egami, N. et al. (2023) 'Using imperfect surrogates for downstream inference: Design-based supervised learning for
-  social science applications of large language models', *NeurIPS*. (Check the version cited in the class; the
-  project notes also refer to Egami et al. 2026.)
 - Grootendorst, M. (2022) 'BERTopic: Neural topic modeling with a class-based TF-IDF procedure', arXiv:2203.05794.
 - Hong, L. and Davison, B.D. (2010) 'Empirical study of topic modeling in Twitter', *SOMA workshop, KDD*.
 - Koskie, Miller and Hall (2026): source of the core AI keywords. **[full reference to add]**
@@ -339,5 +522,4 @@ local models.
   and represent public opinion', *Public Opinion Quarterly*, 84(S1).
 - Pessianzadeh, A. et al. (2026) 'In Generative AI We (Dis)Trust? Computational analysis of trust and distrust in
   Reddit discussions', *TACL*, 14.
-- Pham, C.M. et al. (2023) 'TopicGPT: A prompt-based topic modeling framework', arXiv:2311.01449.
 - Further topic-model references: `docs/methods_topic_model.md`.
