@@ -1,0 +1,208 @@
+# =============================================================================
+# 28 - Figures for the research note (COMM 6220), Study 2: two figures redrawn for side-by-side reading
+#
+#   source("scripts/28_note_figures.R")                   # in RStudio, from the .Rproj
+#   Rscript scripts/28_note_figures.R --config config/paths.yaml
+#
+#   N1  sociograms, 2 x 3: r/antiai, r/accelerate and r/technology, first and latest full quarter, one colour scheme
+#       for all six panels. 13's X6 names different AI subreddits on each forum's graph, so the same colour means
+#       different things from one graph to the next; here every panel uses the same home groups:
+#         r/antiai or r/accelerate   the other focal AI forum (on r/technology's graph, either)
+#         Other AI communities       every other AI subreddit
+#         Politics, Tech, Work and creative, Environment, State and local, AskReddit, Other, No other activity
+#       Reads 13's inputs: the sociogram samples from 12_mixing.py (work_root/networks/mixing/, pseudonymous).
+#       Writes N1_sociograms_data.csv: the home groups of the users drawn, per panel (counts only, no IDs).
+#   N2  political participation: the share of r/technology's and r/AskReddit's participants also active in any
+#       political subreddit, and in a partisan one, by quarter (all participants and regulars). Redraws 18's
+#       comparison.png in the style of the other figures from outputs/political_drift/comparison.csv, without
+#       rerunning 18; the 2024 US election quarters are shaded, and the caption gives 18's within-user split.
+#
+# Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
+# Packages: install.packages(c("ggplot2", "dplyr", "tidyr", "readr", "scales", "yaml", "igraph"))
+# =============================================================================
+
+suppressPackageStartupMessages({
+  library(ggplot2); library(dplyr); library(tidyr); library(readr); library(scales); library(yaml); library(igraph)
+})
+source("scripts/home_groups.R")                   # HOME_BASE_COLS, COUNTERPART_COL: the same colours as 10 and 13
+
+args <- commandArgs(trailingOnly = TRUE)
+cfg_path <- if ("--config" %in% args) args[match("--config", args) + 1] else "config/paths.yaml"
+paths <- yaml::read_yaml(cfg_path)
+outputs <- if (is.null(paths$outputs_root)) "outputs" else paths$outputs_root
+smp <- file.path(paths$work_root, "networks", "mixing")
+out <- file.path(outputs, "figures", "note", format(Sys.time(), "%Y%m%d_%H%M%S"))
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+cat("Figures to", out, "\n")
+
+FORUMS <- c("antiai", "accelerate", "technology")      # column order: the two AI forums, then r/technology
+PARTIAL <- c("2021Q4", "2026Q4")
+SOURCE <- "Source: Reddit (Arctic Shift archive), 150 subreddits, Nov 2021-Oct 2026; pseudonymous user tables, aggregates only."
+cap <- function(x) wrap_format(175)(x)
+
+theme_memo <- function(base = 11) {
+  theme_minimal(base_size = base) +
+    theme(plot.title = element_text(face = "bold", size = base + 1.5), plot.subtitle = element_text(colour = "grey30"),
+          plot.caption = element_text(colour = "grey45", size = base - 3, hjust = 0),
+          plot.title.position = "plot", plot.caption.position = "plot",
+          axis.line = element_line(colour = "black", linewidth = 0.4), axis.ticks = element_line(colour = "black", linewidth = 0.4),
+          axis.text = element_text(colour = "grey15"), panel.grid = element_blank(),
+          strip.text = element_text(face = "bold", hjust = 0), plot.margin = margin(6, 24, 6, 6))
+}
+save_fig <- function(p, name, w, h, data = NULL) {
+  ggsave(file.path(out, paste0(name, ".png")), p, width = w, height = h, dpi = 300, bg = "white")
+  ggsave(file.path(out, paste0(name, ".pdf")), p, width = w, height = h, bg = "white")
+  if (!is.null(data)) write_csv(data, file.path(out, paste0(name, "_data.csv")))
+  cat("  ", name, "\n")
+}
+q_date <- function(q) as.Date(paste0(substr(q, 1, 4), "-", sprintf("%02d", (as.integer(substr(q, 6, 6)) - 1) * 3 + 1), "-01"))
+
+# ---- N1 sociograms, 2 x 3 ------------------------------------------------------------------------------------------
+FORUM_AI <- "r/antiai or r/accelerate"
+GROUP_COLS <- c(setNames(COUNTERPART_COL, FORUM_AI), "Other AI communities" = "#882255",
+                HOME_BASE_COLS[c("Politics", "Tech", "Work and creative", "Environment", "State and local", "AskReddit",
+                                 "Other", "No other activity in the sample")])
+GROUP_LAB <- setNames(names(GROUP_COLS), names(GROUP_COLS))
+GROUP_LAB["No other activity in the sample"] <- "No other activity\nin the 150 subreddits"
+TIER_LAB <- c("regular" = "Regular: 5+ in 2+ months of the quarter", "occasional" = "Occasional: 2-4",
+              "one-off" = "One-off: 1 post or comment that quarter")
+
+home_group <- function(home, ai_sub) {
+  home[is.na(home) | home == "Only this forum (in the sample)"] <- "No other activity in the sample"
+  ai_sub <- if (is.null(ai_sub)) rep("", length(home)) else tolower(ifelse(is.na(ai_sub), "", ai_sub))
+  g <- ifelse(home == "AI communities", ifelse(ai_sub %in% c("antiai", "accelerate"), FORUM_AI, "Other AI communities"),
+              home)
+  ifelse(g %in% names(GROUP_COLS), g, "Other")
+}
+
+panels <- list(); info <- list()
+for (f in FORUMS) {
+  files <- list.files(smp, pattern = sprintf("^%s_[0-9]{4}Q[1-4]_sample_edges\\.csv\\.gz$", f))
+  qs <- sort(setdiff(unique(sub(sprintf("^%s_([0-9]{4}Q[1-4])_.*$", f), "\\1", files)), PARTIAL))
+  if (!length(qs)) { cat("  no sociogram samples for r/", f, " in ", smp, " (run 12_mixing.py)\n", sep = ""); next }
+  for (k in seq_along(unique(c(head(qs, 1), tail(qs, 1))))) {
+    q <- unique(c(head(qs, 1), tail(qs, 1)))[k]
+    e <- read.csv(gzfile(file.path(smp, sprintf("%s_%s_sample_edges.csv.gz", f, q))),
+                  colClasses = c(user_a = "character", user_b = "character"))
+    v <- read.csv(gzfile(file.path(smp, sprintf("%s_%s_sample_nodes.csv.gz", f, q))), colClasses = c(user = "character"))
+    if (nrow(e) == 0) next
+    g <- graph_from_data_frame(e, directed = FALSE, vertices = v)
+    iso <- sum(degree(g) == 0)
+    g <- delete_vertices(g, degree(g) == 0)
+    set.seed(7847)                                              # the same seed and layout as 13, so shapes match X6
+    lay <- layout_with_fr(g, weights = E(g)$weight_frac / max(E(g)$weight_frac))
+    # each panel to the unit square, robustly: a few far-flung users (tied to one or two others) would otherwise squash the
+    # rest into a corner, so distances from the centre are capped at the 99th percentile (those users sit on the rim)
+    lay <- sweep(lay, 2, apply(lay, 2, median))
+    r <- sqrt(rowSums(lay^2)); r99 <- max(quantile(r, 0.99), 1e-9)
+    lay <- lay * pmin(1, r99 / pmax(r, 1e-9)) / r99 / 2 + 0.5
+    row <- if (k == 1 && length(qs) > 1) "first" else "latest"
+    lab <- sprintf("r/%s, %s (%s full quarter)\n%d commenters with ties, %d without", f, q,
+                   if (row == "first") "first" else "latest", vcount(g), iso)
+    xy <- data.frame(panel = lab, forum = f, quarter = q, row = row, user = V(g)$name, x = lay[, 1], y = lay[, 2],
+                     items = pmax(1, V(g)$items, na.rm = TRUE), tier = V(g)$tier,
+                     group = home_group(V(g)$home, vertex_attr(g, "ai_sub")))
+    el <- igraph::as_data_frame(g, what = "edges")
+    i <- match(el$from, xy$user); j <- match(el$to, xy$user)
+    panels[[lab]] <- list(nodes = xy, edges = data.frame(panel = lab, x = xy$x[i], y = xy$y[i], xend = xy$x[j], yend = xy$y[j]))
+    info[[lab]] <- data.frame(panel = lab, forum = f, quarter = q, row = row)
+  }
+}
+if (length(panels)) {
+  info <- bind_rows(info) |> mutate(forum = factor(forum, levels = FORUMS), row = factor(row, levels = c("first", "latest"))) |>
+    arrange(row, forum)
+  nodes <- bind_rows(lapply(panels, `[[`, "nodes")) |>
+    mutate(panel = factor(panel, levels = info$panel), group = factor(group, levels = names(GROUP_COLS)),
+           tier = factor(tier, levels = names(TIER_LAB)))
+  nodes <- nodes[order(nodes$group == "No other activity in the sample", decreasing = TRUE), ]   # light points underneath
+  edges <- bind_rows(lapply(panels, `[[`, "edges")) |> mutate(panel = factor(panel, levels = info$panel))
+  firsts <- info |> filter(row == "first") |> mutate(t = sprintf("r/%s %s", forum, quarter)) |> pull(t)
+  latest <- paste(unique(info$quarter[info$row == "latest"]), collapse = ", ")
+  p <- ggplot() +
+    geom_segment(data = edges, aes(x, y, xend = xend, yend = yend), colour = "grey55", alpha = 0.05, linewidth = 0.15) +
+    geom_point(data = nodes, aes(x, y, fill = group, size = items, shape = tier), colour = "white", stroke = 0.2) +
+    facet_wrap(~panel, ncol = 3, drop = FALSE) +
+    scale_fill_manual(values = GROUP_COLS, labels = GROUP_LAB, name = "Most active outside the forum", drop = FALSE) +
+    scale_shape_manual(values = c("regular" = 21, "occasional" = 22, "one-off" = 24), labels = TIER_LAB, name = NULL) +
+    scale_size(trans = "log10", range = c(0.4, 3.5), name = "Posts and comments\nin the forum") +
+    coord_equal(clip = "off") +
+    guides(fill = guide_legend(order = 1, override.aes = list(shape = 21, size = 3.5)),
+           shape = guide_legend(order = 2, override.aes = list(size = 2.5, fill = "grey50")),
+           size = guide_legend(order = 3, override.aes = list(shape = 21, fill = "grey60"))) +
+    labs(title = "Who comments in each forum: a random sample of commenters, coloured by where else they are most active",
+         subtitle = sprintf("Top row: each forum's first full quarter in the data. Bottom row: %s. Ties = comments in the same threads", latest),
+         caption = cap(paste(
+           "Each point is one pseudonymous user; no users are identified. The panels are not on a common clock: the first",
+           paste0("quarters differ (", paste(firsts, collapse = ", "), ") because the forums began at different times."),
+           "Users far from the centre of a panel are drawn on its rim. Each panel is a random sample of about 750 commenters (300 regulars, 300 occasional, 150 one-off), so the",
+           "spread of a panel does not show the forum's size, and the samples over-represent regulars relative to all commenters.",
+           "Home community = the community group where a user posted and commented most outside the forum that quarter, among",
+           "the 150 subreddits (AskReddit only if it is their only other community); a user active in several groups shows only",
+           "the largest. The groups are broad: Politics combines general, partisan, ideological and cross-partisan Q&A subreddits.",
+           SOURCE))) +
+    theme_void(base_size = 11) +
+    theme(legend.position = "right", plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey30", margin = margin(b = 10)),
+          plot.caption = element_text(colour = "grey45", hjust = 0, size = 8), plot.title.position = "plot",
+          plot.caption.position = "plot", strip.text = element_text(face = "bold", hjust = 0, size = 9.5, margin = margin(b = 4)),
+          panel.spacing = unit(14, "pt"), plot.margin = margin(8, 8, 8, 8),
+          panel.border = element_rect(colour = "grey85", fill = NA, linewidth = 0.3))
+  comp <- nodes |> count(panel, forum, quarter, group, name = "users", .drop = TRUE) |> group_by(panel) |>
+    mutate(share = round(users / sum(users), 4)) |> ungroup() |> mutate(panel = sub("\n.*$", "", panel))
+  save_fig(p, "N1_sociograms", w = 16, h = 11, data = comp)
+}
+
+# ---- N2 political participation, redrawn from 18 ---------------------------------------------------------------------
+pd_root <- file.path(outputs, "political_drift")
+cmpf <- file.path(pd_root, "comparison.csv")
+if (!file.exists(cmpf)) {
+  cat("  missing", cmpf, "(run 18_political_drift.py)\n")
+} else {
+  cmp <- read_csv(cmpf, show_col_types = FALSE)
+  fcols <- setdiff(names(cmp), c("measure", "population", "quarter"))
+  d <- cmp |> filter(measure %in% c("any_political", "partisan"), !quarter %in% PARTIAL) |>
+    pivot_longer(all_of(fcols), names_to = "forum", values_to = "share") |> filter(!is.na(share)) |>
+    mutate(date = q_date(quarter),
+           measure = factor(measure, levels = c("any_political", "partisan"),
+                            labels = c("Active in any political subreddit", "Active in a partisan subreddit")),
+           population = factor(population, levels = c("all participants", "regulars"),
+                               labels = c("All participants", "Regulars (5+ posts and comments in 2+ months)")))
+  base <- tail(fcols, 1)                                   # 18 puts the baseline forum last
+  FCOLS <- setNames(c("#1F4E79", "#DDAA33", "#117733", "#CC6677")[seq_along(fcols)], fcols)
+  FCOLS[base] <- "#999999"
+  # 18's endpoint split for all participants: how much of the change is the same users changing
+  note <- character()
+  for (fo in fcols) {
+    ep <- file.path(pd_root, sub("^r/", "", fo), "endpoints.csv")
+    if (!file.exists(ep)) ep <- file.path(pd_root, tolower(sub("^r/", "", fo)), "endpoints.csv")
+    if (!file.exists(ep)) next
+    r <- read_csv(ep, show_col_types = FALSE) |> filter(population == "all participants", measure == "any_political")
+    if (nrow(r)) note <- c(note, sprintf("%s: %.0f%% in %s, %.0f%% in %s (%+.0f points: %+.0f within users, %+.0f turnover)",
+                                         fo, 100 * r$share_a, r$quarter_from, 100 * r$share_b, r$quarter_to,
+                                         100 * (r$share_b - r$share_a), 100 * r$within, 100 * r$turnover))
+  }
+  elect <- data.frame(xmin = q_date("2024Q3"), xmax = q_date("2025Q2") - 1)   # campaign, election and inauguration
+  p <- ggplot(d, aes(date, share, colour = forum, linetype = population)) +
+    geom_rect(data = elect, aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf), inherit.aes = FALSE,
+              fill = "grey92", colour = NA) +
+    geom_line(linewidth = 0.9) + geom_point(data = \(x) filter(x, population == levels(population)[1]), size = 1.1) +
+    facet_wrap(~measure, nrow = 1, scales = "free_y") +
+    scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = 0.02)) +
+    scale_y_continuous(labels = percent_format(accuracy = 1), limits = c(0, NA), expand = expansion(mult = c(0, 0.05))) +
+    scale_colour_manual(values = FCOLS, name = NULL) +
+    scale_linetype_manual(values = c("solid", "22"), name = NULL) +
+    labs(title = "Political participation fell across Reddit after the 2024 election, in r/technology and the r/AskReddit baseline alike",
+         subtitle = "Share of each forum's participants who also posted or commented in political subreddits the same quarter",
+         x = NULL, y = "Share of participants",
+         caption = cap(paste(c(
+           "Shaded: 2024Q3-2025Q1 (US election campaign, election and inauguration).",
+           sprintf("%s is the baseline: a fall there too is Reddit-wide, not particular to the forum.", base),
+           "Political subreddits: general, partisan, ideological and cross-partisan Q&A among the 150. Partisan: r/democrats,",
+           "r/Liberal, r/progressive, r/Conservative, r/Republican. Quarters with fewer than 100 participants, and cells under",
+           "10 users, left out.", if (length(note)) paste0("Any political, all participants: ", paste(note, collapse = "; "), "."),
+           SOURCE), collapse = " "))) +
+    theme_memo() + theme(legend.position = "bottom", legend.box = "vertical", legend.spacing.y = unit(0, "pt"),
+                         panel.spacing = unit(22, "pt"), legend.key.width = unit(26, "pt"))
+  save_fig(p, "N2_political_participation", w = 12, h = 5.6, data = d |> select(measure, population, forum, quarter, share))
+}
+cat("Done.\n")
