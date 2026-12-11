@@ -70,7 +70,8 @@ than states chosen for data-centre activity, so the sample does not select on th
   earlier items are strays from before the communities began).
 - **r/mentalhealth** was considered and is in the data, but it is left out of every text analysis, sample and figure:
   its rules ban posts about AI and chatbots, so its near-zero AI share reflects moderation, not interest. It is the 150th subreddit in
-  `config/subreddits.csv`; the papers say 149 throughout and mention it once, here.
+  `config/subreddits.csv`; this paper says 149 throughout and mentions it once, here. (The networks paper uses all
+  150, since users' activity there counts when finding their other communities.)
 
 **The 17 focal subreddits** of the topic models and the LLM sample: r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars,
 r/accelerate (AI communities); r/technology; r/jobs, r/recruitinghell; r/LateStageCapitalism; r/politics, r/democrats,
