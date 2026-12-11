@@ -41,11 +41,11 @@ both r/antiai and r/accelerate are a question of their own.
 
 ## 2. Data and window
 
-The same raw data, 150 subreddits, bot rules and AI flags as the topic paper (its sections 2-4). Window: **November
+The same raw data, 149 subreddits, bot rules and AI flags as the topic paper (its sections 2-4). Window: **November
 2021 to October 2026.** r/antiai's activity starts in earnest around April 2025; r/accelerate's data starts in June
 2024. Months are used for flows (cohorts, arrivals) and quarters for tiers and network snapshots.
 
-**The sample is 150 subreddits, not all of Reddit.** Where a user was "active elsewhere" means elsewhere among the 150;
+**The sample is 149 subreddits, not all of Reddit.** Where a user was "active elsewhere" means elsewhere among the 149;
 "no activity in the sample" is not "new to Reddit". Tracing r/antiai users across all of Reddit for 2025-26 (from the
 monthly whole-Reddit dumps) is planned once the data are on the CIND drive.
 
@@ -90,7 +90,7 @@ three forums]**
 - **threads** (the same three): one row per thread (post) with its month, author's pseudonym, post flair and whether it
   is an AI thread. The flair gives a cheap thread-level topic in r/antiai.
 - **crossposts** (all subreddits): every crosspost with its subreddit, month, author's pseudonym, the parent post and
-  the parent's subreddit (blank when the parent is outside the 150).
+  the parent's subreddit (blank when the parent is outside the 149).
 
 **Checks.** For every subreddit, total posts, comments and AI matches in the user table (including [deleted] authors
 before they are dropped) are compared with 01's monthly counts (`matches_01` in `summary.csv`). The test suite
@@ -130,7 +130,7 @@ of users is too slow to compute exactly, so bridging is measured by breadth.
 
 **Subreddit × subreddit projection.** Shared users and Jaccard similarity between subreddits' user sets (the
 incidence matrix times its transpose, as in EDUC 7847), per quarter, for all users, regulars only and AI-matched
-activity only: the first picture of where r/antiai sits among the 150.
+activity only: the first picture of where r/antiai sits among the 149.
 
 **Thread co-participation (user × user), within each of the three forums, by quarter.** Two users are linked when they
 comment in the same thread. This fits Reddit, where participation is organized by communities and topics more than by
@@ -158,7 +158,7 @@ All outputs are aggregate tables (no pseudonyms) for figures; cells counting few
 
 **Who moves in.** Monthly cohorts by first month in the forum (from about April 2025 for r/antiai). The window's
 first 6 months give no cohorts: users first seen then may have been active before the window. For each cohort, where its
-members were active among the 150 subreddits in the 6 months before: which AI communities, r/aiwars, art and
+members were active among the 149 subreddits in the 6 months before: which AI communities, r/aiwars, art and
 creative, work, politics, state and local, or none in the sample. Comparator: newcomers to r/technology and
 r/accelerate in the same months. **Retention** per cohort: active again in the forum within 1, 3 and 6 months
 (reported only where the window allows that many months after), and regular in any later quarter. **Tier
@@ -223,7 +223,7 @@ known factions), the factions here are users' **home communities** and the share
 same thread.
 
 - **Home community**, per user, forum and quarter: the community group where the user posted and commented most that
-  quarter outside the forum, among the 150 subreddits. The forum itself never counts, so "AI communities" means other
+  quarter outside the forum, among the 149 subreddits. The forum itself never counts, so "AI communities" means other
   AI communities; the single AI subreddit each user is most active in is also kept, and the sociograms name the
   counterpart forum (r/accelerate for r/antiai and vice versa) and the three most common AI homes, grouping the rest as
   "other AI subreddits". Politics types are combined; AskReddit counts only when it is the user's only other
@@ -247,7 +247,7 @@ same thread.
 - **Checks:** the unit test reproduces a hand-computed mixing matrix, assortativity and E-I on a small network; on
   synthetic data where users are assigned to threads at random, observed/expected ratios come out at about 1, as
   they should.
-- **Caveats:** "only this forum" means only within the 150 subreddits; home communities come from activity counts,
+- **Caveats:** "only this forum" means only within the 149 subreddits; home communities come from activity counts,
   not identity; E-I depends on group size (small groups have mostly external ties), so it is compared with its
   value under random mixing.
 
@@ -371,7 +371,7 @@ comparison is descriptive: key actors choose which threads to join and when.
 
 ## 9. Limitations
 
-- **150 subreddits, not all of Reddit**: overlap and "where they came from" are measured within the sample.
+- **149 subreddits, not all of Reddit**: overlap and "where they came from" are measured within the sample.
 - **[deleted] authors** cannot be linked and are dropped; if deletion is more common in some communities or periods,
   participation there is undercounted (share reported per subreddit).
 - **Right-censoring:** newcomers late in the window have less time to return, so retention for 2026 cohorts is
