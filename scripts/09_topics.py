@@ -1,5 +1,12 @@
 """Topics in the AI talk: embedding-based topic discovery on posts and comments about AI.
 
+The version used for the COMM 5500 paper, brought back from COMM_5500_Project-Analysis scripts/02_topics.py
+(commit cfa247e, 11 Dec 2026), where it had been adapted from this script. Compared with the earlier 09_topics.py:
+  - the issue list is config/issues.csv (v3), through common.load_issues();
+  - the drawn sample is saved for the LDA robustness check (sample/ in the run folder, below; read by 19_lda.R),
+    and --sample-only stops there (no embeddings, so no sentence-transformers needed).
+
+    python scripts/09_topics.py --sample-only                  # draw and save the sample only (for LDA)
     python scripts/09_topics.py --quick --model all-MiniLM-L6-v2   # small test (300 texts per cell, few k)
     python scripts/09_topics.py --model all-MiniLM-L6-v2 --mode pooled   # iterate fast: the 17 study subreddits, pooled
     python scripts/09_topics.py --set memo12 --mode pooled  # the 12 subreddits of the November runs (label pooled_memo12)
@@ -41,8 +48,16 @@ Pipeline (the same architecture as BERTopic, Grootendorst 2022, and the COMM 500
   6. Labels: class-based TF-IDF (c-TF-IDF; see ctfidf() below). The word "AI" is a stopword, since
      every text is about AI; product and company names (ChatGPT, OpenAI, ...) are kept.
 
-Output, one folder per run (never overwritten): <work_root>/topics/runs/<id>/ and latest/, copied to
-<repo>/outputs/topics/ (OneDrive, outside Git) except doc_topics.parquet, which stays on the laptop:
+Output, one folder per run (never overwritten): <work_root>/topics/runs/<id>/ and latest/<label>/, copied to
+<repo>/outputs/topics/ (OneDrive, outside Git) except the .parquet files, which stay on the laptop:
+  sample/                         the texts drawn, for the LDA script (written before any modelling):
+    sample_texts.parquet          id, subreddit, category, kind, month, period, flags, words, in_pooled,
+                                  in_per_subreddit, text_clean (what the embeddings read), text_label (lower
+                                  case, lemmatized: what the topic labels read) and tokens (text_label split
+                                  into the words the labels count: stopwords and 1-2 letter words removed,
+                                  space-separated). The LDA uses `tokens`, so both models see the same words
+    stopwords.txt                 the stopword list used (after lemmatizing), one per line
+    sample_info.json              settings, seed, periods, sample sizes
   pooled/ and sub_<name>/, each with
     k_sweep.csv, k_sweep.png      scores for each k; with several --k-pooled / --k-sub, one k<k>/ folder each
     topics.csv                    topic, size, top c-TF-IDF terms, closest other topic, blank label/description
@@ -82,13 +97,11 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from tqdm import tqdm
 
-from common import (BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_paths, load_subreddits, match,
-                    norm_sub, series_start, text_scope)
+from common import (BOT_TEXT_RE, CONFIG, REPO, load_bot_ids, load_dictionary, load_issues, load_paths,
+                    load_subreddits, match, norm_sub, series_start, text_scope)
 
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=FutureWarning)
-sys.path.insert(0, str(Path(__file__).parent))
-_issues = __import__("06_issue_counts")          # reuse the issue list loader
 
 # The 12 study subreddits of the November 2026 runs: AI communities, technology, work, the political left and right,
 # two local
@@ -262,7 +275,7 @@ def load_texts(texts_dir: Path, subs: list[dict], min_words: int, scope: str = "
     d = load_dictionary()
     kind_of = {t.term: t.kind for t in d.alone + d.context_terms + d.separate}
     gen_re = _general_only_re(kind_of)
-    issues_re = "|".join(f"(?:{p})" for p in _issues.load_issues(CONFIG / "issues.csv").values())
+    issues_re = "|".join(f"(?:{p})" for p in load_issues(CONFIG / "issues.csv").values())
     bot_ids = load_bot_ids(texts_dir.parent)
     bot_arr = pa.array(sorted(bot_ids), type=pa.string()) if bot_ids else None
     lo, hi = PERIODS[0][1], PERIODS[-1][2]
@@ -370,6 +383,44 @@ def draw_samples(df: pd.DataFrame, per_cell: int, balanced: int, seed: int) -> t
     per_sub = disc.groupby(["subreddit", "period"]).head(per_cell)
     pooled = per_sub.groupby(["subreddit", "period"]).head(balanced)
     return per_sub.reset_index(drop=True), pooled.reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------- the sample, saved for LDA
+
+def tokens(text_label: str, _analyzer=[]) -> str:
+    """The words the topic labels count, for one text: the label vectorizer's own tokenizer and stopwords,
+    unigrams only (the LDA's vocabulary). Space-separated."""
+    if not _analyzer:
+        from sklearn.feature_extraction.text import CountVectorizer
+        cv = CountVectorizer(stop_words=stopwords(), lowercase=False, preprocessor=None,
+                             token_pattern=vectorizer(2).token_pattern)
+        _analyzer.append(cv.build_analyzer())
+    return " ".join(_analyzer[0](text_label))
+
+
+def save_sample(per_sub: pd.DataFrame, pooled: pd.DataFrame, dest: Path, info: dict) -> pd.DataFrame:
+    """Write the drawn texts for the LDA robustness check, so it models exactly the same documents.
+
+    One row per text in either sample (per-subreddit or pooled), flagged in_per_subreddit and in_pooled. Three
+    versions of each text: text_clean (what the embeddings read), text_label (lower case, apostrophes and
+    possessives removed, lemmatized: what the c-TF-IDF labels read), tokens (text_label as the label vectorizer
+    tokenizes it, stopwords removed). Plus the stopword list and the settings."""
+    dest.mkdir(parents=True, exist_ok=True)
+    union = pd.concat([per_sub, pooled]).drop_duplicates("id").reset_index(drop=True)
+    out = union[["id", "subreddit", "category", "kind", "month", "period", "half", "ai", "has_issue",
+                 "general_only", "words"]].copy()
+    out["in_per_subreddit"] = out["id"].isin(set(per_sub["id"]))
+    out["in_pooled"] = out["id"].isin(set(pooled["id"]))
+    out["text_clean"] = union["clean"].to_numpy()
+    out["text_label"] = [label_text(t) for t in tqdm(union["clean"], desc="Lemmatizing", unit="text", leave=False)]
+    out["tokens"] = [tokens(t) for t in out["text_label"]]
+    out.to_parquet(dest / "sample_texts.parquet", index=False)
+    (dest / "stopwords.txt").write_text("\n".join(stopwords()) + "\n", encoding="utf-8")
+    (dest / "sample_info.json").write_text(json.dumps(
+        {**info, "rows": len(out), "per_subreddit_rows": int(out["in_per_subreddit"].sum()),
+         "pooled_rows": int(out["in_pooled"].sum()), "periods": PERIODS,
+         "token_pattern": vectorizer(2).token_pattern, "clean_version": CLEAN_VERSION}, indent=2, default=str))
+    return out
 
 
 # --------------------------------------------------------------------------- embeddings
@@ -822,6 +873,8 @@ def main() -> None:
                     help="cells for sampling and shares: phases (4, as in the first pass) or years (5: before ChatGPT, "
                          "Dec 2022-2023, 2024, 2025, 2026)")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--sample-only", action="store_true",
+                    help="draw and save the sample (sample/ in the run folder) and stop: no embeddings or models")
     ap.add_argument("--config")
     args = ap.parse_args()
     global PERIODS
@@ -833,6 +886,8 @@ def main() -> None:
     if too_big:
         print(f"Note: k above {K_MAX} ({too_big}) gives topics too fine to name; outputs are written anyway.")
     missing = [m for m in ("simplemma", "wordcloud") if importlib.util.find_spec(m) is None]
+    if args.sample_only:                         # the sample needs the lemmatizer, not the word clouds
+        missing = [m for m in missing if m != "wordcloud"]
     if missing:
         sys.exit(f"Missing {', '.join(missing)}: without them words are not lemmatized (using/used stay apart from "
                  f"use) and there are no word clouds. Run: pip install {' '.join(missing)}")
@@ -849,6 +904,8 @@ def main() -> None:
         label += f"_{args.subset}"
     if args.periods != "phases" and not args.label:
         label += f"_{args.periods}"
+    if args.sample_only and not args.label:
+        label += "_sample"
     if args.scope == "keywords" and not args.label:
         label += "_keywords"
     elif args.keyword_only and not args.label:
@@ -856,7 +913,7 @@ def main() -> None:
 
     started = datetime.now()
     cfg = load_paths(args.config)
-    work = cfg["work_root"]
+    work = cfg["work_root"]                      # the working folder: AI working set (ai_texts/), bots/, and outputs
     args.subreddits = args.subreddits or SUB_SETS[args.set]
     subs = load_subreddits(only=args.subreddits)
     print(f"Loading AI texts for {len(subs)} subreddits ...")
@@ -878,10 +935,6 @@ def main() -> None:
     print("  texts per subreddit and period (per-subreddit samples):")
     print(cells.reindex(columns=[p for p, _, _ in PERIODS], fill_value=0).to_string())
 
-    union = pd.concat([per_sub, pooled]).drop_duplicates("id")
-    vecs = embed(union, args.model, work / "topics" / "embeddings", args.batch, args.max_len)
-    vec_of = dict(zip(union["id"], range(len(union))))
-
     root = work / "topics"
     run_id = started.strftime("%Y%m%d_%H%M%S")
     run_dir, n = root / "runs" / f"{run_id}_{label}", 2
@@ -889,36 +942,49 @@ def main() -> None:
         run_dir, n = root / "runs" / f"{run_id}_{label}_{n}", n + 1
     run_dir.mkdir(parents=True)
 
-    assigned, checks = [], []
-    if args.mode in ("both", "pooled"):
-        X = vecs[[vec_of[i] for i in pooled["id"]]]
-        a, c = fit("pooled", pooled.reset_index(drop=True), X, args.k_sweep, args.k_pooled, args.seed,
-                   run_dir / "pooled", not args.no_hdbscan, "subreddit")
-        assigned.append(a); checks.append(c)
-        first = run_dir / "pooled" if len(args.k_pooled) == 1 else run_dir / "pooled" / f"k{args.k_pooled[0]}"
-        t = pd.read_csv(first / "topics.csv")
-        t.assign(include_when="", exclude_when="", maps_to_issue="", keep_for_classifier="", notes="").to_csv(
-            run_dir / "codebook_draft.csv", index=False, encoding="utf-8-sig")
-    if args.mode in ("both", "per-subreddit"):
-        for sub in tqdm(per_sub["subreddit"].unique(), desc="Per-subreddit models", unit="model"):
-            d = per_sub[per_sub["subreddit"] == sub].reset_index(drop=True)
-            if len(d) < 200:
-                tqdm.write(f"  [r/{sub}] only {len(d)} texts; skipping")
-                continue
-            X = vecs[[vec_of[i] for i in d["id"]]]
-            a, c = fit(f"r/{sub}", d, X, args.k_sub_sweep, args.k_sub, args.seed,
-                       run_dir / f"sub_{norm_sub(sub)}", not args.no_hdbscan, "period")
+    # The drawn sample, saved before any modelling so the LDA script reads exactly the same documents
+    save_sample(per_sub, pooled, run_dir / "sample", {
+        "label": label, "run_id": run_dir.name, "seed": args.seed, "scope": args.scope, "subset": args.subset,
+        "per_cell": args.per_cell, "balanced": args.balanced, "min_words": args.min_words,
+        "subreddits": args.subreddits, "keyword_only": args.keyword_only, "code_version": git_version(),
+        "counts": stats})
+    print(f"  sample saved: {len(pd.concat([per_sub, pooled]).drop_duplicates('id')):,} texts -> {run_dir / 'sample'}")
+
+    if not args.sample_only:
+        union = pd.concat([per_sub, pooled]).drop_duplicates("id")
+        vecs = embed(union, args.model, root / "embeddings", args.batch, args.max_len)
+        vec_of = dict(zip(union["id"], range(len(union))))
+
+        assigned, checks = [], []
+        if args.mode in ("both", "pooled"):
+            X = vecs[[vec_of[i] for i in pooled["id"]]]
+            a, c = fit("pooled", pooled.reset_index(drop=True), X, args.k_sweep, args.k_pooled, args.seed,
+                       run_dir / "pooled", not args.no_hdbscan, "subreddit")
             assigned.append(a); checks.append(c)
-    if any(checks):
-        pd.DataFrame([c for c in checks if c]).to_csv(run_dir / "hdbscan_check.csv", index=False)
-    docs = pd.concat(assigned)
-    topic_cols = sorted([c for c in docs.columns if c.startswith("topic_k")], key=lambda c: int(c[7:]))
-    docs[["model", "id", "subreddit", "category", "kind", "month", "period", "ai", "has_issue", "general_only", "words",
-          "topic", *topic_cols, "x", "y"]].to_parquet(run_dir / "doc_topics.parquet", index=False)
+            first = run_dir / "pooled" if len(args.k_pooled) == 1 else run_dir / "pooled" / f"k{args.k_pooled[0]}"
+            t = pd.read_csv(first / "topics.csv")
+            t.assign(include_when="", exclude_when="", maps_to_issue="", keep_for_classifier="", notes="").to_csv(
+                run_dir / "codebook_draft.csv", index=False, encoding="utf-8-sig")
+        if args.mode in ("both", "per-subreddit"):
+            for sub in tqdm(per_sub["subreddit"].unique(), desc="Per-subreddit models", unit="model"):
+                d = per_sub[per_sub["subreddit"] == sub].reset_index(drop=True)
+                if len(d) < 200:
+                    tqdm.write(f"  [r/{sub}] only {len(d)} texts; skipping")
+                    continue
+                X = vecs[[vec_of[i] for i in d["id"]]]
+                a, c = fit(f"r/{sub}", d, X, args.k_sub_sweep, args.k_sub, args.seed,
+                           run_dir / f"sub_{norm_sub(sub)}", not args.no_hdbscan, "period")
+                assigned.append(a); checks.append(c)
+        if any(checks):
+            pd.DataFrame([c for c in checks if c]).to_csv(run_dir / "hdbscan_check.csv", index=False)
+        docs = pd.concat(assigned)
+        topic_cols = sorted([c for c in docs.columns if c.startswith("topic_k")], key=lambda c: int(c[7:]))
+        docs[["model", "id", "subreddit", "category", "kind", "month", "period", "ai", "has_issue", "general_only", "words",
+              "topic", *topic_cols, "x", "y"]].to_parquet(run_dir / "doc_topics.parquet", index=False)
     (run_dir / "run_info.json").write_text(json.dumps({
         "run_id": run_dir.name, "label": label, "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now().isoformat(timespec="seconds"), "command": sys.argv,
-        "code_version": git_version(), "embedding_model": args.model, "settings": vars(args),
+        "code_version": git_version(), "embedding_model": None if args.sample_only else args.model, "settings": vars(args),
         "periods": PERIODS, "valence_contrasts": VALENCE_CONTRASTS, "stopwords_added": EXTRA_STOPWORDS, "stopwords_used": stopwords(), "counts": stats,
         "cells": {f"{s}|{p}": int(v) for (s, p), v in per_sub.groupby(["subreddit", "period"]).size().items()},
     }, indent=2, default=str))
@@ -933,9 +999,13 @@ def main() -> None:
         if dest.exists() and dest.parent.name == "latest":
             shutil.rmtree(dest, ignore_errors=True)
         shutil.copytree(run_dir, dest, dirs_exist_ok=True, ignore=None if local else shutil.ignore_patterns("*.parquet"))
+    if args.sample_only:
+        print(f"\nSample only, done in {(datetime.now() - started).seconds / 60:.1f} min -> {run_dir / 'sample'}\n"
+              f"Copied to {root / 'latest' / label} (the parquet stays on the laptop). Next: the LDA script.")
+        return
     first = "pooled" if args.mode != "per-subreddit" else f"sub_{norm_sub(per_sub['subreddit'].iloc[0])}"
     print(f"\nDone in {(datetime.now() - started).seconds / 60:.1f} min -> {run_dir}\n"
-          f"Copied to {root / 'latest' / label} and {shared / 'latest' / label} (without doc_topics.parquet).\n"
+          f"Copied to {root / 'latest' / label} and {shared / 'latest' / label} (without the parquet files).\n"
           f"Start with {first}/k_sweep.png, then the topics.csv, wordclouds.png and examples.csv for each k.")
 
 

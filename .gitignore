@@ -29,3 +29,15 @@ __pycache__/
 .Rhistory
 .RData
 .Ruserdata
+
+# API keys: docs/API_Keys.txt (from docs/API_Keys.example.txt, which is tracked) and any stray copy
+API_Keys.txt
+*api_keys*
+*API_Keys*
+.Renviron
+!docs/API_Keys.example.txt
+
+# Hand-coded workbooks hold Reddit text: they live in outputs/hand_coding/ (ignored above); backups never in Git
+**/docs/backups/
+*.xlsx
+!docs/llm/LLM selection table.xlsx

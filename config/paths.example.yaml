@@ -7,7 +7,8 @@ derived_root: "E:/RedditArchive/derived"
 # Raw archive on the external drive (2026 monthly extracts, whole-Reddit dumps for user histories).
 raw_root: "E:/RedditArchive"
 
-# Working copies for analysis on the laptop: the AI working set and the user activity table.
+# Working copies for analysis on the laptop: the AI working set, user tables, topic and LDA runs, issue counts.
+# Every script reads and writes here (the COMM 5500 scripts used a separate source_root until 11 Dec 2026; no longer).
 work_root: "C:/Users/rmirza/Documents/RedditArchive/ai_politicization"
 
 # Private: the username -> pseudonym ID key. External drive only; never in this repo or OneDrive.

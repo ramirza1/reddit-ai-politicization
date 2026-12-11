@@ -1,0 +1,95 @@
+scenario,cap,tier,group,kind,N,n,cells,cells_whole,share_sampled,est_text_tokens
+"focal cap400, category cap1000",400,category,AI communities,posts and comments,7832253.0,4993,5,0,0.0006,638648
+"focal cap400, category cap1000",400,category,Cross-partisan Q&A,posts and comments,28771.0,3785,5,0,0.1316,681050
+"focal cap400, category cap1000",400,category,Environment,posts and comments,21325.0,3517,5,0,0.1649,516963
+"focal cap400, category cap1000",400,category,General (comparator),posts and comments,444707.0,4917,5,0,0.0111,510794
+"focal cap400, category cap1000",400,category,Politics: general,posts and comments,109421.0,4579,5,0,0.0418,587813
+"focal cap400, category cap1000",400,category,Politics: ideological,posts and comments,100288.0,4729,5,0,0.0472,688605
+"focal cap400, category cap1000",400,category,Politics: partisan,posts and comments,11847.0,3313,5,0,0.2796,374743
+"focal cap400, category cap1000",400,category,State and local,posts and comments,133474.0,4447,5,0,0.0333,580889
+"focal cap400, category cap1000",400,category,Tech,posts and comments,1241584.0,4971,5,0,0.004,576592
+"focal cap400, category cap1000",400,category,Work and creative,posts and comments,693182.0,4928,5,0,0.0071,719365
+"focal cap400, category cap1000",400,focal,AskReddit,comments,423434.0,1989,5,0,0.0047,214054
+"focal cap400, category cap1000",400,focal,AskReddit,posts,21273.0,1778,5,0,0.0836,69612
+"focal cap400, category cap1000",400,focal,ChatGPT,comments,1136436.0,1600,4,0,0.0014,172528
+"focal cap400, category cap1000",400,focal,ChatGPT,posts,198212.0,1588,4,0,0.008,334470
+"focal cap400, category cap1000",400,focal,ClaudeAI,comments,260446.0,1514,4,0,0.0058,185335
+"focal cap400, category cap1000",400,focal,ClaudeAI,posts,46378.0,1357,4,0,0.0293,398542
+"focal cap400, category cap1000",400,focal,Conservative,comments,7458.0,1527,5,0,0.2047,167949
+"focal cap400, category cap1000",400,focal,Conservative,posts,413.0,413,5,5,1.0,50895
+"focal cap400, category cap1000",400,focal,LateStageCapitalism,comments,10023.0,1625,5,0,0.1621,196315
+"focal cap400, category cap1000",400,focal,LateStageCapitalism,posts,737.0,667,5,4,0.905,206200
+"focal cap400, category cap1000",400,focal,Virginia,comments,3169.0,954,5,2,0.301,123256
+"focal cap400, category cap1000",400,focal,Virginia,posts,205.0,205,5,5,1.0,62377
+"focal cap400, category cap1000",400,focal,accelerate,comments,104611.0,3089,10,2,0.0295,365994
+"focal cap400, category cap1000",400,focal,accelerate,posts,8166.0,2264,10,2,0.2772,641602
+"focal cap400, category cap1000",400,focal,aiwars,comments,1000070.0,1596,4,0,0.0016,225810
+"focal cap400, category cap1000",400,focal,aiwars,posts,37607.0,1461,4,0,0.0388,393264
+"focal cap400, category cap1000",400,focal,antiai,comments,559494.0,2810,10,3,0.005,295489
+"focal cap400, category cap1000",400,focal,antiai,posts,35660.0,2538,8,1,0.0712,474716
+"focal cap400, category cap1000",400,focal,climate,comments,2943.0,1084,5,2,0.3683,147379
+"focal cap400, category cap1000",400,focal,climate,posts,282.0,282,5,5,1.0,19446
+"focal cap400, category cap1000",400,focal,democrats,comments,2730.0,949,5,2,0.3476,105103
+"focal cap400, category cap1000",400,focal,democrats,posts,139.0,139,5,5,1.0,13571
+"focal cap400, category cap1000",400,focal,environment,comments,2249.0,1093,5,0,0.486,172849
+"focal cap400, category cap1000",400,focal,environment,posts,139.0,139,5,5,1.0,5927
+"focal cap400, category cap1000",400,focal,jobs,comments,47262.0,1732,5,0,0.0366,220448
+"focal cap400, category cap1000",400,focal,jobs,posts,8422.0,1427,5,1,0.1694,435048
+"focal cap400, category cap1000",400,focal,politics,comments,96863.0,1915,5,0,0.0198,232650
+"focal cap400, category cap1000",400,focal,politics,posts,882.0,697,5,2,0.7902,32054
+"focal cap400, category cap1000",400,focal,recruitinghell,comments,69587.0,1821,5,0,0.0262,209291
+"focal cap400, category cap1000",400,focal,recruitinghell,posts,7710.0,1285,5,1,0.1667,411794
+"focal cap400, category cap1000",400,focal,technology,comments,690298.0,8145,21,0,0.0118,887230
+"focal cap400, category cap1000",400,focal,technology,posts,8727.0,4105,21,4,0.4704,170926
+"focal cap400, category cap1000",400,focal,wisconsin,comments,5243.0,1082,5,2,0.2064,124823
+"focal cap400, category cap1000",400,focal,wisconsin,posts,247.0,247,5,5,1.0,74062
+"focal cap400, category cap1000",400,category,(tier total),(all),10616852.0,44179,50,0,0.0042,5875464
+"focal cap400, category cap1000",400,focal,(tier total),(all),4797515.0,55117,214,58,0.0115,7841011
+"focal cap400, category cap1000",400,(all),"(grand total, upper bound)",(all),,99296,264,58,,13716475
+"focal cap1000, category cap1000",1000,category,AI communities,posts and comments,7832253.0,4993,5,0,0.0006,638648
+"focal cap1000, category cap1000",1000,category,Cross-partisan Q&A,posts and comments,28771.0,3785,5,0,0.1316,681050
+"focal cap1000, category cap1000",1000,category,Environment,posts and comments,21325.0,3517,5,0,0.1649,516963
+"focal cap1000, category cap1000",1000,category,General (comparator),posts and comments,444707.0,4917,5,0,0.0111,510794
+"focal cap1000, category cap1000",1000,category,Politics: general,posts and comments,109421.0,4579,5,0,0.0418,587813
+"focal cap1000, category cap1000",1000,category,Politics: ideological,posts and comments,100288.0,4729,5,0,0.0472,688605
+"focal cap1000, category cap1000",1000,category,Politics: partisan,posts and comments,11847.0,3313,5,0,0.2796,374743
+"focal cap1000, category cap1000",1000,category,State and local,posts and comments,133474.0,4447,5,0,0.0333,580889
+"focal cap1000, category cap1000",1000,category,Tech,posts and comments,1241584.0,4971,5,0,0.004,576592
+"focal cap1000, category cap1000",1000,category,Work and creative,posts and comments,693182.0,4928,5,0,0.0071,719365
+"focal cap1000, category cap1000",1000,focal,AskReddit,comments,423434.0,4911,5,0,0.0116,528283
+"focal cap1000, category cap1000",1000,focal,AskReddit,posts,21273.0,3851,5,0,0.181,150478
+"focal cap1000, category cap1000",1000,focal,ChatGPT,comments,1136436.0,3986,4,0,0.0035,429833
+"focal cap1000, category cap1000",1000,focal,ChatGPT,posts,198212.0,3915,4,0,0.0198,824630
+"focal cap1000, category cap1000",1000,focal,ClaudeAI,comments,260446.0,3570,4,0,0.0137,436734
+"focal cap1000, category cap1000",1000,focal,ClaudeAI,posts,46378.0,2969,4,0,0.064,876914
+"focal cap1000, category cap1000",1000,focal,Conservative,comments,7458.0,2871,5,0,0.385,316687
+"focal cap1000, category cap1000",1000,focal,Conservative,posts,413.0,413,5,5,1.0,50895
+"focal cap1000, category cap1000",1000,focal,LateStageCapitalism,comments,10023.0,3206,5,0,0.3199,386025
+"focal cap1000, category cap1000",1000,focal,LateStageCapitalism,posts,737.0,680,5,4,0.9227,209795
+"focal cap1000, category cap1000",1000,focal,Virginia,comments,3169.0,1485,5,2,0.4686,188283
+"focal cap1000, category cap1000",1000,focal,Virginia,posts,205.0,205,5,5,1.0,62377
+"focal cap1000, category cap1000",1000,focal,accelerate,comments,104611.0,7313,10,2,0.0699,865419
+"focal cap1000, category cap1000",1000,focal,accelerate,posts,8166.0,3958,10,2,0.4847,1123995
+"focal cap1000, category cap1000",1000,focal,aiwars,comments,1000070.0,3964,4,0,0.004,560432
+"focal cap1000, category cap1000",1000,focal,aiwars,posts,37607.0,3277,4,0,0.0871,874214
+"focal cap1000, category cap1000",1000,focal,antiai,comments,559494.0,6921,10,3,0.0124,724308
+"focal cap1000, category cap1000",1000,focal,antiai,posts,35660.0,5569,8,1,0.1562,1042382
+"focal cap1000, category cap1000",1000,focal,climate,comments,2943.0,1673,5,2,0.5685,222542
+"focal cap1000, category cap1000",1000,focal,climate,posts,282.0,282,5,5,1.0,19446
+"focal cap1000, category cap1000",1000,focal,democrats,comments,2730.0,1516,5,2,0.5553,166555
+"focal cap1000, category cap1000",1000,focal,democrats,posts,139.0,139,5,5,1.0,13571
+"focal cap1000, category cap1000",1000,focal,environment,comments,2249.0,1516,5,0,0.6741,232088
+"focal cap1000, category cap1000",1000,focal,environment,posts,139.0,139,5,5,1.0,5927
+"focal cap1000, category cap1000",1000,focal,jobs,comments,47262.0,3881,5,0,0.0821,486698
+"focal cap1000, category cap1000",1000,focal,jobs,posts,8422.0,2708,5,1,0.3215,819225
+"focal cap1000, category cap1000",1000,focal,politics,comments,96863.0,4513,5,0,0.0466,546144
+"focal cap1000, category cap1000",1000,focal,politics,posts,882.0,737,5,2,0.8356,33886
+"focal cap1000, category cap1000",1000,focal,recruitinghell,comments,69587.0,4141,5,0,0.0595,473764
+"focal cap1000, category cap1000",1000,focal,recruitinghell,posts,7710.0,2416,5,1,0.3134,769050
+"focal cap1000, category cap1000",1000,focal,technology,comments,690298.0,19562,21,0,0.0283,2120491
+"focal cap1000, category cap1000",1000,focal,technology,posts,8727.0,5829,21,4,0.6679,241926
+"focal cap1000, category cap1000",1000,focal,wisconsin,comments,5243.0,1806,5,2,0.3445,209061
+"focal cap1000, category cap1000",1000,focal,wisconsin,posts,247.0,247,5,5,1.0,74062
+"focal cap1000, category cap1000",1000,category,(tier total),(all),10616852.0,44179,50,0,0.0042,5875464
+"focal cap1000, category cap1000",1000,focal,(tier total),(all),4797515.0,114169,214,58,0.0238,16086121
+"focal cap1000, category cap1000",1000,(all),"(grand total, upper bound)",(all),,158348,264,58,,21961585
