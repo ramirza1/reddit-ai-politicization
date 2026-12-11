@@ -222,6 +222,14 @@ if (file.exists(adj_path)) {                # bot and template texts taken out (
   cat("Using", adj_path, "(bot texts removed)\n")
 }
 is_path <- file.path(outputs, "issue_counts", "latest", "issue_monthly.csv")
+# 06_issue_counts.py's totals rows: "(all texts)" and "(no category)" since 11 Dec 2026 ("(all AI matches)" and
+# "(no issue)" in earlier runs, read the same way). With --scope whole (the default), AI communities extracted whole
+# count every post and comment; other subreddits count keyword matches (the `scope` column).
+ISS_TOTAL <- "(all texts)"; ISS_NONE <- "(no category)"
+read_issues <- function(path, ...) {
+  read_csv(path, show_col_types = FALSE, ...) |> rename_with(~ sub("^\ufeff", "", .x)) |>
+    mutate(issue = dplyr::recode(issue, "(all AI matches)" = ISS_TOTAL, "(no issue)" = ISS_NONE))
+}
 if (!file.exists(mc_path)) stop("Not found: ", mc_path, " (run 01_ai_filter.py, or set outputs_root)")
 
 mc <- read_csv(mc_path, show_col_types = FALSE) |>
@@ -587,11 +595,11 @@ if (file.exists(is_path)) {
   f7c_cats <- c("Politics", "Work and creative", "Environment", "State and local")  # F7c: one row; Politics = all four political types
   f7_all_cats <- union(f7_cats, f7b_cats)
   f7_levels <- union(f7_all_cats, f7c_cats)
-  iss_raw <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^﻿", "", .x)) |>
+  iss_raw <- read_issues(is_path) |>
     filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
     mutate(category = if_else(category == "Local", "State and local", category), period = NA_character_)
   for (i in seq_len(nrow(PERIODS))) iss_raw$period[iss_raw$month >= PERIODS$from[i] & iss_raw$month <= PERIODS$to[i]] <- PERIODS$period[i]
-  specials <- c("(all AI matches)", "(no issue)")
+  specials <- c(ISS_TOTAL, ISS_NONE)
   unknown <- setdiff(unique(iss_raw$issue), c(ISSUES$issue, specials))
   if (length(unknown)) cat("  note: issues not in ISSUES (shown by their id):", paste(unknown, collapse = ", "),
                            "\n  (counts from an older issue list? rerun 06_issue_counts.py)\n")
@@ -599,7 +607,7 @@ if (file.exists(is_path)) {
     group_by(category, period, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
   iss <- bind_rows(iss, iss |> filter(category %in% POLITICS) |> group_by(period, issue) |>
                      summarise(n = sum(n), .groups = "drop") |> mutate(category = "Politics"))   # disjoint subreddits, so sums are exact
-  totals <- iss |> filter(issue == "(all AI matches)") |> select(category, period, ai_matches = n)
+  totals <- iss |> filter(issue == ISS_TOTAL) |> select(category, period, ai_matches = n)
   now_lab <- PERIODS$period[4]
   PALETTE <- c("#5B7FA6", "#D8B26E", "#6FA58C", "#C397B0", "#9DBFD8", "#C98B6B", "#A89A7C", "#8F7391", "#B9C47A", "#E39A8C")
 
@@ -614,7 +622,7 @@ if (file.exists(is_path)) {
 
   f7_version <- function(excl, suffix, version_note) {
     mentions <- iss |> filter(!issue %in% c(specials, excl))
-    none <- iss |> filter(issue == "(no issue)") |> select(category, period, no_issue = n)
+    none <- iss |> filter(issue == ISS_NONE) |> select(category, period, no_issue = n)
     # The highlighted issue in each group: its most mentioned issue in 2026 (bottom of each bar)
     highlight <- mentions |> filter(period == now_lab) |> group_by(category) |> slice_max(n, n = 1, with_ties = FALSE) |>
       select(category, highlight = issue)
@@ -711,7 +719,7 @@ if (file.exists(is_path)) {
   grp_levels <- c("AI communities", "Tech", "Work and creative", "Environment", "Politics", "State and local", "AskReddit")
   g26 <- iss_raw |> filter(month >= NOW[1], month <= NOW[2]) |> mutate(group = to_group(category)) |> filter(!is.na(group)) |>
     group_by(group, issue) |> summarise(n = sum(posts + comments), .groups = "drop")
-  g_tot <- g26 |> filter(issue == "(all AI matches)") |> select(group, ai_matches = n)
+  g_tot <- g26 |> filter(issue == ISS_TOTAL) |> select(group, ai_matches = n)
   g26 <- g26 |> filter(!issue %in% specials) |> complete(group, issue, fill = list(n = 0)) |>
     left_join(g_tot, by = "group") |> mutate(pct = 100 * n / ai_matches, label = issue_label(issue))
   ord <- g26 |> group_by(label) |> summarise(s = sum(n) / sum(ai_matches)) |> arrange(s) |> pull(label)
@@ -747,14 +755,17 @@ if (file.exists(is_path)) {
   }
   SPLIT <- c(issue = "Names at least one issue", none = "No clear issue content")
   f8_version <- function(none_row, suffix, n_issues, examples, note) {
-    raw <- read_csv(is_path, show_col_types = FALSE) |> rename_with(~ sub("^\ufeff", "", .x))
+    raw <- read_issues(is_path)
+    wh <- if ("scope" %in% names(raw)) sort(unique(raw$subreddit[raw$scope == "whole"])) else character()
+    if (length(wh)) note <- paste0(note, " Keyword matches, except AI communities extracted whole (r/",
+                                   paste(wh, collapse = ", r/"), "): every post and comment.")
     if (!none_row %in% raw$issue) {
       cat("  F8a", suffix, "skipped: no", none_row, "rows (rerun 06_issue_counts.py)\n")
       return(invisible())
     }
     ni <- raw |> filter(!subreddit %in% EXCLUDE_FROM_FIGURES) |>
       mutate(category = if_else(category == "Local", "State and local", category)) |>
-      filter(month >= NOW[1], month <= NOW[2], issue %in% c("(all AI matches)", none_row)) |>
+      filter(month >= NOW[1], month <= NOW[2], issue %in% c(ISS_TOTAL, none_row)) |>
       mutate(issue = ifelse(issue == none_row, "none", "ai_matches")) |>
       group_by(subreddit, category, issue) |> summarise(n = sum(posts + comments), .groups = "drop") |>
       pivot_wider(names_from = issue, values_from = n, values_fill = 0) |>
@@ -772,7 +783,7 @@ if (file.exists(is_path)) {
       scale_fill_identity() +
       scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = "grey15"), guide = "none") +
       scale_x_continuous(breaks = seq(0, 100, 20), limits = c(0, 100), labels = \(x) paste0(x, "%"), expand = c(0, 0)) +
-      labs(title = "Issue content in AI-matched posts and comments, by community type, Jan-Oct 2026",
+      labs(title = "Issue content in AI posts and comments, by community type, Jan-Oct 2026",
            subtitle = paste0("Darker: names at least one of the ", n_issues, " issues (", examples, ", ...). ",
                              "Lighter: no clear issue content."),
            x = NULL, y = NULL,
@@ -781,9 +792,8 @@ if (file.exists(is_path)) {
     save_fig(p, paste0("F8a_issue_content_by_type", suffix), w = 9.5, h = 4.8,
              data = f8a |> transmute(group, part, n, pct = round(pct, 1), ai_matches))
   }
-  n_all <- length(setdiff(unique(read_csv(is_path, show_col_types = FALSE, col_select = "issue")$issue),
-                          c("(all AI matches)", "(no issue)")))
-  f8_version("(no issue)", "", n_all, "jobs, data centers, politicians", "")
+  n_all <- length(setdiff(unique(read_issues(is_path, col_select = "issue")$issue), c(ISS_TOTAL, ISS_NONE)))
+  f8_version(ISS_NONE, "", n_all, "jobs, data centers, politicians", "")
 
   # F8b (no issue content by subreddit) dropped 24 Nov 2026: too dense to read; F8a carries the point.
 } else {

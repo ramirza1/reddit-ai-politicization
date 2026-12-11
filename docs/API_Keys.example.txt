@@ -1,0 +1,4 @@
+# Copy to docs/API_Keys.txt (Git ignores it) and fill in the keys you use. One KEY=value per line.
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=

@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
@@ -148,6 +149,19 @@ def terms_matched(text: list[str | None], terms: list[Term]) -> list[str]:
     arr = pa.array(text, type=pa.string())
     hits = [match(arr, t.regex) for t in terms]
     return ["|".join(t.term for t, h in zip(terms, hits) if h[i]) for i in range(len(text))]
+
+
+
+def load_issues(path: Path) -> dict[str, str]:
+    """Keyword category -> one regex (its terms joined, each with its own case setting), from config/issues.csv.
+    Used by 09_topics.py to flag texts that mention any issue."""
+    parts: dict[str, list[str]] = defaultdict(list)
+    for r in read_csv_rows(path):
+        if r.get("include", "").lower() != "yes" or not r.get("pattern"):
+            continue
+        pat = r["pattern"] if r.get("case_sensitive", "").lower().startswith("yes") else f"(?i:{r['pattern']})"
+        parts[r["issue"]].append(f"(?:{pat})")
+    return {issue: "|".join(p) for issue, p in parts.items()}
 
 
 # --------------------------------------------------------------------------- data

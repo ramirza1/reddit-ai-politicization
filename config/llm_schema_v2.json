@@ -1,0 +1,272 @@
+{
+  "name": "reddit_ai_coding_v2",
+  "strict": true,
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "ai_relevant",
+      "topics",
+      "targets",
+      "emotion",
+      "arousal",
+      "flags"
+    ],
+    "properties": {
+      "ai_relevant": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reasoning",
+          "value"
+        ],
+        "properties": {
+          "reasoning": {
+            "type": "string"
+          },
+          "value": {
+            "type": "boolean"
+          }
+        }
+      },
+      "topics": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reasoning",
+              "labels",
+              "proposed_new_topic"
+            ],
+            "properties": {
+              "reasoning": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "job_hunt",
+                    "labor_automation",
+                    "economy_capitalism",
+                    "education",
+                    "working_with_ai",
+                    "coding_with_ai",
+                    "companion_chatbots",
+                    "ai_images_slop",
+                    "ai_art",
+                    "creative_media",
+                    "ai_social_media",
+                    "ai_companies_models",
+                    "ai_capabilities",
+                    "agi",
+                    "humans_vs_machines",
+                    "ai_consciousness",
+                    "national_politics",
+                    "law_regulation",
+                    "data_centers",
+                    "privacy_surveillance",
+                    "health_medicine",
+                    "military_security",
+                    "disability_accessibility",
+                    "pro_anti_debate",
+                    "clanker_slurs"
+                  ]
+                }
+              },
+              "proposed_new_topic": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "targets": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "target",
+                "other_name",
+                "reasoning",
+                "valence"
+              ],
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "enum": [
+                    "ai_technology",
+                    "ai_products",
+                    "ai_companies",
+                    "businesses_non_ai",
+                    "government",
+                    "foreign_countries",
+                    "data_centers",
+                    "economic_system",
+                    "pro_ai_people",
+                    "anti_ai_people",
+                    "artists_creators",
+                    "reddit_users",
+                    "self",
+                    "other"
+                  ]
+                },
+                "other_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reasoning": {
+                  "type": "string"
+                },
+                "valence": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "emotion": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reasoning",
+              "label",
+              "targets"
+            ],
+            "properties": {
+              "reasoning": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string",
+                "enum": [
+                  "anger",
+                  "disgust",
+                  "fear",
+                  "sadness",
+                  "disappointment",
+                  "joy",
+                  "excitement",
+                  "optimism",
+                  "relief",
+                  "amusement",
+                  "none"
+                ]
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "target",
+                    "other_name"
+                  ],
+                  "properties": {
+                    "target": {
+                      "type": "string",
+                      "enum": [
+                        "ai_technology",
+                        "ai_products",
+                        "ai_companies",
+                        "businesses_non_ai",
+                        "government",
+                        "foreign_countries",
+                        "data_centers",
+                        "economic_system",
+                        "pro_ai_people",
+                        "anti_ai_people",
+                        "artists_creators",
+                        "reddit_users",
+                        "self",
+                        "other"
+                      ]
+                    },
+                    "other_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "arousal": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reasoning",
+              "value"
+            ],
+            "properties": {
+              "reasoning": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "flags": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "seeks_information",
+              "anti_ai_insult"
+            ],
+            "properties": {
+              "seeks_information": {
+                "type": "boolean"
+              },
+              "anti_ai_insult": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    }
+  }
+}

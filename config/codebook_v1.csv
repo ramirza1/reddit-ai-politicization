@@ -1,0 +1,60 @@
+field,code,label,group,description
+topic,job_hunt,Job hunt,Work and the economy,"functional job seeking: looking for work; applications, resumes, interviews, hiring; using AI to apply, or being screened by AI. Commentary on how AI is changing hiring or the job market goes under Labor and automation."
+topic,labor_automation,Labor and automation,Work and the economy,"AI replacing or changing jobs; layoffs, job loss, wages, workers, the future of work; commentary on how AI changes hiring, careers and the job market."
+topic,economy_capitalism,Economy and capitalism,Work and the economy,"AI and the wider economy; taxes, income, inequality, capitalism, competition between countries (e.g., US and China)."
+topic,education,Education,Work and the economy,use of AI in schools or universities; use of AI by teachers or students; AI for homework; accusations of cheating using AI; how AI affects education.
+topic,using_chatbots,Using chatbots,Using AI,"everyday or personal use of ChatGPT, Claude, Gemini or similar; prompting; quality of answers."
+topic,working_with_ai,Working with AI,Using AI,"functional use of AI as a tool for work, study, research or writing (other than coding): what people use it for, how, and how well it works for their task. General claims about what AI can or cannot do go under AI capabilities."
+topic,claude_coding,Claude and coding,Using AI,AI coding assistants and agents; AI in software development.
+topic,companion_chatbots,Companion chatbots,Using AI,"romantic, friendship or emotional relationships with AI; children and AI companions; dependence on chatbots."
+topic,ai_images_slop,"AI images (slop, fakes)",AI content and creativity,AI-generated images and video as low-quality or deceptive content; deepfakes; fake photos; AI porn.
+topic,ai_art,AI art,AI content and creativity,AI and artists; whether AI output is art; creativity; use of artists' work to train models.
+topic,video_music_games,"Video, music and games",AI content and creativity,"AI in music, video, games and other entertainment."
+topic,bots_social_media,Bots and social media,AI content and creativity,bots and AI accounts on social platforms; AI comments and posts on Reddit and elsewhere.
+topic,ai_companies_models,AI companies and models,The AI industry and technology,"OpenAI, Anthropic, DeepSeek and others; model releases; open source; business and valuations."
+topic,ai_capabilities,AI capabilities,The AI industry and technology,"what current AI can and cannot do, how well it works and how useful it is; evaluations of its strengths, limits and impact; how models are trained."
+topic,agi,AGI and superintelligence,The AI industry and technology,progress toward artificial general intelligence or superintelligence; timelines; the singularity. Risks to humanity and control over AI go under Humans vs machines.
+topic,humans_vs_machines,Humans vs machines,The AI industry and technology,AI and humanity's future; control over AI; robots; existential risk.
+topic,ai_consciousness,AI consciousness,The AI industry and technology,"whether AI can think, feel or be conscious."
+topic,national_politics,National politics,"Politics, law and society","politicians, parties, elections; AI in campaigns and political deepfakes."
+topic,law_regulation,Law and regulation,"Politics, law and society","laws, courts, lawsuits, government regulation of AI."
+topic,data_centers,Data centers,"Politics, law and society","data centers and their energy, water and environmental impact; local opposition."
+topic,privacy_surveillance,Privacy and surveillance,"Politics, law and society","use of AI to enhance surveillance, tracking or facial recognition; collection and use of personal data by AI systems and companies."
+topic,health_medicine,Health and medicine,"Politics, law and society",AI for self-diagnosis or medical advice; AI in diagnostics and healthcare; medical and scientific discoveries enabled by AI.
+topic,military_security,Military and national security,"Politics, law and society","AI in the military and warfare, including AI drones and autonomous weapons; AI and national security; cybersecurity."
+topic,disability_accessibility,Disability and accessibility,"Politics, law and society",AI as an accessibility tool; disabled people's use of AI; ableism arguments in AI debates.
+topic,pro_anti_debate,Pro/anti AI debate,"Politics, law and society",arguments between pro-AI and anti-AI people; the debate itself.
+topic,clanker_slurs,"""Clanker"" and anti-AI slurs","Politics, law and society",discussion of insults for AI or AI users and whether they are offensive.
+target,ai_technology,AI as a technology (AI in general),,"includes evaluations of AI's effects on jobs, people and society. Use companies, employers or government only when the text refers to them directly."
+target,ai_products,"Specific AI products or models (e.g., ChatGPT, Claude, Midjourney, Sora)",,
+target,ai_companies,"AI companies or their leaders (e.g., OpenAI, Anthropic, Sam Altman, Dario Amodei)",,
+target,employers,Employers and businesses using AI,,
+target,government,"Government, regulators and political figures",,"US, UK, EU and other Western governments, regulators and political figures, including their policies and actions. Unspecified references to government or regulators should default to this category."
+target,foreign_countries,Foreign countries,,"Non-Western countries and their governments when evaluated in the context of AI (e.g., China, Russia, Iran, Israel). Do not classify the US, UK, EU or other Western countries under this category, regardless of the writer's nationality."
+target,pro_ai_people,"Pro-AI people (AI users, enthusiasts, developers as a group)",,
+target,anti_ai_people,AI critics and anti-AI people,,
+target,artists_creators,Artists and creators,,
+target,reddit_users,Other Reddit users or the community,,
+target,self,The writer themselves,,
+target,other,Other,,"give a short, specific name in ""other_name"" (e.g., ""teachers"", ""Hollywood studios"", ""data center developers"")."
+emotion,anger,Anger,,"frustration, irritation, outrage at something seen as wrong or unfair, including moral condemnation of people or institutions seen as acting wrongly, whether expressed heatedly or in measured language."
+emotion,disgust,Disgust,,"contempt, revulsion, finding something repugnant or degrading. Contempt is coded as disgust."
+emotion,fear,Fear,,"worry, anxiety, dread about what might happen"
+emotion,sadness,Sadness,,"grief, loss, hopelessness"
+emotion,disappointment,Disappointment,,let down by unmet expectations; a sense of letdown rather than condemnation.
+emotion,joy,Joy,,happiness or satisfaction about something present
+emotion,excitement,Excitement,,"eager, energised anticipation"
+emotion,optimism,Optimism,,hope or confidence about the future
+emotion,relief,Relief,,release from worry or threat
+emotion,amusement,Amusement,,"finding something funny, including mocking laughter"
+emotion,none,None,,no emotion expressed (purely informational). The targets list is empty.
+valence,very negative,very negative,,model valence from -1.0 to -0.6
+valence,negative,negative,,model valence from -0.6 to -0.2
+valence,neutral,neutral,,model valence from -0.2 to 0.2
+valence,positive,positive,,model valence from 0.2 to 0.6
+valence,very positive,very positive,,model valence from 0.6 to 1.0
+arousal,very low,very low,,model arousal from 0 to 20
+arousal,low,low,,model arousal from 20 to 40
+arousal,moderate,moderate,,model arousal from 40 to 60
+arousal,high,high,,model arousal from 60 to 80
+arousal,very high,very high,,model arousal from 80 to 100

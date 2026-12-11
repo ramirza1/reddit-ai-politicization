@@ -1,0 +1,18 @@
+# Settings for the full classification run (scripts/07_full_classification.R). Each can be overridden on the command
+# line (--model, --codebook, --reasoning yes|no, --cap, --seed).
+
+# The model: a model name from config/llm_models.csv. Round 1 chose gemini-3.1-flash-lite (6 Dec); set this to
+# round 2's choice (06_model_selection_round_2.R, the no-reasoning variant) before the run.
+model: claude-haiku-5-5
+
+# Codebook version: docs/LLM_Prompt_<v>.md, config/llm_schema_<v>.json, config/codebook_<v>.csv
+codebook: v2
+
+# false: the prompt and schema without reasoning fields (docs/LLM_Prompt_<v>_no_reasoning.md), to save output tokens
+reasoning: false
+
+# The allocation's cap (config/allocation_full_run_20261206.csv, the frozen draw of 6 Dec 2026: n_cap1000 = 158,348 texts; n_cap400 is smaller)
+cap: 1000
+
+# Seed for drawing the sample (fixed, so the sample can be drawn again exactly)
+seed: 20261206

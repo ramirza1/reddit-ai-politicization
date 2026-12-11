@@ -195,13 +195,18 @@ def main() -> None:
     out = run("scripts/06_issue_counts.py", "--config", cfg)
     im = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
     c = im[im.subreddit == "Conservative"].set_index("issue").comments
-    assert c["(all AI matches)"] == 3 and c["labor_automation"] == 1 and c["data_centers"] == 1, c
-    assert c["ai_companies_models"] == 1 and c.get("(no issue)", 0) == 0, c                    # "OpenAI lobbying"
+    assert c["(all texts)"] == 3 and c["labor_automation"] == 1 and c["data_centers"] == 1, c
+    assert c["ai_companies_models"] == 1 and c.get("(no category)", 0) == 0, c                    # "OpenAI lobbying"
     a = im[im.subreddit == "antiai"].groupby("issue").comments.sum()
     assert a["using_ai"] == 1, a                                                          # "ChatGPT wrote a poem"
     smp = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_sample.csv")
     assert "relevant" in smp.columns and set(smp.issue) >= {"labor_automation", "using_ai"}
     assert (tmp / "outputs" / "issue_counts" / "latest" / "issue_monthly.csv").exists()
+    assert set(im.scope) == {"keywords"}, im                         # nothing extracted whole yet: matches everywhere
+    flags_dir = sorted((tmp / "work" / "issue_counts" / "runs").iterdir())[-1] / "item_flags"
+    fl = pd.read_parquet(flags_dir / "conservative_comments.parquet").set_index("id")
+    assert set(fl.index) == {"c10", "c11", "c12"} and fl.loc["c12", "labor_automation"], fl     # one row per text
+    assert not (tmp / "outputs" / "issue_counts" / "latest" / "item_flags").exists()          # flags stay in the run
     # 01b: bot texts found by wording and by repetition, counts adjusted, 06 skips them
     tx_path = tmp / "work" / "ai_texts" / "conservative_comments.parquet"
     tx = pd.read_parquet(tx_path)
@@ -225,7 +230,7 @@ def main() -> None:
     run("scripts/06_issue_counts.py", "--config", cfg)
     im2 = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
     c2 = im2[im2.subreddit == "Conservative"].set_index("issue").comments
-    assert c2["(all AI matches)"] == 3, c2                                              # bots skipped
+    assert c2["(all texts)"] == 3, c2                                              # bots skipped
     print("01b bot texts: ok (wording and template rules, adjusted counts, 06 skips them)")
     print("05 AI texts + 06 issue counts: ok (matched rows only, no usernames, skip up to date, issues co-occur)")
     # 05 --whole-communities: every post and comment of an AI community (r/antiai); keyword matches elsewhere
@@ -241,11 +246,23 @@ def main() -> None:
     assert "author" not in w_.columns
     out = run("scripts/05_ai_texts.py", "--subreddits", "antiai", "--config", cfg)                  # no flag:
     assert "up to date" in out, out                                                                # whole stays whole
-    run("scripts/06_issue_counts.py", "--config", cfg)
+    run("scripts/06_issue_counts.py", "--scope", "keywords", "--config", cfg)
     im3 = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
     after = im3[im3.subreddit == "antiai"].groupby("issue")[["posts", "comments"]].sum()
-    assert after.equals(before), (before, after)                                          # 06 reads matches only
-    print("05 --whole-communities: ok (AI communities whole, flags kept, others unchanged, stays whole, 06 unchanged)")
+    assert after.equals(before), (before, after)                                   # --scope keywords: matches only
+    run("scripts/06_issue_counts.py", "--config", cfg)                             # default: r/antiai whole
+    im4 = pd.read_csv(tmp / "work" / "issue_counts" / "latest" / "issue_monthly.csv")
+    assert set(im4.loc[im4.subreddit == "antiai", "scope"]) == {"whole"}, im4
+    assert set(im4.loc[im4.subreddit == "Conservative", "scope"]) == {"keywords"}, im4
+    whole = im4[im4.subreddit == "antiai"].groupby("issue")[["posts", "comments"]].sum()
+    n_whole = len(w_) + len(pd.read_parquet(tdir / "antiai_comments.parquet"))
+    assert whole.loc["(all texts)"].sum() == n_whole > before.loc["(all texts)"].sum(), (whole, n_whole)
+    c4 = im4[im4.subreddit == "Conservative"].groupby("issue")[["posts", "comments"]].sum()
+    assert c4.equals(im3[im3.subreddit == "Conservative"].groupby("issue")[["posts", "comments"]].sum())   # unchanged
+    info = json.loads((tmp / "work" / "issue_counts" / "latest" / "run_info.json").read_text())
+    assert info["scope_by_subreddit"]["antiai"] == "whole" and info["scope"] == "whole", info
+    print("05 --whole-communities: ok (AI communities whole, flags kept, others unchanged, stays whole; "
+          "06 --scope keywords unchanged, 06 whole counts every r/antiai text)")
 
     # 02: pseudonymous user tables
     xpost = dict(post(30, "technology", FEB, "AI is coming for us", author="erin"), crosspost_parent="t3_p1",
@@ -878,8 +895,8 @@ def test_figures_07() -> None:
                            submissions=p_, comments=c, ai_submissions=ai_p, ai_comments=ai_c,
                            ai_comments_outside_ai_threads=ai_c // 3, data_centre_submissions=1, data_centre_comments=3,
                            authors=c // 3, ai_authors=ai_c // 2, bot_comments=c // 50, bot_ai_comments=1, bot_ai_posts=0))
-            im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(all AI matches)", posts=ai_p, comments=ai_c),
-                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no issue)", posts=ai_p // 2, comments=ai_c // 2)]
+            im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(all texts)", posts=ai_p, comments=ai_c),
+                   dict(subreddit=r["subreddit"], category=r["category"], month=m, issue="(no category)", posts=ai_p // 2, comments=ai_c // 2)]
             im += [dict(subreddit=r["subreddit"], category=r["category"], month=m, issue=i, posts=0, comments=int(rng.integers(0, ai_c // 10 + 1)))
                    for i in issues]
     pd.DataFrame(mc).to_csv(out / "ai_filter" / "latest" / "monthly_counts.csv", index=False)
