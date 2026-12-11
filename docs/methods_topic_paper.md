@@ -59,17 +59,18 @@ pilot (1.02-1.04 archived comments per reported comment, 2023-26).
 (30 Nov 2022); "2026" means January to October 2026. **Periods** used in the analyses: before ChatGPT, Dec 2022-2023,
 2024, 2025, 2026 (Jan-Oct).
 
-**Subreddits:** 150 with data (151 listed in `config/subreddits.csv`), in 11 community types, chosen by written rules
-per type (`docs/subreddit_selection.md`): AI communities 42; State and local 58 (one subreddit per state and DC, plus
-7 city and regional ones); Work and creative 17; Environment 8; Tech 6; Politics: general 4, partisan 5, ideological
-5; Cross-partisan Q&A 3; Mental health 1; r/AskReddit as a general comparator. All 50 states were included, rather
+**Communities:** 149 subreddits in 10 community types, chosen by written rules per type
+(`docs/subreddit_selection.md`): AI communities 42; State and local 58 (one subreddit per state and DC, plus 7 city and
+regional ones); Work and creative 17; Environment 8; Tech 6; Politics: general 4, partisan 5, ideological 5;
+Cross-partisan Q&A 3; r/AskReddit as a general comparator. All 50 states were included, rather
 than states chosen for data-centre activity, so the sample does not select on the outcome.
 
 - **Series start:** subreddits count only from when they existed as the community studied: r/Bard from Feb 2023,
   r/grok from Nov 2023, r/AIBubble from Nov 2025; r/accelerate from Jan 2025 and r/antiai from Mar 2025 (set 4 Dec;
   earlier items are strays from before the communities began).
-- **r/mentalhealth** is in the data but left out of the figures and results: its rules ban posts about AI and
-  chatbots, so its near-zero AI share reflects moderation, not interest.
+- **r/mentalhealth** was considered and is in the data, but it is left out of every text analysis, sample and figure:
+  its rules ban posts about AI and chatbots, so its near-zero AI share reflects moderation, not interest. It is the 150th subreddit in
+  `config/subreddits.csv`; the papers say 149 throughout and mention it once, here.
 
 **The 17 focal subreddits** of the topic models and the LLM sample: r/ChatGPT, r/ClaudeAI, r/antiai, r/aiwars,
 r/accelerate (AI communities); r/technology; r/jobs, r/recruitinghell; r/LateStageCapitalism; r/politics, r/democrats,
@@ -87,7 +88,7 @@ are shown; posts are paraphrased, not quoted. Text sent to a hosted LLM is limit
 
 ## 3. `01_ai_filter.py` (this repo): which posts and comments are about AI
 
-**What it does.** Flags every post and comment in the 150 subreddits as AI-related or not, and counts activity per
+**What it does.** Flags every post and comment in the study subreddits as AI-related or not, and counts activity per
 subreddit and month. Its flag files define the dataset for everything after.
 
 **Dictionary** (`config/keywords.csv`: 74 terms considered, 68 included). Built from Koskie, Miller and Hall (2026)
@@ -153,7 +154,7 @@ out of the AI counts (`monthly_counts_adjusted.csv`, which the figures use) and 
 it then removed about 790,000 AI-matched texts at the 62-subreddit stage (588,000 in r/ChatGPT, mostly AutoModerator
 replies; r/Libertarian's AI share fell from 3.7% to 1.0% because one bot posted 1,279 "clanker" comments). Since filter
 version 2 leaves bot accounts out at source, 01b now catches templates posted from ordinary accounts: 61,078 AI texts
-in the 150-subreddit run (most in r/DefendingAIArt, about 14k, and r/antiwork, about 11k). Every template is listed in
+in the full run of 24 Nov (most in r/DefendingAIArt, about 14k, and r/antiwork, about 11k). Every template is listed in
 `bot_templates.csv` for reading by hand. Under filter version 2, AI counts moved by 3% or less in most subreddits.
 
 ---
@@ -467,7 +468,7 @@ Planned after the submission: a second coder on the 150 texts, a fresh hold-out 
 ## 17. Limitations
 
 **Data**
-- **Sample:** 150 subreddits chosen by rules, not a random sample of Reddit; AI subreddits were chosen in 2025-26 partly
+- **Sample:** 149 subreddits chosen by rules, not a random sample of Reddit; AI subreddits were chosen in 2025-26 partly
   because they are large now, and several did not exist before late 2022, so their growth as a category is partly
   built in.
 - **Reddit is not the public** (McGregor 2020): the results describe discussion on Reddit.

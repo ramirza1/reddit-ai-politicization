@@ -74,6 +74,9 @@ created late:
 
 150 subreddits are now included: 62 with data, 88 to add.
 
+(Since 11 Dec 2026 the papers say **149**: r/mentalhealth stays in the data but feeds no analysis, because its rules ban
+posts about AI. It is mentioned once, in methods.)
+
 ## Effect on the figures
 
 New categories (Environment, Mental health) and the renamed State and local category need new colors and
