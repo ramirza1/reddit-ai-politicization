@@ -2,6 +2,11 @@
 #   Rscript tests/test_audit_results.R          from the repo folder (set RESULTS_TEST_DIR to keep the outputs)
 
 suppressPackageStartupMessages({ library(dplyr); library(readr) })
+# Windows: temporary paths with forward slashes (they are written into YAML, where a backslash starts an escape),
+# every argument to Rscript quoted (the repo path has spaces and commas), and no `env` (system2 sets it only on Unix)
+tempdir <- function(...) chartr("\\", "/", base::tempdir(...))
+system2 <- function(command, args = character(), ..., env = character())
+  base::system2(command, shQuote(args), ..., env = if (.Platform$OS.type == "windows") character() else env)
 repo <- normalizePath(if (file.exists("scripts/24_audit_full_run.R")) "." else "..")
 source(file.path(repo, "tests", "fake_full_run.R"))
 source(file.path(repo, "scripts", "helpers.R")); source(file.path(repo, "scripts", "full_run_data.R"))

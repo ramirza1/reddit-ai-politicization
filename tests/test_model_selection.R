@@ -5,6 +5,11 @@
 # threshold chosen, the Pareto frontier, resuming without new calls, and --score-only.
 
 suppressPackageStartupMessages({ library(readr); library(dplyr); library(jsonlite); library(openxlsx) })
+# Windows: temporary paths with forward slashes (they are written into YAML, where a backslash starts an escape),
+# every argument to Rscript quoted (the repo path has spaces and commas), and no `env` (system2 sets it only on Unix)
+tempdir <- function(...) chartr("\\", "/", base::tempdir(...))
+system2 <- function(command, args = character(), ..., env = character())
+  base::system2(command, shQuote(args), ..., env = if (.Platform$OS.type == "windows") character() else env)
 repo <- normalizePath(if (file.exists("scripts/21_model_selection.R")) "." else "..")
 fails <- 0
 check <- function(label, ok) { cat(if (isTRUE(ok)) "ok  " else "FAIL", label, "\n"); if (!isTRUE(ok)) fails <<- fails + 1 }
