@@ -8,6 +8,11 @@
 # 5. The full draw by the allocation (fake data), and --dry-run writes the first batch without sending it.
 
 suppressPackageStartupMessages({ library(arrow); library(readr); library(dplyr); library(jsonlite); library(httr2) })
+# Windows: temporary paths with forward slashes (they are written into YAML, where a backslash starts an escape),
+# every argument to Rscript quoted (the repo path has spaces and commas), and no `env` (system2 sets it only on Unix)
+tempdir <- function(...) chartr("\\", "/", base::tempdir(...))
+system2 <- function(command, args = character(), ..., env = character())
+  base::system2(command, shQuote(args), ..., env = if (.Platform$OS.type == "windows") character() else env)
 repo <- normalizePath(if (file.exists("scripts/23_full_classification.R")) "." else "..")
 for (s in c("helpers.R", "sampling.R", "llm.R", "batch.R")) source(file.path(repo, "scripts", s))
 fails <- 0

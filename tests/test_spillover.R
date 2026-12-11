@@ -3,6 +3,11 @@
 #   Rscript tests/test_spillover.R          from the repo folder (set SPILLOVER_TEST_DIR to keep the outputs)
 
 suppressPackageStartupMessages({ library(dplyr); library(readr); library(arrow) })
+# Windows: temporary paths with forward slashes (they are written into YAML, where a backslash starts an escape),
+# every argument to Rscript quoted (the repo path has spaces and commas), and no `env` (system2 sets it only on Unix)
+tempdir <- function(...) chartr("\\", "/", base::tempdir(...))
+system2 <- function(command, args = character(), ..., env = character())
+  base::system2(command, shQuote(args), ..., env = if (.Platform$OS.type == "windows") character() else env)
 repo <- normalizePath(if (file.exists("scripts/27_spillover.R")) "." else "..")
 source(file.path(repo, "tests", "fake_full_run.R"))
 source(file.path(repo, "scripts", "helpers.R")); source(file.path(repo, "scripts", "full_run_data.R"))
@@ -12,7 +17,7 @@ tmp <- Sys.getenv("SPILLOVER_TEST_DIR", file.path(tempdir(), "spillover_test"))
 unlink(tmp, recursive = TRUE); dir.create(tmp, recursive = TRUE)
 run_dir <- file.path(tmp, "outputs", "full_run", "claude-haiku-5-5_v2_no_reasoning")
 truth <- make_fake_full_run(run_dir, repo)
-cls <- read_parquet(file.path(run_dir, "classifications.parquet"))
+cls <- read_parquet(file.path(run_dir, "classifications.parquet"), mmap = FALSE)   # not mapped: Windows locks a mapped file, and it is rewritten below
 cls$category[cls$subreddit == "jobs"] <- "Politics: general"                  # r/jobs stands in for a political subreddit
 write_parquet(cls, file.path(run_dir, "classifications.parquet"))
 cfg <- file.path(tmp, "paths.yaml"); writeLines(sprintf('outputs_root: "%s"', file.path(tmp, "outputs")), cfg)
