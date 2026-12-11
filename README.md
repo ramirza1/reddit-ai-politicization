@@ -7,11 +7,11 @@ downloaded and converted to Parquet by the separate
 
 **No Reddit data is stored in Git.** Data lives on the external drive and in a local working folder.
 
-**149 communities.** The study covers 149 subreddits in 10 community types, November 2021 to October 2026.
-r/mentalhealth is also listed in `config/subreddits.csv` and is in the data, but it is left out of every text
-analysis, sample and figure: its rules ban posts about AI and chatbots, so its near-zero AI share reflects moderation.
-(The network scripts still see users' activity there when finding their other communities, as the home group
-"Other".) Mention it once, in methods or an appendix; everywhere else, say 149.
+**149 or 150 communities.** The data cover 150 subreddits, November 2021 to October 2026.
+- **Text analyses (the topic paper): 149.** r/mentalhealth is left out of every text analysis, sample and figure: its
+  rules ban posts about AI and chatbots, so its near-zero AI share reflects moderation. Mention it once, in methods.
+- **Network analyses (the networks paper): 150.** Users' activity in r/mentalhealth counts when finding where else
+  they take part (their home communities), because it is an active community (about 17k active users a month).
 
 ## Layout
 

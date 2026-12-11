@@ -74,8 +74,9 @@ created late:
 
 150 subreddits are now included: 62 with data, 88 to add.
 
-(Since 11 Dec 2026 the papers say **149**: r/mentalhealth stays in the data but feeds no analysis, because its rules ban
-posts about AI. It is mentioned once, in methods.)
+(Since 11 Dec 2026: the topic paper says **149** (r/mentalhealth is left out of every text analysis, because its rules
+ban posts about AI; it is mentioned once, in methods). The networks paper says **150**: users' activity in
+r/mentalhealth counts when finding their other communities.)
 
 ## Effect on the figures
 
