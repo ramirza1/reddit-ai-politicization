@@ -16,6 +16,10 @@
 #       political subreddit, and in a partisan one, by quarter (all participants and regulars). Redraws 18's
 #       comparison.png in the style of the other figures from outputs/political_drift/comparison.csv, without
 #       rerunning 18; the 2024 US election quarters are shaded, and the caption gives 18's within-user split.
+#   N3  political discussion of AI by type of community: estimated texts about AI per month in each period, split into
+#       overtly political (national politics: politicians, parties, elections), politicized only (policy topics, no
+#       national politics) and other, for political subreddits and each non-political category (6 panels). From
+#       27_spillover.R's volume.csv (texts about AI) and shares.csv (shares "either" and "national_politics").
 #
 # Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
 # Packages: install.packages(c("ggplot2", "dplyr", "tidyr", "readr", "scales", "yaml", "igraph"))
@@ -204,5 +208,53 @@ if (!file.exists(cmpf)) {
     theme_memo() + theme(legend.position = "bottom", legend.box = "vertical", legend.spacing.y = unit(0, "pt"),
                          panel.spacing = unit(22, "pt"), legend.key.width = unit(26, "pt"))
   save_fig(p, "N2_political_participation", w = 12, h = 5.6, data = d |> select(measure, population, forum, quarter, share))
+}
+
+# ---- N3 political discussion of AI by type of community, from 27 ------------------------------------------------------
+sp_root <- file.path(outputs, "spillover")
+volf <- file.path(sp_root, "volume.csv"); shf <- file.path(sp_root, "shares.csv")
+if (!file.exists(volf) || !file.exists(shf)) {
+  cat("  missing", volf, "or", shf, "(run 27_spillover.R)\n")
+} else {
+  PERIOD_MONTHS <- c("before ChatGPT" = 13, "Dec 2022-2023" = 13, "2024" = 12, "2025" = 12, "2026 (Jan-Oct)" = 10)
+  SPACES <- c("Political subreddits", "Tech", "State and local", "Environment", "Work and creative", "AskReddit")
+  KINDS <- c("Other discussion of AI", "Politicized (policy topics, no politicians)",
+             "Overtly political (politicians, parties, elections)")
+  KIND_COLS <- setNames(c("#DDDDDD", "#E07B39", "#1F4E79"), KINDS)
+  vol <- read_csv(volf, show_col_types = FALSE) |> filter(measure == "texts about AI") |> select(space, period, total = est)
+  shr <- read_csv(shf, show_col_types = FALSE) |> filter(measure %in% c("either", "national_politics")) |>
+    select(space, period, measure, est) |> pivot_wider(names_from = measure, values_from = est)
+  d <- inner_join(vol, shr, by = c("space", "period")) |> filter(space %in% SPACES, period %in% names(PERIOD_MONTHS)) |>
+    mutate(per_month = total / PERIOD_MONTHS[period],
+           `Overtly political (politicians, parties, elections)` = per_month * national_politics,
+           `Politicized (policy topics, no politicians)` = per_month * (either - national_politics),
+           `Other discussion of AI` = per_month * (1 - either),
+           political_share = either)
+  if (nrow(d)) {
+    long <- d |> pivot_longer(all_of(KINDS), names_to = "kind", values_to = "texts") |>
+      mutate(kind = factor(kind, levels = KINDS), space = factor(space, levels = SPACES),
+             period = factor(period, levels = names(PERIOD_MONTHS)))
+    lab <- d |> mutate(space = factor(space, levels = SPACES), period = factor(period, levels = names(PERIOD_MONTHS)))
+    p <- ggplot(long, aes(period, texts, fill = kind)) + geom_col(width = 0.7) +
+      geom_text(data = lab, aes(period, per_month, label = percent(political_share, accuracy = 1)), inherit.aes = FALSE,
+                vjust = -0.4, size = 2.8, colour = "grey30") +
+      facet_wrap(~space, ncol = 3, scales = "free_y") +
+      scale_y_continuous(labels = label_number(scale_cut = cut_short_scale()), expand = expansion(mult = c(0, 0.12))) +
+      scale_x_discrete(labels = function(x) sub(" \\(", "\n(", sub("Dec 2022-2023", "Dec 2022-\n2023", sub("before ChatGPT", "before\nChatGPT", x)))) +
+      scale_fill_manual(values = KIND_COLS, name = NULL, breaks = rev(KINDS)) +
+      labs(title = "Political discussion of AI has grown, in non-political communities as well as political ones",
+           subtitle = "Estimated texts about AI per month, by type of community and period. Labels: share that is politicized or overtly political",
+           x = NULL, y = "Texts about AI per month",
+           caption = cap(paste(
+             "Each panel has its own scale. Estimates are of keyword-matched posts and comments judged about AI by the model,",
+             "weighted to their population; per month because the periods differ in length (2026 runs January to October).",
+             "Politicized: at least one of law and regulation, data centers, labor and automation, economy and capitalism,",
+             "privacy and surveillance, military and national security, without national politics. Overtly political: national",
+             "politics (with or without those topics). Coded by claude-haiku-5-5 (LLM classification, codebook v2).",
+             "Source: Reddit (Arctic Shift archive), 149 subreddits, Nov 2021-Oct 2026."))) +
+      theme_memo() + theme(legend.position = "top", panel.spacing = unit(16, "pt"), axis.text.x = element_text(size = 7.5))
+    save_fig(p, "N3_political_discussion_by_community", w = 12, h = 7.5,
+             data = long |> select(space, period, kind, texts) |> mutate(texts = round(texts)))
+  }
 }
 cat("Done.\n")
