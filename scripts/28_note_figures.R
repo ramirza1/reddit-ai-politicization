@@ -22,6 +22,10 @@
 #       political share in the bars and estimated texts about AI per month above them. From
 #       27_spillover.R's volume.csv (texts about AI) and shares.csv (shares "either" and "national_politics").
 #
+#   N4  Reddit's move to a recommendation-driven feed: documented changes 2021-26 (dated below), with the monthly share
+#       of r/TheoryOfReddit posts and comments discussing feed changes (29_tor_feed_mentions.py) where that has run.
+#       Without 29's output it draws the timeline alone.
+#
 # Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
 # Packages: install.packages(c("ggplot2", "dplyr", "tidyr", "readr", "scales", "yaml", "igraph"))
 # =============================================================================
@@ -262,5 +266,61 @@ if (!file.exists(volf) || !file.exists(shf)) {
              data = long |> select(space, period, kind, texts) |> mutate(texts = round(texts)) |>
                left_join(d |> select(space, period, political_share), by = c("space", "period")))
   }
+}
+
+# ---- N4 Reddit feed changes, with r/TheoryOfReddit's discussion of them ----------------------------------------------
+# Dated changes (sources in the project's case file, reddit-feed-changes-case-file.md). Check before citing.
+FEED_EVENTS <- tibble::tribble(
+  ~date,         ~label,
+  "2021-07-15",  "Home feed 'Best' sort\nranked by machine learning",
+  "2022-02-24",  "Discover tab\n(recommendations)",
+  "2023-07-01",  "Third-party apps shut\n(API pricing)",
+  "2024-03-21",  "IPO",
+  "2025-12-01",  "r/all removed\nfrom apps",
+  "2026-04-02",  "r/all\ndeprecated",
+  "2026-10-28",  "For You and\nFollowing feeds"
+) |> mutate(date = as.Date(date), n = row_number(), hj = ifelse(n == max(n), 0.85, 0.5))
+tor_f <- file.path(outputs, "tor_feed", "monthly_mentions.csv")
+cap_n4 <- "Dated changes from Reddit's announcements, shareholder letters and press coverage; see the project case file."
+if (file.exists(tor_f)) {
+  tor <- read_csv(tor_f, show_col_types = FALSE) |> group_by(month) |>
+    summarise(texts = sum(texts), any_group = sum(any_group), .groups = "drop") |>
+    mutate(date = as.Date(paste0(month, "-01"))) |> filter(date >= as.Date("2019-01-01")) |> arrange(date) |>
+    mutate(per_1000 = 1000 * any_group / pmax(texts, 1),
+           smooth = 1000 * stats::filter(any_group, rep(1, 3), sides = 2) / stats::filter(texts, rep(1, 3), sides = 2))
+  ytop <- max(tor$per_1000, na.rm = TRUE)
+  ev <- FEED_EVENTS |> mutate(y = ytop * (1.02 + 0.10 * ((n - 1) %% 3)))
+  p <- ggplot(tor, aes(date)) +
+    geom_vline(data = FEED_EVENTS, aes(xintercept = date), linetype = "22", colour = "grey55", linewidth = 0.4) +
+    geom_col(aes(y = per_1000), fill = "#C9D3E0", width = 25) +
+    geom_line(aes(y = as.numeric(smooth)), colour = "#1F4E79", linewidth = 1) +
+    geom_label(data = ev, aes(date, y, label = label, hjust = hj), size = 2.5, lineheight = 0.9, label.size = 0, fill = "white",
+               colour = "grey20", vjust = 0) +
+    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = c(as.Date("2019-01-01"), as.Date("2027-02-01")),
+                 expand = expansion(mult = 0.01)) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.45))) +
+    labs(title = "Reddit's move to a recommendation-driven feed, and r/TheoryOfReddit's discussion of it",
+         subtitle = "r/TheoryOfReddit posts and comments discussing the feed, recommendations or engagement bait, per 1,000 (bars: month; line: 3-month average)",
+         x = NULL, y = "Per 1,000 posts and comments",
+         caption = cap(paste(cap_n4, "Keyword groups in 29_tor_feed_mentions.py; a text counts once however many it matches.",
+                             "Users' perceptions of change, not evidence of how the algorithm works.",
+                             "Source: Reddit (Arctic Shift archive), r/TheoryOfReddit."))) +
+    theme_memo()
+  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 5.5, data = tor |> select(month, texts, any_group, per_1000))
+} else {
+  ev <- FEED_EVENTS |> mutate(y = ifelse(n %% 2 == 1, 1, -1))
+  p <- ggplot(ev) +
+    geom_hline(yintercept = 0, colour = "grey40") +
+    geom_segment(aes(x = date, xend = date, y = 0, yend = y * 0.6), colour = "grey55") +
+    geom_point(aes(date, 0), size = 2.5, colour = "#1F4E79") +
+    geom_label(aes(date, y * 0.62, label = paste0(format(date, "%b %Y"), "\n", label), vjust = ifelse(y > 0, 0, 1)),
+               size = 2.8, lineheight = 0.9, label.size = 0, fill = "white", colour = "grey20") +
+    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = as.Date(c("2021-01-01", "2027-03-01"))) +
+    scale_y_continuous(limits = c(-1.6, 1.6)) +
+    labs(title = "Reddit's feed became recommendation-driven gradually, from 2021",
+         subtitle = "Documented changes to how Reddit chooses what users see", x = NULL, y = NULL,
+         caption = cap(paste(cap_n4, "Run 29_tor_feed_mentions.py to add r/TheoryOfReddit's discussion of the changes."))) +
+    theme_memo() + theme(axis.line.y = element_blank(), axis.text.y = element_blank(), axis.ticks.y = element_blank())
+  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 4.5)
 }
 cat("Done.\n")
