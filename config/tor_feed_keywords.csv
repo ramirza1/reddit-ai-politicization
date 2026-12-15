@@ -15,4 +15,5 @@ bots,Bots,bots,\bbots\b,no,yes,"Plural only. Watch for moderator bots (AutoModer
 bots,Bots,bot accounts,"\bbot\s+(?:accounts?|farms?|networks?|activity|posts?|comments?|problem)\b|\bbotted\b",no,yes,
 engagement_bait,Engagement and rage bait,rage bait,"\b(?:rage|engagement|outrage)[\s-]?bait\w*",no,yes,
 engagement_bait,Engagement and rage bait,engagement-driven,"\bengagement[\s-](?:based|driven|optimi[sz]ed|farming)\b|\boptimi[sz]ed\s+for\s+engagement\b",no,yes,
+api,API,API,\bAPIs?\b,no,yes,"Reddit's 2023 API pricing shut third-party apps and moderation tools. Watch for researchers' Pushshift API in the precision sample"
 exclude,Bot notice,bot notice,"\bi\s+am\s+a\s+bot\b|this\s+action\s+was\s+performed\s+automatically",no,yes,"Texts matching this are dropped from counts and denominators (with any by AutoModerator). Hand check: 7 of 7 'engagement bait' matches were its negative-karma notice"
