@@ -23,7 +23,7 @@
 #       27_spillover.R's volume.csv (texts about AI) and shares.csv (shares "either" and "national_politics").
 #
 #   N4  Reddit's move to a recommendation-driven feed: documented changes 2021-26 (dated below), with the monthly share
-#       of r/TheoryOfReddit posts and comments discussing feed changes (29_tor_feed_mentions.py) where that has run.
+#       of r/TheoryOfReddit posts and comments on each issue, one panel per keyword group (29_tor_feed_mentions.py).
 #       Without 29's output it draws the timeline alone.
 #
 # Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
@@ -282,31 +282,45 @@ FEED_EVENTS <- tibble::tribble(
 ) |> mutate(date = as.Date(date), n = row_number(), hj = ifelse(n == max(n), 0.85, 0.5))
 tor_f <- file.path(outputs, "tor_feed", "monthly_mentions.csv")
 cap_n4 <- "Dated changes from Reddit's announcements, shareholder letters and press coverage; see the project case file."
+TOR_GROUPS <- c(feed_algorithm = "Home feed, front page and sorting",
+                recommendations = "Recommended posts and communities",
+                for_you_all_popular = "r/all, r/popular and For You",
+                engagement_bait = "Engagement and rage bait",
+                politics_spill = "Politics outside political spaces")
+EV_PANEL <- "Documented changes"
 if (file.exists(tor_f)) {
-  tor <- read_csv(tor_f, show_col_types = FALSE) |> group_by(month) |>
-    summarise(texts = sum(texts), any_group = sum(any_group), .groups = "drop") |>
+  raw <- read_csv(tor_f, show_col_types = FALSE)
+  tor <- raw |> group_by(month) |> summarise(across(c(texts, any_of(names(TOR_GROUPS))), sum), .groups = "drop") |>
     mutate(date = as.Date(paste0(month, "-01"))) |> filter(date >= as.Date("2019-01-01")) |> arrange(date) |>
-    mutate(per_1000 = 1000 * any_group / pmax(texts, 1),
-           smooth = 1000 * stats::filter(any_group, rep(1, 3), sides = 2) / stats::filter(texts, rep(1, 3), sides = 2))
-  ytop <- max(tor$per_1000, na.rm = TRUE)
-  ev <- FEED_EVENTS |> mutate(y = ytop * (1.02 + 0.10 * ((n - 1) %% 3)))
+    pivot_longer(any_of(names(TOR_GROUPS)), names_to = "group", values_to = "n") |>
+    group_by(group) |> arrange(date, .by_group = TRUE) |>
+    mutate(per_1000 = 1000 * n / pmax(texts, 1),
+           smooth = as.numeric(1000 * stats::filter(n, rep(1, 3), sides = 2) / stats::filter(texts, rep(1, 3), sides = 2))) |>
+    ungroup() |> mutate(panel = factor(TOR_GROUPS[group], levels = c(EV_PANEL, TOR_GROUPS)))
+  # Event labels sit in their own top panel (negative y, so that panel gets no axis numbers).
+  ev <- FEED_EVENTS |> mutate(y = -(1 + (n - 1) %% 3), panel = factor(EV_PANEL, levels = levels(tor$panel)))
+  ev_pad <- tibble(date = as.Date("2019-01-01"), y = c(-0.4, -3.9), panel = ev$panel[1])
   p <- ggplot(tor, aes(date)) +
-    geom_vline(data = FEED_EVENTS, aes(xintercept = date), linetype = "22", colour = "grey55", linewidth = 0.4) +
+    geom_vline(data = FEED_EVENTS, aes(xintercept = date), linetype = "22", colour = "grey60", linewidth = 0.35) +
     geom_col(aes(y = per_1000), fill = "#C9D3E0", width = 25) +
-    geom_line(aes(y = as.numeric(smooth)), colour = "#1F4E79", linewidth = 1) +
-    geom_label(data = ev, aes(date, y, label = label, hjust = hj), size = 2.5, lineheight = 0.9, label.size = 0, fill = "white",
-               colour = "grey20", vjust = 0) +
-    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = c(as.Date("2019-01-01"), as.Date("2027-02-01")),
+    geom_line(aes(y = smooth), colour = "#1F4E79", linewidth = 0.8, na.rm = TRUE) +
+    geom_blank(data = ev_pad, aes(date, y)) +
+    geom_label(data = ev, aes(date, y, label = gsub("\n", " ", label), hjust = hj), size = 2.6, label.size = 0,
+               fill = "white", colour = "grey20") +
+    facet_wrap(~panel, ncol = 1, scales = "free_y", drop = FALSE) +
+    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = c(as.Date("2019-06-01"), as.Date("2027-02-01")),
                  expand = expansion(mult = 0.01)) +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.45))) +
+    scale_y_continuous(breaks = function(l) if (max(l) <= 0) numeric(0) else scales::breaks_pretty(3)(l),
+                       expand = expansion(mult = c(0, 0.08))) +
     labs(title = "Reddit's move to a recommendation-driven feed, and r/TheoryOfReddit's discussion of it",
-         subtitle = "r/TheoryOfReddit posts and comments discussing the feed, recommendations or engagement bait, per 1,000 (bars: month; line: 3-month average)",
+         subtitle = "r/TheoryOfReddit posts and comments on each issue, per 1,000 (bars: month; line: 3-month average). Scales differ by panel.",
          x = NULL, y = "Per 1,000 posts and comments",
-         caption = cap(paste(cap_n4, "Keyword groups in 29_tor_feed_mentions.py; a text counts once however many it matches.",
-                             "Users' perceptions of change, not evidence of how the algorithm works.",
+         caption = cap(paste(cap_n4, "Keyword groups in 29_tor_feed_mentions.py; a text can count in more than one panel.",
+                             "Bot notices (AutoModerator) are excluded. Users' perceptions of change, not evidence of how the algorithm works.",
                              "Source: Reddit (Arctic Shift archive), r/TheoryOfReddit."))) +
-    theme_memo()
-  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 5.5, data = tor |> select(month, texts, any_group, per_1000))
+    theme_memo() + theme(strip.text = element_text(hjust = 0, face = "bold"), panel.spacing.y = unit(0.8, "lines"))
+  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 11,
+           data = tor |> select(month, group, texts, n, per_1000))
 } else {
   ev <- FEED_EVENTS |> mutate(y = ifelse(n %% 2 == 1, 1, -1))
   p <- ggplot(ev) +
