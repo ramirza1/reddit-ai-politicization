@@ -3,24 +3,27 @@
     python scripts/29_tor_feed_mentions.py                                   # Parquet under derived_root/theoryofreddit
     python scripts/29_tor_feed_mentions.py --derived "C:/RedditTemp/derived" # Parquet built somewhere else
     python scripts/29_tor_feed_mentions.py --files TheoryOfReddit_submissions.zst TheoryOfReddit_comments.zst tor_2026.jsonl
-    python scripts/29_tor_feed_mentions.py --files ... --sample 10            # also write a validation sample, 10 per group
+    python scripts/29_tor_feed_mentions.py --files ... --sample 20 --seed 3  # precision sample: 20 per category
 
 Motivation for the networks independent study: users' own accounts of Reddit's move from subscription-driven to
 recommendation-driven feeds, dated against the documented changes (28_note_figures.R, N4). This is evidence of what
 users perceived, not of how the algorithm works.
 
+Terms: config/tor_feed_keywords.csv (category, label, term, pattern, case_sensitive, include, notes). Precision comes
+before recall: a term goes in only if its matches are mostly about Reddit's feed. Rows with category 'exclude' (bot
+notices) drop a text from counts and denominators, as do texts by AutoModerator.
+
 Input: the pipeline's Parquet for r/TheoryOfReddit (submissions and comments, year=YYYY folders), or raw archive files
 (.zst per-subreddit dumps, .jsonl/.ndjson from the API; one JSON object per line). Submissions are matched on title and
-selftext, comments on body. Texts are lower-cased and matched against the keyword groups below; a text can match
-several groups. Removed and deleted texts are counted in the denominator only if they still have text.
+selftext, comments on body. A text can match several categories.
 
-Output (outputs_root/tor_feed/, no text, no usernames):
-    monthly_mentions.csv   month, kind, texts, any_group, one column per group
-    run_info.json          inputs, groups and patterns, totals, bot texts dropped
-and in work_root/tor_feed/ (outside the repo):
-    matched_ids.csv        ids, month, kind, groups
-    validation_sample.csv  with --sample N: up to N matches per group, with the words matched and the text, plus empty
-                           relevant and note columns to fill in. Holds Reddit text: keep it out of Git.
+Output (outputs_root/tor_feed/; outputs/ is ignored by Git):
+    monthly_mentions.csv   month, kind, texts, any_category, one column per category (counts only)
+    run_info.json          inputs, terms, totals, bot texts dropped
+    precision_sample.csv   up to --sample matches per category (default 15): category, kind, id, month, terms matched,
+                           text, and empty relevant and notes columns to fill in. Holds post text (no usernames), like
+                           01_ai_filter.py's precision_sample.csv
+and work_root/tor_feed/matched_ids.csv (ids, month, kind, categories, terms).
 """
 from __future__ import annotations
 
@@ -35,40 +38,25 @@ from pathlib import Path
 
 import pandas as pd
 
-from common import load_paths, parquet_files, read_columns
+from common import CONFIG, load_paths, parquet_files, read_columns, read_csv_rows
 
 SUB = "theoryofreddit"
 
-# Keyword groups (case-insensitive), one per issue. Tightened on 15 Dec 2026 after a hand check of 40 matches: bare
-# "recommendation", r/all or r/popular mentioned in passing, and "zero/negative karma" (an AutoModerator message)
-# were mostly false positives. r/all and r/popular now count only near words about change (removed, killed...).
-SUBS = r"(?:subs?|subreddits?|communit(?:y|ies))"
-CHANGE = r"(?:remov\w*|gone|kill\w*|deprecat\w*|got\s+rid|get(?:ting)?\s+rid|no\s+longer|replac\w*|disappear\w*|hid(?:den|e|ing)|chang\w*|broke\w*|ruin\w*)"
-GROUPS = {
-    "feed_algorithm": (r"\b(?:home\s?feeds?|my\s+feed|(?:the|reddit'?s|new|their)\s+algorithms?|algorithmic(?:ally)?\s+(?:feed|rank\w*|sort\w*|curat\w*|recommend\w*)"
-                       r"|front\s?page|main\s+feed|(?:hot|top|best|new)\s+(?:and\s+(?:hot|top|best|new)\s+)?sort(?:ing)?(?:\s+options?)?|sorting\s+options?|best\s+(?:sort|algorithm)|sort(?:ed|ing)?\s+by\s+best|personali[sz]ed\s+(?:feed|home|content|posts?))\b"),
-    "recommendations": (r"\b(?:recommended\s+(?:posts?|subs?|subreddits?|communit(?:y|ies)|content|threads?|for\s+you)"
-                        r"|suggested\s+(?:posts?|communit(?:y|ies)|subs?|subreddits?)|because\s+you\s+(?:visited|joined|showed|liked)"
-                        r"|(?:reddit'?s|personal(?:i[sz]ed)?|my|home\s?feed|feed)\s+recommendations?|recommendations?\s+(?:feed|tab|algorithm|engine|system|from\s+reddit|on\s+reddit)"
-                        r"|turn(?:ed|ing)?\s+off\s+(?:the\s+)?recommend\w*"
-                        rf"|{SUBS}\s+(?:i|you)\s+(?:don'?t|do\s+not|never|didn'?t)\s+(?:follow|subscribe|join)\w*"
-                        rf"|{SUBS}\s+(?:i'?m|i\s+am|you'?re|you\s+are)\s+not\s+(?:subscribed|following|in)|unsubscribed\s+{SUBS})\b"),
-    "for_you_all_popular": (r"(?:\bfor\s+you\s+(?:feed|tab|page)|\bfor\s+you\W{0,3}\s*(?:,|or|and|/|&)\s*\W{0,3}following\b|\bfyp\b|\bfollowing\s+(?:feed|tab)"
-                            rf"|\br/(?:all|popular)\b[^.?!\n]{{0,80}}\b{CHANGE}|\b{CHANGE}[^.?!\n]{{0,80}}\br/(?:all|popular)\b)"),
-    "engagement_bait": (r"\b(?:rage\s?-?bait\w*|engagement\s?-?bait\w*|outrage\s?-?bait\w*|engagement[-\s](?:based|driven|optimi[sz]ed|farming)"
-                        r"|optimi[sz]ed\s+for\s+engagement|(?:push\w*|promot\w*|boost\w*|recommend\w*)\s+(?:controversial|divisive|inflammatory)"
-                        r"|controversial\s+posts?\s+(?:in|on|to)\s+(?:my\s+|the\s+)?(?:feed|home|front\s?page))\b"),
-    "politics_spill": (r"\b(?:politic(?:s|al)\s+(?:posts?|content|stuff)?\s*(?:in|on|into|everywhere)\s+(?:my\s+)?(?:feed|home|every\s+sub|non-?political)"
-                       r"|political\s+posts?\s+(?:in|on)\s+(?:non-?political|unrelated)|politics\s+everywhere"
-                       r"|politics\s+(?:in|on|into)\s+(?:every|all|non-?political)\s+(?:subs?|subreddits?|communit(?:y|ies)))\b"),
-}
-# Bot texts (AutoModerator notices) are dropped from counts and denominators.
-BOT = r"(?:i\s+am\s+a\s+bot|this\s+action\s+was\s+performed\s+automatically)"
-
-COMPILED = {g: re.compile(p, re.IGNORECASE) for g, p in GROUPS.items()}
-BOT_RX = re.compile(BOT, re.IGNORECASE)
+TERMS_CSV = CONFIG / "tor_feed_keywords.csv"
 BOT_AUTHORS = {"automoderator"}
 
+
+def load_terms(path: Path = TERMS_CSV):
+    """(category -> label, [(term, compiled pattern)]) for included rows; 'exclude' rows kept apart."""
+    cats: dict[str, dict] = {}
+    for r in read_csv_rows(path):
+        if r.get("include", "yes").lower() != "yes":
+            continue
+        flags = 0 if r.get("case_sensitive", "no").lower() == "yes" else re.IGNORECASE
+        c = cats.setdefault(r["category"], {"label": r["label"], "terms": []})
+        c["terms"].append((r["term"], re.compile(r["pattern"], flags)))
+    excl = cats.pop("exclude", {"terms": []})["terms"]
+    return cats, excl
 
 def month_of(ts) -> str | None:
     try:
@@ -120,9 +108,11 @@ def main() -> None:
     ap.add_argument("--config", default=None)
     ap.add_argument("--derived", default=None, help="Parquet root (default: derived_root in paths.yaml)")
     ap.add_argument("--files", nargs="*", default=None, help="raw .zst / .jsonl files instead of Parquet")
-    ap.add_argument("--sample", type=int, default=0, help="write a validation sample of up to N matches per group")
-    ap.add_argument("--seed", type=int, default=1, help="random seed for the validation sample")
+    ap.add_argument("--terms", default=None, help="keyword file (default config/tor_feed_keywords.csv)")
+    ap.add_argument("--sample", type=int, default=15, help="precision sample: up to N matches per category (0: none)")
+    ap.add_argument("--seed", type=int, default=1, help="random seed for the precision sample")
     a = ap.parse_args()
+    cats, excl = load_terms(Path(a.terms) if a.terms else TERMS_CSV)
     paths = load_paths(a.config)
     out = Path(paths.get("outputs_root", Path(__file__).resolve().parents[1] / "outputs")) / "tor_feed"
     work = Path(paths["work_root"]) / "tor_feed"
@@ -149,7 +139,7 @@ def main() -> None:
         source = [str(derived / SUB)]
 
     counts = defaultdict(lambda: defaultdict(int))     # (month, kind) -> column -> n
-    seen, matched, pool = set(), [], defaultdict(list)  # pool: group -> matches kept for the validation sample
+    seen, matched, pool = set(), [], defaultdict(list)  # pool: category -> matches kept for the precision sample
     bots = 0
     for kind, rec in records():
         rid = rec.get("id")
@@ -161,40 +151,46 @@ def main() -> None:
         txt = text_of(rec, kind)
         if m is None or txt.strip() in ("", "[deleted]", "[removed]"):
             continue
-        if str(rec.get("author") or "").lower() in BOT_AUTHORS or BOT_RX.search(txt):
+        if str(rec.get("author") or "").lower() in BOT_AUTHORS or any(rx.search(txt) for _, rx in excl):
             bots += 1
             continue
         c = counts[(m, kind)]
         c["texts"] += 1
-        found = {g: rx.search(txt) for g, rx in COMPILED.items()}
-        hits = [g for g, mt in found.items() if mt]
+        terms = {g: [t for t, rx in v["terms"] if rx.search(txt)] for g, v in cats.items()}
+        hits = [g for g, t in terms.items() if t]
         for g in hits:
             c[g] += 1
         if hits:
-            c["any_group"] += 1
-            matched.append({"id": rid, "month": m, "kind": kind, "groups": ";".join(hits)})
+            c["any_category"] += 1
+            all_terms = ";".join(t for g in hits for t in terms[g])
+            matched.append({"id": rid, "month": m, "kind": kind, "categories": ";".join(hits), "terms": all_terms})
             if a.sample:
                 for g in hits:
-                    pool[g].append({"group": g, "id": rid, "month": m, "kind": kind, "groups": ";".join(hits),
-                                    "match": found[g].group(0), "text": " | ".join(txt.split("\n"))[:1500]})
+                    pool[g].append({"category": g, "kind": kind, "id": rid, "month": m, "terms": ";".join(terms[g]),
+                                    "text": " | ".join(txt.split("\n"))[:1500]})
 
     if not counts:
         raise SystemExit("No texts read: check --derived or --files")
-    rows = [{"month": m, "kind": k, "texts": c["texts"], "any_group": c["any_group"],
-             **{g: c[g] for g in GROUPS}} for (m, k), c in sorted(counts.items())]
+    rows = [{"month": m, "kind": k, "texts": c["texts"], "any_category": c["any_category"],
+             **{g: c[g] for g in cats}} for (m, k), c in sorted(counts.items())]
     df = pd.DataFrame(rows)
     df.to_csv(out / "monthly_mentions.csv", index=False)
     pd.DataFrame(matched).to_csv(work / "matched_ids.csv", index=False)
     if a.sample:
         rng = random.Random(a.seed)
-        sample = [r for g in GROUPS for r in rng.sample(pool[g], min(a.sample, len(pool[g])))]
-        vs = pd.DataFrame(sample, columns=["group", "id", "month", "kind", "groups", "match", "text"])
-        vs["relevant"], vs["note"] = "", ""
-        vs.to_csv(work / "validation_sample.csv", index=False, encoding="utf-8-sig")   # utf-8-sig: opens cleanly in Excel
-        print(f"  wrote {len(vs)} rows to {work / 'validation_sample.csv'} (contains Reddit text: keep out of Git)")
+        sample = [r for g in cats for r in rng.sample(pool[g], min(a.sample, len(pool[g])))]
+        ps = pd.DataFrame(sample, columns=["category", "kind", "id", "month", "terms", "text"])
+        ps["relevant"], ps["notes"] = "", ""
+        try:
+            ps.to_csv(out / "precision_sample.csv", index=False, encoding="utf-8-sig")   # opens cleanly in Excel
+            print(f"  wrote {len(ps)} rows to {out / 'precision_sample.csv'}: mark relevant (yes/no) for each")
+        except PermissionError:
+            print("  Could not write precision_sample.csv: it is probably open in Excel. Close it and run again.")
     info = {"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
-            "groups": GROUPS, "bot_pattern": BOT, "bot_texts_dropped": bots,
-            "texts": int(df.texts.sum()), "matched": int(df.any_group.sum()),
+            "terms_file": str(Path(a.terms) if a.terms else TERMS_CSV),
+            "categories": {g: {"label": v["label"], "terms": {t: rx.pattern for t, rx in v["terms"]}} for g, v in cats.items()},
+            "exclude": {t: rx.pattern for t, rx in excl}, "bot_texts_dropped": bots,
+            "texts": int(df.texts.sum()), "matched": int(df.any_category.sum()),
             "months": [df.month.min(), df.month.max()]}
     (out / "run_info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     print(f"  {bots:,} bot texts dropped")

@@ -1,0 +1,18 @@
+category,label,term,pattern,case_sensitive,include,notes
+feed_design,Feed design,front page,\bfront[\s-]?page\b,no,yes,"Hand check 15 Dec 2026: 3 of 4 matches relevant (what reaches the front page, bots on front-page subs)"
+feed_design,Feed design,home feed,\bhome[\s-]?feeds?\b,no,yes,
+feed_design,Feed design,main feed,\bmain\s+feed\b,no,yes,
+feed_design,Feed design,redesign with feed,"\bredesign\w*\b[^.?!\n]{0,100}\b(?:feeds?|front[\s-]?page|home\s?page)\b|\b(?:feeds?|front[\s-]?page|home\s?page)\b[^.?!\n]{0,100}\bredesign\w*\b",no,yes,"Same sentence only. Bare 'redesign' left out: it often means the 2018 new.reddit site"
+feed_design,Feed design,sorting options,"\bsort(?:ing)?\s+options?\b|\b(?:hot|top|best|new)\s+(?:and|or|,)\s+(?:hot|top|best|new)\s+sort\w*",no,yes,"Oct 2026: Hot and Top sorting removed from the desktop home page"
+recommendations,Recommendations,recommended content,"\brecommended\s+(?:posts?|subs?|subreddits?|communit(?:y|ies)|content|threads?)\b",no,yes,"Bare 'recommend(ation)' left out: book, product and referral recommendations"
+recommendations,Recommendations,subreddits not joined,"\b(?:subs?|subreddits?|communit(?:y|ies))\s+(?:i|you)\s+(?:don'?t|do\s+not|never|didn'?t)\s+(?:follow|subscribe|join)\w*|\b(?:subs?|subreddits?|communit(?:y|ies))\s+(?:i'?m|i\s+am|you'?re|you\s+are)\s+not\s+(?:subscribed|following)\b|\bunsubscribed\s+(?:subs?|subreddits?|communit(?:y|ies))\b",no,yes,
+recommendations,Recommendations,turned off recommendations,"\bturn(?:ed|ing|s)?\s+off\s+(?:the\s+|my\s+|all\s+)?recommend\w*",no,yes,
+recommendations,Recommendations,Reddit's recommendations,"\b(?:reddit'?s|personal(?:i[sz]ed)?)\s+recommendations?\b|\brecommendations?\s+(?:feed|tab|algorithm|engine|system)\b",no,yes,
+recommendations,Recommendations,because you visited,"\bbecause\s+you\s+(?:visited|joined|showed|liked)\b",no,yes,"Reddit's own label on recommended posts"
+for_you_all,For You and r/all,For You feed,"\bfor\s+you\s+(?:feeds?|tabs?|pages?)\b|\bfor\s+you\W{0,3}\s*(?:or|and|/|&|,)\s*\W{0,3}following\b",no,yes,"Bare 'for you' left out (ordinary phrase)"
+for_you_all,For You and r/all,r/all removed,"\br/(?:all|popular)\b[^.?!\n]{0,80}\b(?:remov\w*|kill\w*|deprecat\w*|got\s+rid|get(?:ting)?\s+rid|took\s+away|taken\s+away|disappear\w*)|\b(?:remov\w*|kill\w*|deprecat\w*|got\s+rid|get(?:ting)?\s+rid|took\s+away|taken\s+away|disappear\w*)[^.?!\n]{0,80}\br/(?:all|popular)\b",no,yes,"Same sentence only. r/all or r/popular mentioned in passing left out: 9 of 11 such matches irrelevant in the hand check"
+bots,Bots,bots,\bbots\b,no,yes,"Plural only. Watch for moderator bots (AutoModerator) in the precision sample"
+bots,Bots,bot accounts,"\bbot\s+(?:accounts?|farms?|networks?|activity|posts?|comments?|problem)\b|\bbotted\b",no,yes,
+engagement_bait,Engagement and rage bait,rage bait,"\b(?:rage|engagement|outrage)[\s-]?bait\w*",no,yes,
+engagement_bait,Engagement and rage bait,engagement-driven,"\bengagement[\s-](?:based|driven|optimi[sz]ed|farming)\b|\boptimi[sz]ed\s+for\s+engagement\b",no,yes,
+exclude,Bot notice,bot notice,"\bi\s+am\s+a\s+bot\b|this\s+action\s+was\s+performed\s+automatically",no,yes,"Texts matching this are dropped from counts and denominators (with any by AutoModerator). Hand check: 7 of 7 'engagement bait' matches were its negative-karma notice"
