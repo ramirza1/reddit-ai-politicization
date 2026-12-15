@@ -24,6 +24,7 @@
 #
 #   N4  Reddit's move to a recommendation-driven feed: documented changes 2021-26 (dated below), with the monthly share
 #       of r/TheoryOfReddit posts and comments on each issue by quarter, stacked (29_tor_feed_mentions.py).
+#   N4b The same for bots, which get a chart of their own.
 #       Without 29's output it draws the timeline alone.
 #
 # Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
@@ -282,8 +283,32 @@ FEED_EVENTS <- tibble::tribble(
 ) |> mutate(date = as.Date(date), n = row_number(), hj = ifelse(n == max(n), 0.85, 0.5))
 tor_f <- file.path(outputs, "tor_feed", "monthly_mentions.csv")
 cap_n4 <- "Dated changes from Reddit's announcements, shareholder letters and press coverage; see the project case file."
-# Categories and labels come from config/tor_feed_keywords.csv, in its order; colours in that order.
-TOR_COLS <- c("#1F4E79", "#4E9AC7", "#A6CEE3", "#7F7F7F", "#E08E45")
+# Categories and labels come from config/tor_feed_keywords.csv, in its order. Bots get a chart of their own (N4b):
+# they are about platform quality rather than feed design, and their volume hides the other categories.
+TOR_SEPARATE <- "bots"
+TOR_COLS <- c("#1F4E79", "#4E9AC7", "#A6CEE3", "#E08E45", "#7F7F7F")
+tor_plot <- function(d, title, subtitle, caption_lead, fills) {
+  part <- d |> filter(months < 3) |> distinct(q, months)
+  ytop <- max(d |> group_by(date) |> summarise(t = sum(per_1000)) |> pull(t), na.rm = TRUE)
+  ev <- FEED_EVENTS |> mutate(y = ytop * (1.04 + 0.11 * ((n - 1) %% 3)))
+  ggplot(d, aes(date, per_1000)) +
+    geom_vline(data = FEED_EVENTS, aes(xintercept = date), linetype = "22", colour = "grey55", linewidth = 0.4) +
+    geom_col(aes(fill = label), width = 80, show.legend = length(fills) > 1) +
+    geom_label(data = ev, aes(date, y, label = label, hjust = hj), size = 2.5, lineheight = 0.9, label.size = 0,
+               fill = "white", colour = "grey20", vjust = 0) +
+    scale_fill_manual(values = fills, breaks = names(fills), name = NULL) +
+    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = c(as.Date("2019-10-01"), as.Date("2027-02-01")),
+                 expand = expansion(mult = 0.01)) +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.45))) +
+    guides(fill = guide_legend(nrow = 1)) +
+    labs(title = title, subtitle = subtitle, x = NULL, y = "Mentions per 1,000 posts and comments",
+         caption = cap(paste(cap_n4, caption_lead, "Bot notices (AutoModerator) are excluded.",
+                             if (nrow(part)) paste0("Partial quarters: ", paste0(part$q, " (", part$months, " month",
+                                                    ifelse(part$months > 1, "s", ""), ")", collapse = ", "), ".") else "",
+                             "Users' perceptions of change, not evidence of how the platform works.",
+                             "Source: Reddit (Arctic Shift archive), r/TheoryOfReddit."))) +
+    theme_memo() + theme(legend.position = "top", legend.justification = "left")
+}
 if (file.exists(tor_f)) {
   tk <- read_csv("config/tor_feed_keywords.csv", show_col_types = FALSE) |> filter(include == "yes", category != "exclude")
   TOR_CATS <- tk |> distinct(category, label)
@@ -292,34 +317,25 @@ if (file.exists(tor_f)) {
     group_by(q) |> summarise(months = n_distinct(month), across(c(texts, any_of(TOR_CATS$category)), sum), .groups = "drop") |>
     mutate(date = q_date(q) + 45) |> filter(date >= as.Date("2019-01-01")) |>
     pivot_longer(any_of(TOR_CATS$category), names_to = "category", values_to = "n") |>
-    left_join(TOR_CATS, by = "category") |>
-    mutate(per_1000 = 1000 * n / pmax(texts, 1), label = factor(label, levels = rev(TOR_CATS$label)))
-  part <- tor |> filter(months < 3) |> distinct(q, months)
-  ytop <- max(tor |> group_by(date) |> summarise(t = sum(per_1000)) |> pull(t), na.rm = TRUE)
-  ev <- FEED_EVENTS |> mutate(y = ytop * (1.04 + 0.11 * ((n - 1) %% 3)))
-  p <- ggplot(tor, aes(date, per_1000)) +
-    geom_vline(data = FEED_EVENTS, aes(xintercept = date), linetype = "22", colour = "grey55", linewidth = 0.4) +
-    geom_col(aes(fill = label), width = 80) +
-    geom_label(data = ev, aes(date, y, label = label, hjust = hj), size = 2.5, lineheight = 0.9, label.size = 0,
-               fill = "white", colour = "grey20", vjust = 0) +
-    scale_fill_manual(values = setNames(TOR_COLS[seq_len(nrow(TOR_CATS))], TOR_CATS$label), breaks = TOR_CATS$label,
-                      name = NULL) +
-    scale_x_date(date_breaks = "1 year", date_labels = "%Y", limits = c(as.Date("2019-10-01"), as.Date("2027-02-01")),
-                 expand = expansion(mult = 0.01)) +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.45))) +
-    guides(fill = guide_legend(nrow = 1)) +
-    labs(title = "Reddit's move to a recommendation-driven feed, and r/TheoryOfReddit's discussion of it",
-         subtitle = "Mentions of each issue in r/TheoryOfReddit, per 1,000 posts and comments, by quarter",
-         x = NULL, y = "Mentions per 1,000 posts and comments",
-         caption = cap(paste(cap_n4, "Terms in config/tor_feed_keywords.csv, chosen for precision over recall; a text that mentions",
-                             "two issues counts in both. Bot notices (AutoModerator) are excluded.",
-                             if (nrow(part)) paste0("Partial quarters: ", paste0(part$q, " (", part$months, " month",
-                                                    ifelse(part$months > 1, "s", ""), ")", collapse = ", "), ".") else "",
-                             "Users' perceptions of change, not evidence of how the algorithm works.",
-                             "Source: Reddit (Arctic Shift archive), r/TheoryOfReddit."))) +
-    theme_memo() + theme(legend.position = "top", legend.justification = "left")
-  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 6,
-           data = tor |> select(q, months, category, texts, n, per_1000))
+    left_join(TOR_CATS, by = "category") |> mutate(per_1000 = 1000 * n / pmax(texts, 1))
+  feed_cats <- TOR_CATS |> filter(!category %in% TOR_SEPARATE)
+  feed <- tor |> filter(category %in% feed_cats$category) |> mutate(label = factor(label, levels = rev(feed_cats$label)))
+  p <- tor_plot(feed, "Reddit's move to a recommendation-driven feed, and r/TheoryOfReddit's discussion of it",
+                "Mentions of each issue in r/TheoryOfReddit, per 1,000 posts and comments, by quarter",
+                paste("Terms in config/tor_feed_keywords.csv, chosen for precision over recall; a text that mentions",
+                      "two issues counts in both. Bots are shown separately (N4b)."),
+                setNames(TOR_COLS[seq_len(nrow(feed_cats))], feed_cats$label))
+  save_fig(p, "N4_feed_changes_timeline", w = 12, h = 6, data = feed |> select(q, months, category, texts, n, per_1000))
+  for (sc in TOR_SEPARATE) {
+    lab <- TOR_CATS$label[TOR_CATS$category == sc]
+    if (!length(lab)) next
+    sep <- tor |> filter(category == sc) |> mutate(label = factor(label))
+    p <- tor_plot(sep, paste0(lab, " in r/TheoryOfReddit's discussion of Reddit"),
+                  paste0("Mentions of ", tolower(lab), " per 1,000 r/TheoryOfReddit posts and comments, by quarter, with Reddit's feed changes"),
+                  "Terms in config/tor_feed_keywords.csv, chosen for precision over recall.",
+                  setNames("#7F7F7F", lab))
+    save_fig(p, "N4b_feed_changes_bots", w = 12, h = 5, data = sep |> select(q, months, category, texts, n, per_1000))
+  }
 } else {
   ev <- FEED_EVENTS |> mutate(y = ifelse(n %% 2 == 1, 1, -1))
   p <- ggplot(ev) +
