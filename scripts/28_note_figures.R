@@ -23,8 +23,8 @@
 #       27_spillover.R's volume.csv (texts about AI) and shares.csv (shares "either" and "national_politics").
 #
 #   N4  Reddit's move to a recommendation-driven feed: documented changes 2021-26 (dated below), with the monthly share
-#       of r/TheoryOfReddit posts and comments on each issue by quarter, stacked (29_tor_feed_mentions.py).
-#   N4b The same for bots and the API, which get a chart of their own.
+#       of r/TheoryOfReddit posts and comments on each issue by quarter, stacked (29_tor_feed_mentions.py), including API discussion.
+#   N4b The same for bots, which get a chart of their own.
 #       Without 29's output it draws the timeline alone.
 #
 # Figures go to outputs/figures/note/<run id>/ (PNG and PDF).
@@ -283,9 +283,9 @@ FEED_EVENTS <- tibble::tribble(
 ) |> mutate(date = as.Date(date), n = row_number(), hj = ifelse(n == max(n), 0.85, 0.5))
 tor_f <- file.path(outputs, "tor_feed", "monthly_mentions.csv")
 cap_n4 <- "Dated changes from Reddit's announcements, shareholder letters and press coverage; see the project case file."
-# Categories and labels come from config/tor_feed_keywords.csv, in its order. Bots and the API get a chart of their
-# own (N4b): they are about the platform and moderation rather than feed design, and bots' volume hides the rest.
-TOR_SEPARATE <- c("bots", "api")
+# Categories and labels come from config/tor_feed_keywords.csv, in its order. API discussion is included in N4;
+# bots get a chart of their own (N4b) because their volume hides the rest.
+TOR_SEPARATE <- "bots"
 TOR_COLS <- c("#1F4E79", "#4E9AC7", "#A6CEE3", "#E08E45", "#7F7F7F")
 tor_plot <- function(d, title, subtitle, caption_lead, fills) {
   part <- d |> filter(months < 3) |> distinct(q, months)
@@ -304,7 +304,7 @@ tor_plot <- function(d, title, subtitle, caption_lead, fills) {
     labs(title = title, subtitle = subtitle, x = NULL, y = "Mentions per 1,000 posts and comments",
          caption = cap(paste(cap_n4, caption_lead, "Bot notices (AutoModerator) are excluded.",
                              if (nrow(part)) paste0("Partial quarters: ", paste0(part$q, " (", part$months, " month",
-                                                    ifelse(part$months > 1, "s", ""), ")", collapse = ", "), ".") else "",
+                                                                                 ifelse(part$months > 1, "s", ""), ")", collapse = ", "), ".") else "",
                              "Users' perceptions of change, not evidence of how the platform works.",
                              "Source: Reddit (Arctic Shift archive), r/TheoryOfReddit."))) +
     theme_memo() + theme(legend.position = "top", legend.justification = "left")
@@ -319,21 +319,25 @@ if (file.exists(tor_f)) {
     pivot_longer(any_of(TOR_CATS$category), names_to = "category", values_to = "n") |>
     left_join(TOR_CATS, by = "category") |> mutate(per_1000 = 1000 * n / pmax(texts, 1))
   feed_cats <- TOR_CATS |> filter(!category %in% TOR_SEPARATE)
+  # Retain the existing feed colours and give API discussion its own purple.
+  non_api <- feed_cats$category != "api"
+  feed_fills <- setNames(rep("#7B5EA7", nrow(feed_cats)), feed_cats$label)
+  feed_fills[non_api] <- TOR_COLS[seq_len(sum(non_api))]
   feed <- tor |> filter(category %in% feed_cats$category) |> mutate(label = factor(label, levels = rev(feed_cats$label)))
   p <- tor_plot(feed, "Reddit's move to a recommendation-driven feed, and r/TheoryOfReddit's discussion of it",
                 "Mentions of each issue in r/TheoryOfReddit, per 1,000 posts and comments, by quarter",
                 paste("Terms in config/tor_feed_keywords.csv, chosen for precision over recall; a text that mentions",
-                      "two issues counts in both. Bots and the API are shown separately (N4b)."),
-                setNames(TOR_COLS[seq_len(nrow(feed_cats))], feed_cats$label))
+                      "two issues counts in both. API discussion is included here; bots are shown separately (N4b)."),
+                feed_fills)
   save_fig(p, "N4_feed_changes_timeline", w = 12, h = 6, data = feed |> select(q, months, category, texts, n, per_1000))
   sep_cats <- TOR_CATS |> filter(category %in% TOR_SEPARATE)
   if (nrow(sep_cats)) {
     sep <- tor |> filter(category %in% sep_cats$category) |> mutate(label = factor(label, levels = rev(sep_cats$label)))
-    p <- tor_plot(sep, "Bots and the API in r/TheoryOfReddit's discussion of Reddit",
-                  "Mentions of each issue per 1,000 r/TheoryOfReddit posts and comments, by quarter, with Reddit's feed changes",
-                  "Terms in config/tor_feed_keywords.csv, chosen for precision over recall; a text that mentions both counts in both.",
-                  setNames(c("#7F7F7F", "#7B5EA7")[seq_len(nrow(sep_cats))], sep_cats$label))
-    save_fig(p, "N4b_bots_and_api", w = 12, h = 5, data = sep |> select(q, months, category, texts, n, per_1000))
+    p <- tor_plot(sep, "Bots in r/TheoryOfReddit's discussion of Reddit",
+                  "Mentions of bots per 1,000 r/TheoryOfReddit posts and comments, by quarter, with Reddit's feed changes",
+                  "Terms in config/tor_feed_keywords.csv, chosen for precision over recall.",
+                  setNames(rep("#7F7F7F", nrow(sep_cats)), sep_cats$label))
+    save_fig(p, "N4b_bots", w = 12, h = 5, data = sep |> select(q, months, category, texts, n, per_1000))
   }
 } else {
   ev <- FEED_EVENTS |> mutate(y = ifelse(n %% 2 == 1, 1, -1))
